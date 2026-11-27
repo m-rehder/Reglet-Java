@@ -1,6 +1,6 @@
 /** XLSX (SpreadsheetML, ECMA-376) workbook writer and reader for Reglet. */
-module io.github.mrehder.reglet.xlsx {
-    requires transitive io.github.mrehder.reglet.core;
+module reglet.xlsx {
+    requires transitive reglet.core;
 
-    exports io.github.mrehder.reglet.xlsx;
+    exports reglet.xlsx;
 }

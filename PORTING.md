@@ -11,14 +11,15 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   `reglet-html`, `reglet-xlsx`, `reglet-validation`, `reglet-hyphenation`, `reglet` (Fassade), später `reglet-mcp`.
   Module kommen erst ins Parent-POM, wenn ihr Port beginnt.
 - **Keine Abhängigkeiten** außer JUnit 5 (nur Test). `-Xlint:all -Werror` wie `TreatWarningsAsErrors`.
-- groupId `io.github.m-rehder`, Pakete unter `io.github.mrehder.reglet`, JPMS-Modul je Maven-Modul
-  (`io.github.mrehder.reglet.core` …).
+- groupId `io.github.m-rehder` (Maven Central verlangt einen bestätigten Namensraum), Pakete ohne Domain-Präfix unter
+  `reglet` wie der C#-Namespace `Reglet` (Entscheidung Maik, 2026-11-27; vorher `io.github.mrehder.reglet`), JPMS-Modul je
+  Maven-Modul (`reglet.core`, `reglet.fonts`, `reglet.xlsx` …).
 
 ## Abbildung C# → Java
 
 | C# | Java |
 |---|---|
-| `namespace Reglet` (alle Projekte) | `io.github.mrehder.reglet` (Core, öffentlich); Format-Module eigene Pakete `…reglet.docx`, `…reglet.pdf` … (JPMS verbietet geteilte Pakete) |
+| `namespace Reglet` (alle Projekte) | `reglet` (Core, öffentlich); Format-Module eigene Pakete `reglet.docx`, `reglet.pdf` … (JPMS verbietet geteilte Pakete) |
 | `internal` Typ | `public` Typ in `…reglet.internal` (bzw. `…reglet.<modul>.internal`), per `exports … to` nur an Geschwistermodule |
 | `internal` Member eines öffentlichen Typs | package-private, wenn nur im Paket genutzt; sonst `public` mit Javadoc-Hinweis „Internal API“ |
 | `private protected` Konstruktor | package-private Konstruktor |
