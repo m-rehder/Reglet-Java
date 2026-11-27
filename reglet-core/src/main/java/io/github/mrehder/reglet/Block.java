@@ -12,6 +12,7 @@ public abstract sealed class Block permits
         Diagram,
         DrawingShape,
         EmbeddedObject,
+        Equation,
         FormField,
         Heading,
         ImageBlock,
