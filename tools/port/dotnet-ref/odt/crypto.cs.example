@@ -1,0 +1,29 @@
+using System.Security.Cryptography.X509Certificates;
+using Reglet;
+var dir = args[0];
+var sample = File.ReadAllBytes(Path.Combine(dir, "sample.odt"));
+var cert = X509CertificateLoader.LoadPkcs12FromFile(Path.Combine(dir, "signer.pfx"), "test");
+var doc = new OdtDocumentReader().Read(new MemoryStream(sample)).Document;
+if (args.Length > 1 && args[1] == "make")
+{
+    using var e = new MemoryStream();
+    new OdtDocumentWriter().WriteAsync(doc, e, new OdtWriteOptions { Encryption = new OdtEncryptionOptions("geheim") { IterationCount = 1000 } }).Wait();
+    File.WriteAllBytes(Path.Combine(dir, "enc-net.odt"), e.ToArray());
+    using var s = new MemoryStream();
+    new OdtDocumentWriter().WriteAsync(doc, s, new OdtWriteOptions { Signature = new OdtSignatureOptions(cert) }).Wait();
+    File.WriteAllBytes(Path.Combine(dir, "signed-net.odt"), s.ToArray());
+    using var b = new MemoryStream();
+    new OdtDocumentWriter().WriteAsync(doc, b, new OdtWriteOptions { Signature = new OdtSignatureOptions(cert), Encryption = new OdtEncryptionOptions("geheim") { IterationCount = 1000 } }).Wait();
+    File.WriteAllBytes(Path.Combine(dir, "signed-enc-net.odt"), b.ToArray());
+    return;
+}
+// check the Java outputs
+foreach (var name in new[] { "enc-java.odt", "signed-enc-java.odt" })
+{
+    var decrypted = new OdtDocumentReader().Read(new MemoryStream(File.ReadAllBytes(Path.Combine(dir, name))), new OdtReadOptions { Password = "geheim" });
+    using var html = new MemoryStream(); new OdtDocumentWriter().WriteAsync(decrypted.Document with { Sections = decrypted.Document.Sections }, html).Wait();
+    Console.WriteLine($"{name} readable: sections={decrypted.Document.Sections.Count} blocks={decrypted.Document.Sections[0].Blocks.Count} warnings={decrypted.Warnings.Count}");
+}
+foreach (var name in new[] { "signed-java.odt", "signed-enc-java.odt" })
+    foreach (var info in OdtSignatureReader.Read(File.ReadAllBytes(Path.Combine(dir, name))))
+        Console.WriteLine($"{name} valid={info.IsValid} parts={info.SignedParts.Count} subject={info.Subject} problems={string.Join(" | ", info.Problems)}");

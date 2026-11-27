@@ -18,6 +18,7 @@
     <module>reglet-xlsx</module>
     <module>reglet-html</module>
     <module>reglet-docx</module>
+    <module>reglet-odt</module>
   </modules>
 
   <properties>

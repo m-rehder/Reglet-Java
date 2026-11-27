@@ -85,7 +85,10 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - [x] XLSX: `reglet-xlsx` (Writer, Reader, `XlsxFormula`, `Palette`), alle 12 Paketteile der Beispielmappe byte-gleich zu .NET
 - [x] HTML: `reglet-html` (Reader mit tolerantem Parser, Writer), 18 Lese-Fälle und ein Writer-Beispiel identisch zu .NET (Ausgabe und Warnungen); das seitengetreue HTML (`HtmlPagedChecks`, ADR-0039) gehört zum PDF-Modul
 - [x] DOCX: `reglet-docx` (Writer, Reader, Chart-Reader, Vorlagen mit Binder und `DocxMergeNumber`, Agile-Verschlüsselung mit MS-CFB, OPC-Signatur). Gegen .NET: Beispieldokument mit 21 Paketteilen byte-gleich; Word-artige Testdatei und Beispiel lesen sich gleich (Warnungen, HTML, Paket nach Änderung); Vorlagenfall mit 11 Teilen gleich; 1870 Zahlenbilder gleich; Verschlüsselung und Signatur über Kreuz (Java öffnet/prüft .NET-Dateien und umgekehrt). Referenzprogramme in `tools/port/dotnet-ref/docx/`
-- [ ] ODT
+- [x] ODT: `reglet-odt` (Writer, Reader, Chart-Reader, Vorlagen mit Binder, ODF-Verschlüsselung AES-256/PBKDF2, XML-Signatur). Gegen .NET
+  (`3e74158`, seit `3b7588f` nur PDF geändert): zwei Writer-Beispiele byte-gleich (10 und 12 Teile), vier Lese-Fälle gleich (Warnungen, HTML,
+  Paket nach Text- und Metadatenänderung; zwei davon echte LibreOffice-Dateien), zwei Vorlagen gleich (Reglet und LibreOffice),
+  Verschlüsselung und Signatur über Kreuz. Referenzprogramme in `tools/port/dotnet-ref/odt/`
 - [ ] PDF
 - [ ] Validation, Hyphenation, Fassade, MCP
 
@@ -118,4 +121,9 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - .NET-Regex mit wiederholter benannter Gruppe (`(?:…(?<format>…)…)*`, ausgewertet über `Groups["format"].Captures`) gibt es in Java nicht; doppelte Gruppennamen auch nicht. Lösung: Kopf matchen, dann die Schalter einzeln mit `\G`-verankertem Muster ab `matcher.find(position)` einsammeln (`DocxTemplateBinder.parseMergeField`).
 - .NET-`decimal.ToString("#,##0.00")` rundet halb weg von null und schreibt bei auf null gerundeten negativen Werten kein Minus; `DocxMergeNumber.formatDecimal` bildet das für `0 # . ,` nach (Komma vor dem Dezimalpunkt skaliert um 1000).
 - `X509Certificate2` mit Schlüssel → Java braucht Zertifikat und `PrivateKey` getrennt (PKCS#8 per `KeyFactory`).
+- Java-`PBEKeySpec` nimmt nur Zeichen; ODF leitet den Schlüssel aus einem binären SHA-256-Startschlüssel ab → PBKDF2-HMAC-SHA1 selbst mit `Mac` (`OdtEncryption.pbkdf2Sha1`).
+- `XDocument.Load(XmlReader)` behält Leerraum vor und nach dem Wurzelelement als Textknoten des Dokuments und schreibt ihn wieder (LibreOffice-Manifest: `?>\n<manifest…`); `XmlParser` mit `preserveWhitespace` tut das jetzt auch.
+- Gemischter Ternary mit `double`- und `null`-Zweig (`a ? x.points() + y : b ? x.points() : null`) entpackt `null` → NPE; Zweige ausschreiben.
+- In ODT-Text steht jedes Leerzeichen als `<text:s/>`; ein Textersatz über zwei Wörter (Manipulationstest der Signatur) findet daher nichts.
+- C#-`record` mit `with` kopiert auch private Felder (Budgets, Listen) per Referenz → im Port `ReadContext.copy()` über `clone()`, die veränderlichen Teile bleiben geteilt.
 - Hilfsklassen, die aus einer anderen Datei benutzt werden, brauchen in Java eine eigene Datei (Lint `auxiliaryclass`).

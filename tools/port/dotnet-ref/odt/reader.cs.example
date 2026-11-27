@@ -1,0 +1,47 @@
+using System.IO.Compression;
+using System.Text;
+using Reglet;
+
+// args: <folder with the .odt files> ; writes <name>.net.txt next to each
+var dir = args[0];
+string Dump(byte[] bytes, string prefix)
+{
+    var text = new StringBuilder();
+    using var zip = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+    foreach (var entry in zip.Entries.OrderBy(e => e.FullName, StringComparer.Ordinal).Where(e => !e.FullName.EndsWith("/")))
+    {
+        using var s = entry.Open(); using var ms = new MemoryStream(); s.CopyTo(ms);
+        var data = ms.ToArray();
+        text.Append("=== ").Append(prefix).Append(entry.FullName).Append('\n');
+        text.Append(entry.FullName.EndsWith(".xml") || entry.FullName.EndsWith(".rdf") || entry.FullName == "mimetype" ? Encoding.UTF8.GetString(data).Replace("\n", "\\n") : Convert.ToBase64String(data)).Append('\n');
+    }
+    return text.ToString();
+}
+foreach (var file in Directory.GetFiles(dir, "*.odt").OrderBy(f => f, StringComparer.Ordinal))
+{
+    var bytes = File.ReadAllBytes(file);
+    var read = new OdtDocumentReader().Read(new MemoryStream(bytes));
+    using var dump = new StreamWriter(file + ".net.txt", false, new UTF8Encoding(false));
+    foreach (var w in read.Warnings) dump.Write("!!! " + w.Message + "\n");
+    using (var html = new MemoryStream())
+    {
+        new HtmlDocumentWriter().WriteAsync(read.Document, html).Wait();
+        dump.Write("=== html\n" + Convert.ToBase64String(html.ToArray()) + "\n");
+    }
+    var doc = read.Document;
+    var last = doc.Sections[^1];
+    var changed = doc with { Sections = [.. doc.Sections.Take(doc.Sections.Count - 1), last with { Blocks = [.. last.Blocks, new Paragraph(new TextRun("Angefügt"))] }] };
+    using (var output = new MemoryStream())
+    {
+        var result = new OdtDocumentWriter().WriteAsync(changed, output).Result;
+        foreach (var w in result.Warnings) dump.Write("+++ " + w.Message + "\n");
+        dump.Write(Dump(output.ToArray(), ""));
+    }
+    var metaOnly = doc with { Metadata = doc.Metadata with { Title = "Geändert" } };
+    using (var output = new MemoryStream())
+    {
+        var result = new OdtDocumentWriter().WriteAsync(metaOnly, output).Result;
+        foreach (var w in result.Warnings) dump.Write("### " + w.Message + "\n");
+        dump.Write(Dump(output.ToArray(), "M/"));
+    }
+}

@@ -1,0 +1,69 @@
+using System.IO.Compression;
+using System.Text;
+using Reglet;
+
+var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHwQZGBgAJPIF+08CpZgAAAAASUVORK5CYII=");
+var built = PortableDocument.Create()
+    .Heading("Titel")
+    .Paragraph(p => p.Text("Normal ").Bold("fett ").Italic("kursiv"))
+    .BulletList("Eins", "Zwei")
+    .NumberedList("Erstens", "Zweitens")
+    .Table(t => t.Header("A", "B").Row("1", "2"))
+    .Image(png, ImageMediaType.Png)
+    .PageBreak()
+    .Build();
+var section = built.Sections[0];
+var extra = new List<Block>
+{
+    new TableOfContents(),
+    new Paragraph(new Inline[]
+    {
+        new TextRun("rot") { Color = Color.FromHex("FF0000"), FontFamily = "Arial", FontSize = Length.FromPoints(14) },
+        new TextRun(" gelb") { Highlight = Color.FromHex("FFFF00") },
+        new TextRun(" schatten") { Highlight = Color.FromHex("123456") },
+        new Bookmark("Ziel"),
+        new TextRun("  zwei  Leer\tTab\nZeile"),
+        new BookmarkEnd("Ziel"),
+        new Hyperlink("https://example.com/a?b=1&c=2", "Link"),
+        new Hyperlink("#Ziel", "intern"),
+        new Footnote(new Paragraph(new TextRun("Fußnote"))),
+        new Footnote(new Paragraph(new TextRun("Endnote"))) { Kind = NoteKind.Endnote },
+        new PageRefField("Ziel"),
+        new Comment(1, "Maik", "Ein Kommentar") { Date = new DateTimeOffset(2026, 11, 27, 10, 0, 0, TimeSpan.Zero) },
+        new TextRun("kommentiert"),
+        new CommentEnd(1),
+        new TrackedChange(1, TrackedChangeKind.Insertion, "Maik") { Date = new DateTimeOffset(2026, 11, 27, 11, 0, 0, TimeSpan.Zero) },
+        new TextRun("eingefügt"),
+        new TrackedChangeEnd(1),
+        new Field("DOCPROPERTY Title"),
+    }),
+    new Paragraph(new TextRun("Stil")) { Style = new ParagraphStyle { Alignment = TextAlignment.Center, SpaceBefore = Length.FromPoints(12), LeftIndent = Length.FromPoints(18), FirstLineIndent = Length.FromPoints(-9), KeepWithNext = true, LineSpacing = LineSpacing.Multiple(1.5), EastAsianLatinSpacing = false } },
+    new DrawingShape(ShapeKind.TextBox, Length.FromPoints(120), Length.FromPoints(40), new Block[] { new Paragraph(new TextRun("Box")) }) { Fill = Color.FromHex("EEEEEE"), Outline = Color.FromHex("000000") },
+    new Equation(new MathFraction(new MathText("a"), new MathText("b"))),
+    new Chart(ChartKind.Column, new[] { new ChartSeries("S", new double[] { 1, 2.5, 3 }) }, new[] { "x", "y", "z" }) { Title = "Diagramm" },
+    new FormField(FormFieldKind.CheckBox, "ok") { Checked = true },
+    new FormField(FormFieldKind.Text, "name"),
+    new ImageBlock(png, ImageMediaType.Png) { Wrap = ImageWrap.Square, AltText = "schwebend" },
+};
+var doc = new PortableDocument(
+    new DocumentMetadata { Title = "Probe", Author = "Maik", Subject = "Test", Language = "de-DE", Keywords = new[] { "a", "b" },
+        Created = new DateTimeOffset(2026, 11, 27, 9, 30, 0, TimeSpan.FromHours(1)), CustomProperties = new Dictionary<string, string> { ["Projekt"] = "Reglet" } },
+    new[]
+    {
+        section with { Blocks = [.. section.Blocks, .. extra], Header = new HeaderFooter(new Paragraph(new Inline[] { new TextRun("Seite "), new PageNumberField(), new TextRun(" von "), new PageCountField() })), Footer = new HeaderFooter(new Paragraph(new TextRun("Fuß"))) },
+        new Section(new Paragraph(new TextRun("Zweiter Abschnitt"))) { Orientation = PageOrientation.Landscape, FirstHeader = new HeaderFooter(new Paragraph(new TextRun("Erste"))) },
+    }) { Numbering = built.Numbering };
+
+using var output = new MemoryStream();
+var result = new OdtDocumentWriter().WriteAsync(doc, output).Result;
+File.WriteAllBytes(args[0] + ".odt", output.ToArray());
+using var zip = new ZipArchive(new MemoryStream(output.ToArray()), ZipArchiveMode.Read);
+using var dump = new StreamWriter(args[0], false, new UTF8Encoding(false));
+foreach (var w in result.Warnings) dump.WriteLine("!!! " + w.Message);
+foreach (var entry in zip.Entries.OrderBy(e => e.FullName, StringComparer.Ordinal).Where(e => !e.FullName.EndsWith("/")))
+{
+    using var s = entry.Open(); using var ms = new MemoryStream(); s.CopyTo(ms);
+    var bytes = ms.ToArray();
+    dump.WriteLine("=== " + entry.FullName);
+    dump.WriteLine(entry.FullName.EndsWith(".xml") || entry.FullName == "mimetype" ? Encoding.UTF8.GetString(bytes) : Convert.ToBase64String(bytes));
+}

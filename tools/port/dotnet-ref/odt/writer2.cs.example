@@ -1,0 +1,131 @@
+using System.IO.Compression;
+using System.Text;
+using Reglet;
+
+var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHwQZGBgAJPIF+08CpZgAAAAASUVORK5CYII=");
+Length P(double v) => Length.FromPoints(v);
+var roman = new NumberingDefinition("Roemisch", new[] {
+    new NumberingLevel { Kind = ListKind.Number, Format = ListNumberFormat.UpperRoman, Start = 3, NumberColor = Color.FromHex("AA0000"), NumberBold = true },
+    new NumberingLevel { Kind = ListKind.Bullet, Suffix = ListSuffix.Space },
+    new NumberingLevel { Kind = ListKind.Number, Format = ListNumberFormat.LowerLetter, Suffix = ListSuffix.Nothing } });
+var zitat = new ParagraphStyle { StyleName = "Zitat", Italic = true, LeftIndent = P(24), SpaceAfter = P(4), Alignment = TextAlignment.Justify, TextColor = Color.FromHex("333333") };
+var betont = new CharacterStyle("Betont") { Bold = true, Color = Color.FromHex("0000AA"), Highlight = Color.FromHex("FFFF00"), Background = Color.FromHex("00FF00") };
+var tableStyle = new TableStyle("Raster") { HeaderBackground = Color.FromHex("DDDDDD"), BandBackground = Color.FromHex("F4F4F4"), FirstColumnBackground = Color.FromHex("EEEEFF"), HeaderRow = new TableStyleArea { Bold = true, TextColor = Color.FromHex("FFFFFF") } };
+var image = new ImageBlock(png, ImageMediaType.Png) { Wrap = ImageWrap.InFront, Crop = new ImageCrop(0.1, 0.2, 0.1, 0), OffsetX = P(10), OffsetY = P(20), HorizontalRelativeTo = HorizontalAnchor.Page, VerticalAlignment = VerticalFloatAlignment.Top };
+var body = new List<Block>
+{
+    new TableOfContents { Title = "Inhalt", MaxLevel = 2 },
+    new Heading(HeadingLevel.Level1, new TextRun("Kapitel")),
+    new Heading(HeadingLevel.Level2, new TextRun("Abschnitt")),
+    new Paragraph(new Inline[] {
+        new TextRun("Zitat ") , new TextRun("betont") { CharacterStyleName = "Betont" },
+        new TextRun(" doppelt") { UnderlineStyle = TextUnderlineStyle.Double, UnderlineColor = Color.FromHex("FF0000") },
+        new TextRun(" durch") { Strikethrough = TextStrikethrough.Double, Color = Color.FromHex("00AA00") },
+        new TextRun("hoch") { Baseline = TextBaseline.Superscript },
+        new TextRun("tief") { Position = P(-2), FontSize = P(9) },
+        new TextRun(" kap") { SmallCaps = true, AllCaps = false, Effects = TextEffects.Outline | TextEffects.Shadow },
+        new TextRun(" weit") { CharacterSpacing = P(1.5), HorizontalScaling = 120, Kerning = P(8) },
+        new TextRun(" versteckt") { Hidden = true, Border = new ParagraphBorder(BorderStyle.Dashed, P(1), Color.FromHex("123456")) },
+        new TextRun(" 漢字") { EastAsianFontFamily = "Noto Sans CJK JP", FontFamily = "Times New Roman" },
+        new TextRun(" wellig") { UnderlineStyle = TextUnderlineStyle.Wave, Bold = false, Italic = false },
+    }) { Style = zitat },
+    new Paragraph(new Inline[] { new TextRun("Tab\tStopps"), new AlignmentTab(TabStopAlignment.Right), new TextRun("rechts") }) { Style = new ParagraphStyle {
+        TabStops = new[] { new TabStop(P(72), TabStopAlignment.Decimal, TabStopLeader.Dot), new TabStop(P(144), TabStopAlignment.Center, TabStopLeader.Underscore) },
+        LeftIndent = P(36), Borders = ParagraphBorders.All(new ParagraphBorder(BorderStyle.Double, P(1.5), Color.FromHex("0000FF"))), Background = Color.FromHex("FAFAD2"),
+        KeepTogether = true, WidowControl = false, RightToLeft = true, LineSpacing = LineSpacing.AtLeast(P(14)), PageBreakBefore = false,
+        EastAsianLatinSpacing = true, EastAsianDigitSpacing = true } },
+    new Paragraph(new TextRun("Genau")) { Style = new ParagraphStyle { LineSpacing = LineSpacing.Exactly(P(12)), Borders = new ParagraphBorders(), SpaceBefore = P(0) } },
+    new Paragraph(new Inline[] {
+        new Comment(1, "Maik", new[] { "Erste Zeile", "Zweite  Zeile" }) { Initials = "MR", Resolved = true, Date = new DateTimeOffset(2026, 11, 27, 10, 0, 0, TimeSpan.Zero),
+            Replies = new[] { new Comment(2, "Anna", "Antwort") } },
+        new TextRun("kommentiert"), new CommentEnd(1),
+        new TextRun(" vor "),
+        new TrackedChange(3, TrackedChangeKind.Deletion, "Maik"), new TextRun("gelöscht"), new Hyperlink("https://example.org", "Link"), new TrackedChangeEnd(3),
+        new TextRun(" nach"),
+        new Comment(4, "Punkt", "ohne Ende"),
+        new Field("SEQ Figure \\* ROMAN", "I"), new TextRun(" "), new Field("REF Ziel \\h", "Ziel"), new TextRun(" "),
+        new Field("AUTHOR"), new TextRun(" "), new Field("PAGE \\* MERGEFORMAT", "1"), new Field("IF 1 = 1 \"ja\" \"nein\"", "ja"),
+        new DocVariableField("Kunde"), new DocPropertyField("Author"), new DocPropertyField("Projekt"),
+        new DateField(new DateTimeOffset(2026, 11, 27, 9, 0, 0, TimeSpan.FromHours(1))),
+        new IndexEntry("Apfel"), new IndexEntry("Apfel", "Sorte"), new IndexEntry("Birne"),
+        new Bookmark("Ziel"), new TextRun("Ziel"),
+        new InlineImage(png, ImageMediaType.Png, P(10), P(5)),
+    }),
+    new ListBlock("Roemisch", new[] {
+        new ListItem(new Block[] { new Paragraph(new TextRun("Drei")), new ListBlock("Roemisch", new[] { new ListItem(new Paragraph(new TextRun("Unterpunkt"))) }) { NestingLevel = 2 } }),
+        new ListItem(new Block[] { new Paragraph(new TextRun("Vier")), new TableBlock(new[] { new TableRow(new TableCell("in Liste")) }), new Paragraph(new TextRun("nach Tabelle")) }),
+    }),
+    new Paragraph(new TextRun("Zwischen")),
+    new ListBlock("Roemisch", new[] { new ListItem(new Paragraph(new TextRun("Weiter"))) }),
+    new TableBlock(new[] {
+        new TableRow(new TableCell("Kopf A"), new TableCell("Kopf B") { ColumnSpan = 2 }) { IsHeader = true },
+        new TableRow(new TableCell("1") { RowSpan = 2, VerticalAlignment = TableCellVerticalAlignment.Center, Background = Color.FromHex("FFEEEE") },
+            new TableCell("2") { Borders = new ParagraphBorders { Top = new ParagraphBorder(BorderStyle.Dotted, P(2), Color.FromHex("FF0000")), Bottom = ParagraphBorder.None }, Padding = P(3) },
+            new TableCell("3") { Alignment = TextAlignment.Right }) { Height = P(30), KeepTogether = true },
+        new TableRow(new TableCell("4"), new TableCell(new Paragraph(new TextRun("5")) { Style = new ParagraphStyle { Alignment = TextAlignment.Center } })) { Height = P(20), HeightRule = TableRowHeightRule.Exactly },
+        new TableRow(new TableCell("6"), new TableCell("7"), new TableCell(Array.Empty<Block>())),
+    }) { Style = tableStyle, ColumnWidths = new[] { P(100), P(150), P(80) }, FixedColumnWidths = true, LeftIndent = P(12), CellPadding = P(4) },
+    new TableBlock(new[] { new TableRow(new TableCell("x"), new TableCell("y")) }) { WidthPercent = 50, Border = new ParagraphBorder(BorderStyle.None), CornerRadius = P(4), CellPaddingHorizontal = P(2), CellPaddingVertical = P(1) },
+    new DrawingShape(ShapeKind.Line, P(100), P(0)) { Outline = Color.FromHex("FF0000"), OutlineWidth = P(2), Rotation = 30, Dash = ShapeDash.Dash },
+    new DrawingShape(ShapeKind.Ellipse, P(60), P(40)) { Fill = Color.FromHex("00FF00"), Wrap = ImageWrap.Square, OffsetX = P(30), OffsetY = P(10), HorizontalAlignment = HorizontalFloatAlignment.Right, VerticalRelativeTo = VerticalAnchor.Page, AltText = "Ellipse" },
+    new DrawingShape(ShapeKind.Freeform, P(50), P(50), path: new[] { new ShapePathStep(ShapePathCommand.MoveTo, P(0), P(0)), new ShapePathStep(ShapePathCommand.LineTo, P(50), P(0)),
+        new ShapePathStep(ShapePathCommand.CubicTo, P(25), P(50), P(50), P(25), P(0), P(50)), new ShapePathStep(ShapePathCommand.Close, P(0), P(0)) }) { Outline = Color.FromHex("000000"), Dash = ShapeDash.Dot },
+    new DrawingShape(ShapeKind.RoundRectangle, P(80), P(30)) { Fill = Color.FromHex("CCCCFF"), Rotation = 45 },
+    new Diagram(P(300), P(100), new[] { new FlowNode("a", FlowNodeKind.Process, "Start", P(0), P(0), P(100), P(40)), new FlowNode("b", FlowNodeKind.Decision, "Prüfen", P(150), P(0), P(100), P(60)) },
+        new[] { new FlowConnector("a", FlowSide.Right, "b", FlowSide.Left) }) { AltText = "Ablauf" },
+    new Equation(new MathRow(new MathNode[] {
+        new MathNary('∑', new MathScript(new MathText("x"), subscript: new MathText("i")), new MathText("i=1"), new MathText("n")),
+        new MathText("="), new MathRadical(new MathText("2"), new MathText("3")),
+        new MathDelimiter('(', ')', new MathNode[] { new MathText("a"), new MathText("b") }),
+        new MathScript(new MathText("e"), superscript: new MathText("x"), subscript: new MathText("0")), new MathRadical(new MathText("y")),
+        new MathText("12.5"), new MathText("sin", MathTextStyle.Normal), new MathText("λ", MathTextStyle.Italic) })) { Alignment = TextAlignment.Right, AltText = "Summe" },
+    new Equation(new MathNary('∏', new MathText("f"), new MathText("0"), null)),
+    new FormField(FormFieldKind.DropDown, "Wahl", null, null, new[] { "A", "B" }) { Value = "B", ToolTip = "Bitte wählen" },
+    new FormField(FormFieldKind.RadioButton, "Gruppe") { ExportValue = "eins", Checked = true },
+    new FormField(FormFieldKind.Text, "Notiz") { Multiline = true, Value = "Zeile 1\r\nZeile 2", MaxLength = 200 },
+    new FormField(FormFieldKind.CheckBox, "Ok") { ReadOnly = true, Required = true },
+    new EmbeddedObject(new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 1, 2, 3 }, EmbeddedObjectKind.OleStorage, P(100), P(50)) { ProgId = "Excel.Sheet.8" },
+    new Paragraph(new Inline[] { new TextRun("Abbildung "), new Field("SEQ Figure", "1"), new TextRun(": Bild") }) { Style = new ParagraphStyle { StyleName = "Caption" } },
+    new TableOfFigures { Label = "Figure", Title = "Abbildungen" },
+    new AlphabeticalIndex { Title = "Index" },
+    image,
+    new ColumnBreak(),
+    new Paragraph(new Inline[] { new TextRun("Note"), new Footnote(new Block[] { new Paragraph(new TextRun("Fußtext")), new Heading(HeadingLevel.Level3, new TextRun("Notiz-Kopf")), new TableBlock(new[] { new TableRow(new TableCell("t")) }) }) }),
+    new PageBreak(),
+    new PageBreak(),
+};
+var bandFootnote = new Paragraph(new Inline[] { new TextRun("Kopf"), new Footnote(new Paragraph(new TextRun("im Kopf"))), new PageNumberField() });
+var doc = new PortableDocument(
+    new DocumentMetadata { Title = "Probe 2", Author = "Maik", Language = "en", Variables = new Dictionary<string, string> { ["Kunde"] = "ACME", ["Z"] = "letzter" },
+        CustomProperties = new Dictionary<string, string> { ["Projekt"] = "Reglet" } },
+    new[]
+    {
+        new Section(body) { Header = new HeaderFooter(new Block[] { bandFootnote, new PageBreak(), new TableBlock(new[] { new TableRow(new TableCell("Kopftabelle")) }) }),
+            EvenHeader = new HeaderFooter(new Paragraph(new TextRun("Gerade") { Bold = true })), FirstFooter = new HeaderFooter(new Paragraph(new TextRun("Erste Fußzeile"))),
+            HeaderDistance = P(20), Margins = new PageMargins(P(72), P(54), P(90), P(54)), PageNumberStart = 3 },
+        new Section(new Block[] { new Paragraph(new TextRun("Spalten")), new ListBlock("Roemisch", new[] { new ListItem(new Paragraph(new TextRun("Fortsetzung"))) }) })
+            { TextColumns = 2, LineNumbering = new LineNumbering { CountBy = 5, Distance = P(18), Restart = LineNumberRestart.Continuous }, PageNumberStart = 5,
+              PageBorders = new PageBorders { Top = new ParagraphBorder(BorderStyle.Single, P(1), Color.FromHex("FF0000")), Left = new ParagraphBorder(BorderStyle.Double) },
+              PageSize = new PageSize(P(500), P(700)) },
+        new Section(new TableBlock(new[] { new TableRow(new TableCell("Abschnitt 3")) })) { StartType = SectionStartType.Continuous },
+        new Section(new TableBlock(new[] { new TableRow(new TableCell("Abschnitt 4")) })) { Orientation = PageOrientation.Landscape, Footer = new HeaderFooter(new Paragraph(new TextRun("Fuß 4"))) },
+    })
+{
+    Numbering = new[] { roman }, Styles = new[] { zitat, new ParagraphStyle { StyleName = "Caption", Italic = true, FontSize = P(9), Position = P(1) } }, CharacterStyles = new[] { betont },
+    Defaults = new DocumentDefaults { FontFamily = "Arial", FontSize = P(10), TextColor = Color.FromHex("111111"), EastAsianFontFamily = "SimSun",
+        ParagraphStyle = new ParagraphStyle { SpaceAfter = P(3), SpaceBefore = P(2), Alignment = TextAlignment.Left, WidowControl = true } },
+};
+
+using var output = new MemoryStream();
+var result = new OdtDocumentWriter().WriteAsync(doc, output, new OdtWriteOptions { AutoHyphenation = true }).Result;
+File.WriteAllBytes(args[0] + ".odt", output.ToArray());
+using var zip = new ZipArchive(new MemoryStream(output.ToArray()), ZipArchiveMode.Read);
+using var dump = new StreamWriter(args[0], false, new UTF8Encoding(false));
+foreach (var w in result.Warnings) dump.WriteLine("!!! " + w.Message);
+foreach (var entry in zip.Entries.OrderBy(e => e.FullName, StringComparer.Ordinal).Where(e => !e.FullName.EndsWith("/")))
+{
+    using var s = entry.Open(); using var ms = new MemoryStream(); s.CopyTo(ms);
+    var bytes = ms.ToArray();
+    dump.WriteLine("=== " + entry.FullName);
+    dump.WriteLine(entry.FullName.EndsWith(".xml") || entry.FullName == "mimetype" ? Encoding.UTF8.GetString(bytes) : Convert.ToBase64String(bytes));
+}

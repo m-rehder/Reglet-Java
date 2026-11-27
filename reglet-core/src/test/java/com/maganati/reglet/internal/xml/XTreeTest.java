@@ -19,6 +19,15 @@ class XTreeTest {
     }
 
     @Test
+    void loadKeepsWhitespaceAroundTheRoot() {
+        // XDocument.Load(XmlReader) keeps it as text nodes of the document and Save writes it again (measured with .NET 10).
+        java.io.ByteArrayOutputStream saved = new java.io.ByteArrayOutputStream();
+        XmlParser.parse("<?xml version=\"1.0\"?>\n<!-- c -->\n<a/>\n\n".getBytes(StandardCharsets.UTF_8), true, true).save(saved);
+        assertEquals("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!-- c -->\n<a />\n\n", saved.toString(StandardCharsets.UTF_8));
+        assertEquals("<a />", XDocument.parse("\n <a/>\n").toString());
+    }
+
+    @Test
     void parseDropsInsignificantWhitespace() {
         XElement element = XElement.parse(SOURCE);
         assertEquals("<a><b></b><c xml:space=\"preserve\"> <d /> </c> x <e>  y  </e><![CDATA[ z ]]><!-- k --><?pi data?></a>",

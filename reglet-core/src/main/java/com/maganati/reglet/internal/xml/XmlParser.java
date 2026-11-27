@@ -116,7 +116,14 @@ public final class XmlParser {
                 rootSeen = true;
                 document.add(element(new HashMap<>(Map.of("xml", XNamespace.XML.uri(), "", "")), false, 1));
             } else if (isSpace(text.charAt(pos))) {
-                advance();
+                // XDocument.Load(XmlReader) keeps the white space around the root as text nodes of the document.
+                int start = pos;
+                while (pos < text.length() && isSpace(text.charAt(pos))) {
+                    advance();
+                }
+                if (preserveWhitespace) {
+                    document.add(new XText(text.substring(start, pos).replace("\r\n", "\n").replace('\r', '\n')));
+                }
             } else {
                 throw error("Data at the root level is invalid.");
             }
