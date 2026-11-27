@@ -15,6 +15,7 @@ public abstract sealed class Inline permits
         PageCountField,
         PageNumberField,
         PageRefField,
+        TextRun,
         TrackedChangeEnd {
     protected Inline() {}
 }
