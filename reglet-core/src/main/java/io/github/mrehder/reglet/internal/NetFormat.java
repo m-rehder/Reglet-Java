@@ -121,4 +121,55 @@ public final class NetFormat {
             return null;
         }
     }
+
+    /**
+     * .NET {@code ToString("F" + decimals)} (exact digits since .NET Core 3.0, half away from zero), with
+     * {@code .} as separator and {@code -} as sign.
+     */
+    public static String fixedPoint(double value, int decimals) {
+        BigDecimal rounded = new BigDecimal(value).setScale(decimals, RoundingMode.HALF_UP);
+        boolean negative = value < 0 || (value == 0 && 1 / value < 0);
+        return (negative ? "-" : "") + rounded.abs().toPlainString();
+    }
+
+    /**
+     * .NET {@code ToString("G" + precision, culture)}: the exact value to {@code precision} significant
+     * digits, trailing zeros dropped, scientific ({@code 1.5E+15}) when the exponent is at least the
+     * precision or below -5.
+     */
+    public static String general(double value, int precision, java.util.Locale locale) {
+        java.text.DecimalFormatSymbols symbols = java.text.DecimalFormatSymbols.getInstance(locale);
+        if (value == 0) {
+            return 1 / value < 0 ? symbols.getMinusSign() + "0" : "0";
+        }
+        BigDecimal exact = new BigDecimal(value).round(new MathContext(precision, RoundingMode.HALF_UP)).stripTrailingZeros();
+        String digits = exact.unscaledValue().abs().toString();
+        int exponent = digits.length() - 1 - exact.scale();
+        String sign = value < 0 ? String.valueOf(symbols.getMinusSign()) : "";
+        String separator = String.valueOf(symbols.getDecimalSeparator());
+        if (exponent >= precision || exponent < -5) {
+            String mantissa = digits.length() == 1 ? digits : digits.charAt(0) + separator + digits.substring(1);
+            return sign + mantissa + "E" + (exponent < 0 ? symbols.getMinusSign() : "+") + String.format(java.util.Locale.ROOT, "%02d", Math.abs(exponent));
+        }
+        return sign + exact.abs().toPlainString().replace(".", separator);
+    }
+
+    /**
+     * .NET {@code ToString("0." + '#' * decimals + "E+00", culture)}: 15 significant digits first, then a
+     * mantissa with one integer digit and up to {@code decimals} decimals (half away from zero), exponent
+     * with sign and at least two digits.
+     */
+    public static String scientific(double value, int decimals, java.util.Locale locale) {
+        java.text.DecimalFormatSymbols symbols = java.text.DecimalFormatSymbols.getInstance(locale);
+        String sign = value < 0 ? String.valueOf(symbols.getMinusSign()) : "";
+        if (value == 0) {
+            return sign + "0E+00";
+        }
+        BigDecimal fifteen = new BigDecimal(Math.abs(value)).round(DOUBLE_DIGITS);
+        BigDecimal mantissa = fifteen.round(new MathContext(decimals + 1, RoundingMode.HALF_UP)).stripTrailingZeros();
+        String digits = mantissa.unscaledValue().toString();
+        int exponent = digits.length() - 1 - mantissa.scale();
+        String text = digits.length() == 1 ? digits : digits.charAt(0) + String.valueOf(symbols.getDecimalSeparator()) + digits.substring(1);
+        return sign + text + "E" + (exponent < 0 ? symbols.getMinusSign() : "+") + String.format(java.util.Locale.ROOT, "%02d", Math.abs(exponent));
+    }
 }

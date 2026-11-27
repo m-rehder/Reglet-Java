@@ -26,9 +26,22 @@ public final class NetMath {
         return Math.rint(value * power) / power;
     }
 
-    /** {@code Math.Round(value, MidpointRounding.AwayFromZero)}. */
+    /** {@code Math.Round(value, MidpointRounding.AwayFromZero)}: .NET splits off the fraction (ModF). */
     public static double roundAwayFromZero(double value) {
-        double rounded = Math.floor(Math.abs(value) + 0.5);
-        return Math.copySign(rounded, value);
+        double whole = value < 0 ? Math.ceil(value) : Math.floor(value);
+        double fraction = value - whole;
+        return Math.abs(fraction) >= 0.5 ? whole + Math.signum(fraction) : whole;
+    }
+
+    /** {@code Math.Round(value, digits, MidpointRounding.AwayFromZero)}, computed like .NET. */
+    public static double roundAwayFromZero(double value, int digits) {
+        if (digits < 0 || digits > 15) {
+            throw new IllegalArgumentException("digits must be between 0 and 15: " + digits);
+        }
+        if (Math.abs(value) >= 1e16) {
+            return value;
+        }
+        double power = POWERS[digits];
+        return roundAwayFromZero(value * power) / power;
     }
 }
