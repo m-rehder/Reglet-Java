@@ -1,0 +1,8 @@
+<SignedInfo xmlns="http://www.w3.org/2000/09/xmldsig#"><CanonicalizationMethod Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"></CanonicalizationMethod><Reference URI="#idPackage"><DigestValue>abc=</DigestValue></Reference></SignedInfo>
+<CanonicalizationMethod xmlns="http://www.w3.org/2000/09/xmldsig#" Algorithm="http://www.w3.org/TR/2001/REC-xml-c14n-20010315"></CanonicalizationMethod>
+<a:root xmlns:a="urn:a" xmlns:b="urn:b" y="2" a:x="3&#xA;&quot;" b:z="1"><a:c>t &amp; &lt; &gt; "x"</a:c><d xmlns="urn:d"><e></e></d></a:root>
+<a:c xmlns:a="urn:a" xmlns:b="urn:b">t &amp; &lt; &gt; "x"</a:c>
+<plain xmlns="" a="2" z="1"><child></child></plain>
+<child xmlns=""></child>
+<x:y xmlns:x="urn:x"><x:z xmlns:x="urn:x2" attr="v"></x:z></x:y>
+<x:z xmlns:x="urn:x2" attr="v"></x:z>
