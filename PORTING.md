@@ -36,7 +36,10 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 | `CancellationToken` | entfällt; Abbruch über Thread-Interrupt (`Thread.interrupted()` → `CancellationException`) |
 | `IDocumentReader`/`IDocumentWriter` | `DocumentFormatReader`/`DocumentFormatWriter` (Fassade `DocumentReader`/`DocumentWriter` behält den Namen) |
 | `Task<WriteResult> WriteAsync(...)` | synchron `WriteResult write(...)` (die .NET-Writer sind ohnehin synchron) |
-| `Stream` | `InputStream`/`OutputStream` (nicht schließen) |
+| `Stream` | `InputStream`/`OutputStream` (nicht schließen); „seekable“ ≈ `FileOutputStream`/`FileInputStream`/`ByteArrayInputStream` |
+| `ZipArchive` (lesen) | eigener `internal.ZipReader` (Zentralverzeichnis, ZIP64), weil `ZipFile` eine Datei braucht |
+| `ZipArchive` (schreiben) | `java.util.zip.ZipOutputStream` (Deflate-Bytes weichen von .NET ab; verglichen werden die entpackten Teile) |
+| Regex mit Timeout | `java.util.regex` + `CharSequence`, die nach der Frist abbricht (JDK 25 kürzt klassische ReDoS-Muster ab) |
 | `DateTimeOffset` | `OffsetDateTime` |
 | `ModelCollections.Snapshot` | `List.copyOf` (NPE bei `null`-Elementen) |
 | LINQ to XML (`XElement`, `XName`, `W + "p"`) | eigener Baum in `…internal.xml` (`XElement`, `XName`, `W.name("p")`), eigener Parser (`XmlParser`, kein DTD, Tiefenlimit) |
@@ -60,7 +63,8 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - [x] Core Batch 2/3: Felder, Lesezeichen, Exceptions, `Color`, Rahmen, `TextRun`, `ParagraphStyle`, `CharacterStyle`, Tabstopps, `Typography`
 - [x] XML-Grundlage: `XmlWriter`, `XElement`-Baum, `XmlParser` (gegen .NET-Ausgaben getestet)
 - [x] Core Batch 4–6: Absatz, Listen, Abschnitt, Dokument, Tabellen, Bilder, Builder, Optionen, Metadaten, Formen, Formulare, OLE, Charts, Diagramme (+ Layout), Formeln (+ Layout), Barcodes, QR (gegen .NET geprüft)
-- [ ] Rest von Core: Bidi, Felder, Scans, Vorlagen, Stil-Auflösung, Suche, Silbentrennung, OPC, Spreadsheet
+- [x] Core Batch 7–9: Stilauflösung, Layout-Helfer, Suche (Regex-Zeitlimit), OPC-Writer, `ZipReader`, `ReaderGuard`, Scans, Lesezeichen/Revisionen bearbeiten, Felder (gegen .NET), Silbentrennung, C14N (gegen .NET), Bidi (500 Fälle gegen .NET)
+- [ ] Rest von Core: Vorlagen (`DocumentTemplate`, `Template*`), Spreadsheet
 
 ## Stolperfallen
 
@@ -74,3 +78,4 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   Systemkultur (de-DE → `42,519…`) und die Referenz ist falsch.
 - `Math.Round(x, n)` rundet in .NET kaufmännisch zur geraden Ziffer (`NetMath.round`), nicht wie `Math.round`.
 - `DoubleStream.sum()` summiert kompensiert (Kahan) und weicht von .NETs `Sum()` ab → Summen als einfache Schleife.
+- Parität mit internen .NET-Typen: per Reflection aus einem kleinen `dotnet run`-Projekt (Scratchpad `ref/`, `ProjectReference` auf `~/Projects/Reglet/src/Reglet.Core`); `ReadOnlySpan`-Methoden über `Delegate.CreateDelegate`. Referenzdateien liegen unter `reglet-core/src/test/resources/parity/`.
