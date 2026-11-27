@@ -29,7 +29,8 @@ class DocumentSearchTest {
 
     @Test
     void regexHasATimeLimit() {
-        PortableDocument document = document("a".repeat(40) + "!");
-        assertThrows(DocumentValidationException.class, () -> DocumentSearch.find(document, new TextQuery("(a+)+$").withRegex(true)));
+        // JDK 25 memoizes the classic (a+)+$ patterns; this one still takes seconds without the limit.
+        PortableDocument document = document("a".repeat(30));
+        assertThrows(DocumentValidationException.class, () -> DocumentSearch.find(document, new TextQuery("(.*a){12}x").withRegex(true)));
     }
 }
