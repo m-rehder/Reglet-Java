@@ -48,6 +48,10 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 | `ToString("R")`, `XmlConvert.ToString(double)` | `NetFormat.roundTrip`, `NetFormat.xmlDouble` |
 | `bool?`, `double?`, `Length?` | `Boolean`, `Double`, `Length` (`null` = nicht gesetzt) |
 
+## Umbenannte Typen
+
+`IRegletError` → `RegletError`, `IDocumentReader`/`IDocumentWriter` → `DocumentFormatReader`/`DocumentFormatWriter`, `CountingStream` → `CountingOutputStream`, `CommentScan`/`RevisionScan` → `MarkScan.comments()`/`revisions()`, `BidiResult` → `BidiAlgorithm.Result`, `MathBox`/`MathGlyphs`/`MathRule`/`MathPath` → `MathLayout.Box`/`Glyphs`/`Rule`/`Path`, `ModelCollections.Snapshot` → `List.copyOf`, `Workbook[name]` → `worksheet(name)`, `DocumentTemplate.Bind(name, IEnumerable<…>)` → `bindInlines`/`bindBlocks` (Typlöschung), `TryX(out …)` → Rückgabe `null`/`Optional`.
+
 ## Reihenfolge
 
 1. Core (Modell, Längen, Farben, Stile, Felder, Bidi, Layout-Helfer, Spreadsheet-Modell)
@@ -64,7 +68,12 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - [x] XML-Grundlage: `XmlWriter`, `XElement`-Baum, `XmlParser` (gegen .NET-Ausgaben getestet)
 - [x] Core Batch 4–6: Absatz, Listen, Abschnitt, Dokument, Tabellen, Bilder, Builder, Optionen, Metadaten, Formen, Formulare, OLE, Charts, Diagramme (+ Layout), Formeln (+ Layout), Barcodes, QR (gegen .NET geprüft)
 - [x] Core Batch 7–9: Stilauflösung, Layout-Helfer, Suche (Regex-Zeitlimit), OPC-Writer, `ZipReader`, `ReaderGuard`, Scans, Lesezeichen/Revisionen bearbeiten, Felder (gegen .NET), Silbentrennung, C14N (gegen .NET), Bidi (500 Fälle gegen .NET)
-- [ ] Rest von Core: Vorlagen (`DocumentTemplate`, `Template*`), Spreadsheet
+- [x] Core Batch 10: Vorlagen (`DocumentTemplate`, `Template*`), Tabellenkalkulation (`Workbook`, Formeln, `CellFormatter` gegen 1448 .NET-Fälle)
+- [x] **Core vollständig** (2026-11-27)
+- [ ] Fonts
+- [ ] DOCX, ODT, HTML, XLSX
+- [ ] PDF
+- [ ] Validation, Hyphenation, Fassade, MCP
 
 ## Stolperfallen
 
@@ -79,3 +88,5 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - `Math.Round(x, n)` rundet in .NET kaufmännisch zur geraden Ziffer (`NetMath.round`), nicht wie `Math.round`.
 - `DoubleStream.sum()` summiert kompensiert (Kahan) und weicht von .NETs `Sum()` ab → Summen als einfache Schleife.
 - Parität mit internen .NET-Typen: per Reflection aus einem kleinen `dotnet run`-Projekt (Scratchpad `ref/`, `ProjectReference` auf `~/Projects/Reglet/src/Reglet.Core`); `ReadOnlySpan`-Methoden über `Delegate.CreateDelegate`. Referenzdateien liegen unter `reglet-core/src/test/resources/parity/`.
+- Monats- und Tagesnamen: .NET nimmt die eigenständige CLDR-Form („Dez“), `DateFormatSymbols` die Formatform („Dez.“) → `DateTimeFormatter` mit `LLL`/`LLLL`/`ccc`/`cccc`.
+- .NET-Kulturdaten (ICU) für Referenzen nur ohne `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` erzeugen; Zahlen dann per `ToString("R", InvariantCulture)` ausgeben.
