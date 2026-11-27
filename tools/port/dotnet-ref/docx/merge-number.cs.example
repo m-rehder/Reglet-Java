@@ -1,0 +1,15 @@
+using System.Reflection;
+var type = typeof(Reglet.DocxDocumentWriter).Assembly.GetType("Reglet.DocxMergeNumber")!;
+var method = type.GetMethod("TryFormat", BindingFlags.Public | BindingFlags.Static)!;
+string[] values = { "1234.5", "1234,5", "1,234", "1.234", "-0.004", "0.004", "12", "-12.345", "1.234.567,89", "1,234,567.89", "007", "0,5", "999.995", "1.5", "-1.5", "2.5", "0", "12a", "1..2", "123456789012345678901234567890", "+3.25", " 42 " };
+string[] pictures = { "0.00", "#,##0.00", "#.##0,00", "0", "#", "0.###", "#,##0", "'€ '#,##0.00' EUR'", "00000", "0,00", "#.##0", "#,##0,", "0.0%", "x", "##0.0#", "#,#", "0." };
+string[] languages = { null, "de-DE", "en-US", "de-CH", "fr" };
+using var output = new StreamWriter(args[0]);
+foreach (var language in languages)
+foreach (var value in values)
+foreach (var picture in pictures)
+{
+    var parameters = new object?[] { value, picture, language, null };
+    var ok = (bool)method.Invoke(null, parameters)!;
+    output.WriteLine($"{language ?? "-"}\t{value}\t{picture}\t{(ok ? (string)parameters[3]! : "!")}");
+}

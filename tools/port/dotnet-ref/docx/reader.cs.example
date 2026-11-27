@@ -1,0 +1,49 @@
+using System.IO.Compression;
+using System.Text;
+using Reglet;
+
+// args: <word-like folder> <sample.docx from the writer test> <out dir>
+var folder = args[0];
+var outDir = args[2];
+// Zip the folder deterministically (sorted names) so both sides read the same bytes.
+using (var zipStream = File.Create(Path.Combine(outDir, "word-like.docx")))
+using (var zip = new ZipArchive(zipStream, ZipArchiveMode.Create))
+{
+    foreach (var file in Directory.GetFiles(folder, "*", SearchOption.AllDirectories).OrderBy(f => f, StringComparer.Ordinal))
+    {
+        var name = Path.GetRelativePath(folder, file).Replace('\\', '/');
+        var entry = zip.CreateEntry(name, CompressionLevel.Optimal);
+        entry.LastWriteTime = new DateTimeOffset(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
+        using var s = entry.Open();
+        s.Write(File.ReadAllBytes(file));
+    }
+}
+File.Copy(args[1], Path.Combine(outDir, "sample.docx"), true);
+
+foreach (var name in new[] { "word-like.docx", "sample.docx" })
+{
+    var bytes = File.ReadAllBytes(Path.Combine(outDir, name));
+    var read = new DocxDocumentReader().Read(new MemoryStream(bytes));
+    using var dump = new StreamWriter(Path.Combine(outDir, name + ".net.txt"), false, new UTF8Encoding(false));
+    foreach (var w in read.Warnings) dump.WriteLine("!!! " + w.Message);
+    using (var html = new MemoryStream())
+    {
+        new HtmlDocumentWriter().WriteAsync(read.Document, html).Wait();
+        dump.WriteLine("=== html");
+        dump.WriteLine(Convert.ToBase64String(html.ToArray()));
+    }
+    var doc = read.Document;
+    var last = doc.Sections[^1];
+    var changed = doc with { Sections = [.. doc.Sections.Take(doc.Sections.Count - 1), last with { Blocks = [.. last.Blocks, new Paragraph(new TextRun("Angefügt"))] }] };
+    using var output = new MemoryStream();
+    var result = new DocxDocumentWriter().WriteAsync(changed, output).Result;
+    foreach (var w in result.Warnings) dump.WriteLine("+++ " + w.Message);
+    using var zip2 = new ZipArchive(new MemoryStream(output.ToArray()), ZipArchiveMode.Read);
+    foreach (var entry in zip2.Entries.OrderBy(e => e.FullName, StringComparer.Ordinal))
+    {
+        using var s = entry.Open(); using var ms = new MemoryStream(); s.CopyTo(ms);
+        var data = ms.ToArray();
+        dump.WriteLine("=== " + entry.FullName);
+        dump.WriteLine(entry.FullName.EndsWith(".xml") || entry.FullName.EndsWith(".rels") ? Encoding.UTF8.GetString(data).Replace("\n", "\\n") : Convert.ToBase64String(data));
+    }
+}

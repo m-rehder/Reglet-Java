@@ -1,0 +1,23 @@
+using System.Security.Cryptography.X509Certificates;
+using Reglet;
+var dir = args[0];
+var sample = File.ReadAllBytes(Path.Combine(dir, "sample.docx"));
+var cert = X509CertificateLoader.LoadPkcs12FromFile(Path.Combine(dir, "signer.pfx"), "test");
+var doc = new DocxDocumentReader().Read(new MemoryStream(sample)).Document;
+var changed = doc with { Sections = doc.Sections };
+if (args.Length > 1 && args[1] == "make")
+{
+    using var e = new MemoryStream();
+    new DocxDocumentWriter().WriteAsync(doc, e, new DocxWriteOptions { Encryption = new DocxEncryptionOptions("geheim") { SpinCount = 1000 } }).Wait();
+    File.WriteAllBytes(Path.Combine(dir, "enc-net.docx"), e.ToArray());
+    using var s = new MemoryStream();
+    new DocxDocumentWriter().WriteAsync(doc, s, new DocxWriteOptions { Signature = new DocxSignatureOptions(cert) }).Wait();
+    File.WriteAllBytes(Path.Combine(dir, "signed-net.docx"), s.ToArray());
+    return;
+}
+// check the Java outputs
+var decrypted = new DocxDocumentReader().Read(new MemoryStream(File.ReadAllBytes(Path.Combine(dir, "enc-java.docx"))), new DocxReadOptions { Password = "geheim" });
+using var again = new MemoryStream(); new DocxDocumentWriter().WriteAsync(decrypted.Document, again).Wait();
+Console.WriteLine("enc-java readable: " + again.ToArray().SequenceEqual(sample));
+foreach (var info in DocxSignatureReader.Read(File.ReadAllBytes(Path.Combine(dir, "signed-java.docx")), new DocxSignatureReadOptions { TrustedRoots = [cert] }))
+    Console.WriteLine($"signed-java valid={info.IsValid} trusted={info.IsTrusted} parts={info.SignedParts.Count} problems={string.Join(" | ", info.Problems)} chain={string.Join(" | ", info.ChainProblems)}");

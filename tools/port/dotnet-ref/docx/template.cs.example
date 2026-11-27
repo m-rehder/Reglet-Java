@@ -1,0 +1,62 @@
+using System.IO.Compression;
+using System.Text;
+using Reglet;
+
+var png = Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHwQZGBgAJPIF+08CpZgAAAAASUVORK5CYII=");
+var outDir = args[0];
+var built = PortableDocument.Create()
+    .Heading("{{Title}}", 1)
+    .Paragraph(p => p.Text("Date: ").Bold("{{Date}}").Text(" {{If:Show}}sichtbar{{EndIf}}{{If:Hide}} weg{{EndIf}}"))
+    .Paragraph("{{Content}}")
+    .Table(t => t.Header("A", "B").Row("{{Row}}{{Name}}", "{{Wert}}"))
+    .Paragraph("{{If:Extra}}")
+    .Paragraph("Extra Absatz")
+    .Paragraph("{{EndIf}}")
+    .Paragraph("{{Repeat:Pos}}")
+    .Paragraph("Posten {{Text}}")
+    .Paragraph("{{EndRepeat}}")
+    .Build();
+var section = built.Sections[0];
+var templateDoc = built with { Sections = [section with {
+    Blocks = [.. section.Blocks, new Paragraph(new Inline[] { new TextRun("Kunde: "), new Field("MERGEFIELD Kunde \\* Upper"), new TextRun(", Betrag: "), new Field("MERGEFIELD Betrag \\# \"#.##0,00\""), new TextRun(" "), new Field("MERGEFIELD Fehlt"), new TextRun(" {{Unbekannt}}") })],
+    Header = new HeaderFooter(new Paragraph(new TextRun("Kopf {{Kopf}}"))) }],
+    Metadata = new DocumentMetadata { Language = "de-DE" } };
+using (var t = new MemoryStream())
+{
+    new DocxDocumentWriter().WriteAsync(templateDoc, t).Wait();
+    File.WriteAllBytes(Path.Combine(outDir, "template.docx"), t.ToArray());
+}
+
+var body = PortableDocument.Create()
+    .Paragraph("Erster Absatz")
+    .BulletList("Windows", "macOS")
+    .Image(png, ImageMediaType.Png)
+    .Paragraph(p => p.Run(new TextRun("Mehr")))
+    .Build();
+var bodySection = body.Sections[0];
+body = body with { Sections = [bodySection with { Blocks = [.. bodySection.Blocks, new Paragraph(new Hyperlink("https://example.com/v", "Verweis"))] }] };
+var template = DocumentTemplate.FromBytes(File.ReadAllBytes(Path.Combine(outDir, "template.docx")))
+    .Body("Content")
+    .Bind("Title", new Paragraph(new TextRun("Monatsbericht")))
+    .BindText("Date", "1. Oktober 2026")
+    .BindText("Kunde", "acme gmbh")
+    .BindText("Betrag", "1234,5")
+    .BindText("Kopf", "Kopfzeile")
+    .BindText("Ungenutzt", "x")
+    .Condition("Show", true)
+    .Condition("Hide", false)
+    .Condition("Extra", false)
+    .RepeatRows("Row", new[] { new Dictionary<string, string> { ["Name"] = "Eins", ["Wert"] = "1" }, new Dictionary<string, string> { ["Name"] = "Zwei\tTab", ["Wert"] = "2\nZeile" } })
+    .RepeatRegion("Pos", new[] { new Dictionary<string, string> { ["Text"] = "Apfel" }, new Dictionary<string, string> { ["Text"] = "Birne & <Co>" } });
+using var output = new MemoryStream();
+var result = new DocxDocumentWriter().WriteAsync(body, output, new DocxWriteOptions { Template = template }).Result;
+using var zip = new ZipArchive(new MemoryStream(output.ToArray()), ZipArchiveMode.Read);
+using var dump = new StreamWriter(Path.Combine(outDir, "template.net.txt"), false, new UTF8Encoding(false));
+foreach (var w in result.Warnings) dump.WriteLine("+++ " + w.Message);
+foreach (var entry in zip.Entries.OrderBy(e => e.FullName, StringComparer.Ordinal))
+{
+    using var s = entry.Open(); using var ms = new MemoryStream(); s.CopyTo(ms);
+    var data = ms.ToArray();
+    dump.WriteLine("=== " + entry.FullName);
+    dump.WriteLine(entry.FullName.EndsWith(".xml") || entry.FullName.EndsWith(".rels") ? Encoding.UTF8.GetString(data).Replace("\n", "\\n") : Convert.ToBase64String(data));
+}

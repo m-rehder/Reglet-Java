@@ -84,7 +84,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - [x] Fonts: `reglet-fonts` (`FontFace`, `FontCollection`, `FontMatch`, `FontEmbeddingPermission`; intern `TrueTypeFont`, `FontEmbedding`), 491 macOS-Systemschriften gegen .NET identisch
 - [x] XLSX: `reglet-xlsx` (Writer, Reader, `XlsxFormula`, `Palette`), alle 12 Paketteile der Beispielmappe byte-gleich zu .NET
 - [x] HTML: `reglet-html` (Reader mit tolerantem Parser, Writer), 18 Lese-Fälle und ein Writer-Beispiel identisch zu .NET (Ausgabe und Warnungen); das seitengetreue HTML (`HtmlPagedChecks`, ADR-0039) gehört zum PDF-Modul
-- [ ] DOCX (in Arbeit): Writer, Reader (mit `DocxChartReader`), Verschlüsselung (MS-CFB, Agile), Signatur (Writer/Reader) portiert; Beispieldokument mit 21 Paketteilen byte-gleich zu .NET (`DocxWriterTest`); Lesen einer Word-artigen Testdatei und des Beispiels liefert dieselben Warnungen, dasselbe HTML und nach einer Änderung dasselbe Paket wie .NET (`DocxReaderTest`). Offen: Vorlagen (`DocxTemplateWriter`/`Binder`), `DocxMergeNumber`
+- [x] DOCX: `reglet-docx` (Writer, Reader, Chart-Reader, Vorlagen mit Binder und `DocxMergeNumber`, Agile-Verschlüsselung mit MS-CFB, OPC-Signatur). Gegen .NET: Beispieldokument mit 21 Paketteilen byte-gleich; Word-artige Testdatei und Beispiel lesen sich gleich (Warnungen, HTML, Paket nach Änderung); Vorlagenfall mit 11 Teilen gleich; 1870 Zahlenbilder gleich; Verschlüsselung und Signatur über Kreuz (Java öffnet/prüft .NET-Dateien und umgekehrt). Referenzprogramme in `tools/port/dotnet-ref/docx/`
 - [ ] ODT
 - [ ] PDF
 - [ ] Validation, Hyphenation, Fassade, MCP
@@ -115,4 +115,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - `WebUtility.HtmlEncode` kodiert mehr als nötig: `'` als `&#39;`, U+00A0–U+00FF und Zeichen außerhalb der BMP als numerische Referenz, ein einzelnes Surrogat wird U+FFFD → `HtmlBuilder.escape`.
 - Im .NET-HTML-Reader fängt `catch (ArgumentException)` um Tabelle und Bild auch die `DocumentValidationException` des Blocklimits (sie erbt von `ArgumentException`); das Limit wird dort zur Warnung. Im Port bewusst gleich gelassen (Parität), Kommentar im Code.
 - Ein Modultest, der ein Geschwistermodul nur im Test braucht (DOCX-Test rendert mit dem HTML-Writer), läuft auf dem Klassenpfad: Surefire-`argLine` mit `--add-exports com.maganati.reglet.core/com.maganati.reglet.internal=ALL-UNNAMED`. `mvn -pl <modul>` ohne `-am` findet die Geschwister offline nicht.
+- .NET-Regex mit wiederholter benannter Gruppe (`(?:…(?<format>…)…)*`, ausgewertet über `Groups["format"].Captures`) gibt es in Java nicht; doppelte Gruppennamen auch nicht. Lösung: Kopf matchen, dann die Schalter einzeln mit `\G`-verankertem Muster ab `matcher.find(position)` einsammeln (`DocxTemplateBinder.parseMergeField`).
+- .NET-`decimal.ToString("#,##0.00")` rundet halb weg von null und schreibt bei auf null gerundeten negativen Werten kein Minus; `DocxMergeNumber.formatDecimal` bildet das für `0 # . ,` nach (Komma vor dem Dezimalpunkt skaliert um 1000).
+- `X509Certificate2` mit Schlüssel → Java braucht Zertifikat und `PrivateKey` getrennt (PKCS#8 per `KeyFactory`).
 - Hilfsklassen, die aus einer anderen Datei benutzt werden, brauchen in Java eine eigene Datei (Lint `auxiliaryclass`).
