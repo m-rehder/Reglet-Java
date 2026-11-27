@@ -53,7 +53,8 @@
           <configuration>
             <!-- Warnings are errors, as in the C# original. -->
             <compilerArgs>
-              <arg>-Xlint:all,-processing</arg>
+              <!-- -exports: public members may expose internal types (C# internal members). -->
+              <arg>-Xlint:all,-processing,-exports</arg>
               <arg>-Werror</arg>
             </compilerArgs>
           </configuration>
