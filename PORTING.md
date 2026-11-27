@@ -75,6 +75,12 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - [ ] PDF
 - [ ] Validation, Hyphenation, Fassade, MCP
 
+## Werkzeuge (`tools/port/`)
+
+- `gen.py SPEC.py`: erzeugt Wither-Klassen aus einer kompakten Spezifikation (`SPECS = [dict(name=…, fields=[(Typ, name, Doku, Default, Check, Assign, nonnull)], …)]`, Beispiele in der Git-Historie der generierten Klassen). Pfad `BASE` zeigt auf `reglet-core`; für andere Module anpassen.
+- `permits.py`: schreibt die `permits`-Listen von `Block` und `Inline` neu; nach jedem neuen Block-/Inline-Typ ausführen.
+- `dotnet-ref/`: `ref.csproj` mit `ProjectReference` auf `~/Projects/Reglet/src/Reglet.Core`; `Program.cs.example` zeigt Reflection auf interne Typen und `ReadOnlySpan`-Delegates. Ins Scratchpad kopieren, `Program.cs` anpassen, `dotnet run -- out.txt`.
+
 ## Stolperfallen
 
 - .NET rundet `double` bei benutzerdefinierten Formaten erst auf 15 signifikante Stellen (`1.0005` → `"1.001"`,
