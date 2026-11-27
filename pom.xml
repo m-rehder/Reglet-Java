@@ -10,7 +10,7 @@
   <packaging>pom</packaging>
   <name>Reglet (Java)</name>
   <description>Java port of Reglet: create, read, convert and validate DOCX, XLSX, ODT, PDF and HTML with no dependencies.</description>
-  <url>https://github.com/m-rehder/Reglet</url>
+  <url>https://maganati.com</url>
 
   <modules>
     <module>reglet-core</module>

@@ -1,6 +1,6 @@
 # Java-Port von Reglet
 
-Referenz: `~/Projects/Reglet` (= github `m-rehder/Reglet`), Stand **`49a7b10`** (2026-11-27; Core gegen `d363e51`, der Schritt bis `49a7b10` ändert nur Fonts und PDF).
+Referenz: `~/Projects/Reglet` (das .NET-Original), Stand **`3b7588f`** (2026-11-27; Core gegen `d363e51`, dazu `EastAsianLatinSpacing`/`EastAsianDigitSpacing` aus `3b7588f`).
 Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 
 ## Entscheidungen
@@ -11,16 +11,17 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   `reglet-html`, `reglet-xlsx`, `reglet-validation`, `reglet-hyphenation`, `reglet` (Fassade), später `reglet-mcp`.
   Module kommen erst ins Parent-POM, wenn ihr Port beginnt.
 - **Keine Abhängigkeiten** außer JUnit 5 (nur Test). `-Xlint:all -Werror` wie `TreatWarningsAsErrors`.
-- groupId `com.maganati` (Entscheidung Maik, 2026-11-27; Domain maganati.com, vor der ersten Veröffentlichung bei Maven Central per DNS-TXT bestätigen), Pakete ohne Domain-Präfix unter
-  `reglet` wie der C#-Namespace `Reglet` (Entscheidung Maik, 2026-11-27; vorher `io.github.mrehder.reglet`), JPMS-Modul je
-  Maven-Modul (`reglet.core`, `reglet.fonts`, `reglet.xlsx` …).
+- groupId `com.maganati` (Entscheidung Maik, 2026-11-27; Domain maganati.com, vor der ersten Veröffentlichung bei Maven Central per DNS-TXT bestätigen),
+  Pakete unter `com.maganati.reglet` (Entscheidung Maik, 2026-11-27: Java-Konvention mit Domain-Präfix; kein GitHub-Name im
+  Projekt), JPMS-Modul je Maven-Modul (`com.maganati.reglet.core`, `com.maganati.reglet.fonts`, `com.maganati.reglet.xlsx` …).
+  Die POM-`url` ist `https://maganati.com`.
 
 ## Abbildung C# → Java
 
 | C# | Java |
 |---|---|
-| `namespace Reglet` (alle Projekte) | `reglet` (Core, öffentlich); Format-Module eigene Pakete `reglet.docx`, `reglet.pdf` … (JPMS verbietet geteilte Pakete) |
-| `internal` Typ | `public` Typ in `…reglet.internal` (bzw. `…reglet.<modul>.internal`), per `exports … to` nur an Geschwistermodule |
+| `namespace Reglet` (alle Projekte) | `com.maganati.reglet` (Core, öffentlich); Format-Module eigene Pakete `com.maganati.reglet.docx`, `….pdf` … (JPMS verbietet geteilte Pakete) |
+| `internal` Typ | `public` Typ in `com.maganati.reglet.internal` (bzw. `….<modul>.internal`), per `exports … to` nur an Geschwistermodule |
 | `internal` Member eines öffentlichen Typs | package-private, wenn nur im Paket genutzt; sonst `public` mit Javadoc-Hinweis „Internal API“ |
 | `private protected` Konstruktor | package-private Konstruktor |
 | `readonly record struct` / `record` | `record` (Validierung im kompakten Konstruktor) |

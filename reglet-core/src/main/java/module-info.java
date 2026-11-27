@@ -1,7 +1,7 @@
 /** Format-neutral document model of Reglet. */
-module reglet.core {
-    exports reglet;
+module com.maganati.reglet.core {
+    exports com.maganati.reglet;
     // Internal API for the format modules (C# InternalsVisibleTo).
-    exports reglet.internal to reglet.xlsx, reglet.html;
-    exports reglet.internal.xml to reglet.xlsx;
+    exports com.maganati.reglet.internal to com.maganati.reglet.xlsx, com.maganati.reglet.html, com.maganati.reglet.docx;
+    exports com.maganati.reglet.internal.xml to com.maganati.reglet.xlsx, com.maganati.reglet.docx;
 }

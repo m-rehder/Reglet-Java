@@ -1,6 +1,7 @@
 /** Caller-provided TrueType fonts for Reglet. The internal package is exported to the writers once they are ported. */
-module reglet.fonts {
-    requires transitive reglet.core;
+module com.maganati.reglet.fonts {
+    requires transitive com.maganati.reglet.core;
 
-    exports reglet.fonts;
+    exports com.maganati.reglet.fonts;
+    exports com.maganati.reglet.fonts.internal to com.maganati.reglet.docx;
 }

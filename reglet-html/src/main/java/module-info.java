@@ -1,6 +1,6 @@
 /** HTML reader and writer for Reglet (a documented subset of HTML and CSS). */
-module reglet.html {
-    requires transitive reglet.core;
+module com.maganati.reglet.html {
+    requires transitive com.maganati.reglet.core;
 
-    exports reglet.html;
+    exports com.maganati.reglet.html;
 }

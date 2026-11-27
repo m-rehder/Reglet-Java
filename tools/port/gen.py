@@ -7,14 +7,14 @@ Field: (type, name, doc, default=None, check=None, assign=None, nonnull=False)
 """
 import os, sys
 
-BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../reglet-core/src/main/java/reglet')
+BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../reglet-core/src/main/java/com/maganati/reglet')
 
 def cap(n):
     return n[0].upper() + n[1:]
 
 def gen(s):
     name = s['name']
-    pkg = 'reglet' + (('.' + s['pkg']) if s.get('pkg') else '')
+    pkg = 'com.maganati.reglet' + (('.' + s['pkg']) if s.get('pkg') else '')
     fields = [dict(zip(('type', 'name', 'doc', 'default', 'check', 'assign', 'nonnull'), f + (None,) * (7 - len(f)))) for f in s['fields']]
     imports = set(s.get('imports', []))
     if s.get('equality', True) or any(f['nonnull'] for f in fields) or 'Objects.' in (s.get('extra','') + s.get('extra_top','') + ''.join(str(f.get('check') or '') for f in fields)):

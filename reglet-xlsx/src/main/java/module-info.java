@@ -1,6 +1,6 @@
 /** XLSX (SpreadsheetML, ECMA-376) workbook writer and reader for Reglet. */
-module reglet.xlsx {
-    requires transitive reglet.core;
+module com.maganati.reglet.xlsx {
+    requires transitive com.maganati.reglet.core;
 
-    exports reglet.xlsx;
+    exports com.maganati.reglet.xlsx;
 }
