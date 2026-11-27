@@ -23,4 +23,17 @@ class NetFormatTest {
             assertEquals(expected[i][2], NetFormat.fixed(values[i], 0), "0 of " + values[i]);
         }
     }
+
+    // Expected values produced by .NET 10: d.ToString("R", InvariantCulture).
+    @Test
+    void roundTripMatchesDotNet() {
+        assertEquals("109.35749999999999", NetFormat.roundTrip(109.35749999999999));
+        assertEquals("1E+20", NetFormat.roundTrip(1e20));
+        assertEquals("1E-07", NetFormat.roundTrip(1e-7));
+        assertEquals("0.30000000000000004", NetFormat.roundTrip(0.1 + 0.2));
+        assertEquals("-0", NetFormat.roundTrip(-0.0));
+        assertEquals("-3", NetFormat.roundTrip(-3));
+        assertEquals("1234567.891", NetFormat.roundTrip(1234567.891));
+        assertEquals("0.0005", NetFormat.roundTrip(0.0005));
+    }
 }

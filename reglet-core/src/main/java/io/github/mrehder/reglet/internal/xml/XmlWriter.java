@@ -204,6 +204,46 @@ public class XmlWriter implements AutoCloseable {
         writeEndElement();
     }
 
+    /** {@code WriteCData(text)}; {@code ]]>} in the text splits the section, as in .NET. */
+    public void writeCData(String text) {
+        autoDeclaration();
+        closeStartTag();
+        String value = text == null ? "" : text;
+        raw("<![CDATA[");
+        raw(value.replace("]]>", "]]]]><![CDATA[>"));
+        raw("]]>");
+    }
+
+    /** {@code WriteComment(text)}. */
+    public void writeComment(String text) {
+        autoDeclaration();
+        closeStartTag();
+        String value = text == null ? "" : text;
+        if (value.contains("--") || value.endsWith("-")) {
+            // .NET inserts a space to keep the comment well-formed.
+            value = value.replace("--", "- -");
+            if (value.endsWith("-")) {
+                value += " ";
+            }
+        }
+        raw("<!--");
+        raw(value);
+        raw("-->");
+    }
+
+    /** {@code WriteProcessingInstruction(name, text)}. */
+    public void writeProcessingInstruction(String name, String text) {
+        autoDeclaration();
+        closeStartTag();
+        raw("<?");
+        raw(name);
+        if (text != null && !text.isEmpty()) {
+            raw(" ");
+            raw(text.replace("?>", "? >"));
+        }
+        raw("?>");
+    }
+
     /** {@code WriteRaw(data)}: writes the text unchanged. */
     public void writeRaw(String data) {
         autoDeclaration();

@@ -38,6 +38,10 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 | `Stream` | `InputStream`/`OutputStream` (nicht schließen) |
 | `DateTimeOffset` | `OffsetDateTime` |
 | `ModelCollections.Snapshot` | `List.copyOf` (NPE bei `null`-Elementen) |
+| LINQ to XML (`XElement`, `XName`, `W + "p"`) | eigener Baum in `…internal.xml` (`XElement`, `XName`, `W.name("p")`), eigener Parser (`XmlParser`, kein DTD, Tiefenlimit) |
+| `XmlWriter` | `…internal.xml.XmlWriter`, byte-gleich zu .NET (Deklaration, `<a />`, Escaping, Namespace-Reihenfolge) |
+| `(string?)e.Attribute(n)` | `e.attributeValue(n)` |
+| `ToString("R")`, `XmlConvert.ToString(double)` | `NetFormat.roundTrip`, `NetFormat.xmlDouble` |
 | `bool?`, `double?`, `Length?` | `Boolean`, `Double`, `Length` (`null` = nicht gesetzt) |
 
 ## Reihenfolge
@@ -52,6 +56,8 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 
 - [x] Gerüst, `Length`, `LengthUnit`, `Block`, `PageBreak`, `Inline`, `NetFormat`
 - [x] Core Batch 1: einfache Enums, Felder ohne Daten, `ImageCrop`, `DateField`, `TrackedChangeEnd`, `AlphabeticalIndex`, OPC-Konstanten, `CanvasBlock`
+- [x] Core Batch 2/3: Felder, Lesezeichen, Exceptions, `Color`, Rahmen, `TextRun`, `ParagraphStyle`, `CharacterStyle`, Tabstopps, `Typography`
+- [x] XML-Grundlage: `XmlWriter`, `XElement`-Baum, `XmlParser` (gegen .NET-Ausgaben getestet)
 - [ ] Rest von Core
 
 ## Stolperfallen
@@ -59,3 +65,6 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - .NET rundet `double` bei benutzerdefinierten Formaten erst auf 15 signifikante Stellen (`1.0005` → `"1.001"`,
   `2.675` → `"2.68"`); `DecimalFormat` rundet den exakten Wert. Deshalb `NetFormat`. Referenzwerte mit `dotnet run`
   erzeugen (dotnet 10 ist installiert).
+- `XDocument.Load(XmlReader)` behält Leerraum, `XElement.Parse(string)` verwirft ihn (`<b> </b>` → `<b></b>`, nicht `<b />`).
+  Deshalb `XmlParser.parse(…, preserveWhitespace, …)` und das Flag „leerer Inhalt“ im `XElement`.
+- `XElement.toString()` ist immer unformatiert; .NET rückt bei `ToString()` ohne Option ein (shortcut im Code).
