@@ -1,6 +1,6 @@
 # Java-Port von Reglet
 
-Referenz: `~/Projects/Reglet` (= github `m-rehder/Reglet`), Stand **`d363e51`** (2026-11-27).
+Referenz: `~/Projects/Reglet` (= github `m-rehder/Reglet`), Stand **`49a7b10`** (2026-11-27; Core gegen `d363e51`, der Schritt bis `49a7b10` ändert nur Fonts und PDF).
 Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 
 ## Entscheidungen
@@ -41,6 +41,9 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 | `ZipArchive` (schreiben) | `java.util.zip.ZipOutputStream` (Deflate-Bytes weichen von .NET ab; verglichen werden die entpackten Teile) |
 | Regex mit Timeout | `java.util.regex` + `CharSequence`, die nach der Frist abbricht (JDK 25 kürzt klassische ReDoS-Muster ab) |
 | `DateTimeOffset` | `OffsetDateTime` |
+| Pfad als `string` (`LoadFile`, `FromDirectory`) | `java.nio.file.Path` |
+| `IEnumerable` mit `break` beim Aufrufer (`EnumerateMappings`) | Besucher mit `boolean`-Rückgabe (`forEachMapping`) |
+| `TryGetTable(tag, out o, out l)` | `table(tag)` → `Table(offset, length)` oder `null` |
 | `ModelCollections.Snapshot` | `List.copyOf` (NPE bei `null`-Elementen) |
 | LINQ to XML (`XElement`, `XName`, `W + "p"`) | eigener Baum in `…internal.xml` (`XElement`, `XName`, `W.name("p")`), eigener Parser (`XmlParser`, kein DTD, Tiefenlimit) |
 | `XmlWriter` | `…internal.xml.XmlWriter`, byte-gleich zu .NET (Deklaration, `<a />`, Escaping, Namespace-Reihenfolge) |
@@ -50,7 +53,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 
 ## Umbenannte Typen
 
-`IRegletError` → `RegletError`, `IDocumentReader`/`IDocumentWriter` → `DocumentFormatReader`/`DocumentFormatWriter`, `CountingStream` → `CountingOutputStream`, `CommentScan`/`RevisionScan` → `MarkScan.comments()`/`revisions()`, `BidiResult` → `BidiAlgorithm.Result`, `MathBox`/`MathGlyphs`/`MathRule`/`MathPath` → `MathLayout.Box`/`Glyphs`/`Rule`/`Path`, `ModelCollections.Snapshot` → `List.copyOf`, `Workbook[name]` → `worksheet(name)`, `DocumentTemplate.Bind(name, IEnumerable<…>)` → `bindInlines`/`bindBlocks` (Typlöschung), `TryX(out …)` → Rückgabe `null`/`Optional`.
+`IRegletError` → `RegletError`, `IDocumentReader`/`IDocumentWriter` → `DocumentFormatReader`/`DocumentFormatWriter`, `CountingStream` → `CountingOutputStream`, `CommentScan`/`RevisionScan` → `MarkScan.comments()`/`revisions()`, `BidiResult` → `BidiAlgorithm.Result`, `MathBox`/`MathGlyphs`/`MathRule`/`MathPath` → `MathLayout.Box`/`Glyphs`/`Rule`/`Path`, `ModelCollections.Snapshot` → `List.copyOf`, `Workbook[name]` → `worksheet(name)`, `DocumentTemplate.Bind(name, IEnumerable<…>)` → `bindInlines`/`bindBlocks` (Typlöschung), `TryX(out …)` → Rückgabe `null`/`Optional`, `FontCollection.Empty`/`GetFaces` → `EMPTY`/`faces`, `FontFace.GetMissingCodePoints` → `missingCodePoints`, `TrueTypeFont.GetGlyphId`/`GetAdvanceWidth` → `glyphId`/`advanceWidth`, `FontEmbedding.Select` liefert `FontEmbedding.Selected(family, face)` statt Tupel.
 
 ## Reihenfolge
 
@@ -70,7 +73,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - [x] Core Batch 7–9: Stilauflösung, Layout-Helfer, Suche (Regex-Zeitlimit), OPC-Writer, `ZipReader`, `ReaderGuard`, Scans, Lesezeichen/Revisionen bearbeiten, Felder (gegen .NET), Silbentrennung, C14N (gegen .NET), Bidi (500 Fälle gegen .NET)
 - [x] Core Batch 10: Vorlagen (`DocumentTemplate`, `Template*`), Tabellenkalkulation (`Workbook`, Formeln, `CellFormatter` gegen 1448 .NET-Fälle)
 - [x] **Core vollständig** (2026-11-27)
-- [ ] Fonts
+- [x] Fonts: `reglet-fonts` (`FontFace`, `FontCollection`, `FontMatch`, `FontEmbeddingPermission`; intern `TrueTypeFont`, `FontEmbedding`), 491 macOS-Systemschriften gegen .NET identisch
 - [ ] DOCX, ODT, HTML, XLSX
 - [ ] PDF
 - [ ] Validation, Hyphenation, Fassade, MCP
@@ -96,3 +99,5 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - Parität mit internen .NET-Typen: per Reflection aus einem kleinen `dotnet run`-Projekt (Scratchpad `ref/`, `ProjectReference` auf `~/Projects/Reglet/src/Reglet.Core`); `ReadOnlySpan`-Methoden über `Delegate.CreateDelegate`. Referenzdateien liegen unter `reglet-core/src/test/resources/parity/`.
 - Monats- und Tagesnamen: .NET nimmt die eigenständige CLDR-Form („Dez“), `DateFormatSymbols` die Formatform („Dez.“) → `DateTimeFormatter` mit `LLL`/`LLLL`/`ccc`/`cccc`.
 - .NET-Kulturdaten (ICU) für Referenzen nur ohne `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` erzeugen; Zahlen dann per `ToString("R", InvariantCulture)` ausgeben.
+- `FontCollection.families()` ist case-insensitiv sortiert (`TreeMap(CASE_INSENSITIVE_ORDER)`), .NET gibt die Einfügereihenfolge des Dictionarys zurück; intern liest niemand die Reihenfolge.
+- `reglet-fonts` exportiert `…fonts.internal` noch nicht: qualifizierte `exports … to` auf noch fehlende Module wären unter `-Werror` ein Fehler. Beim Port von PDF/DOCX/ODT `exports io.github.mrehder.reglet.fonts.internal to …` ergänzen.
