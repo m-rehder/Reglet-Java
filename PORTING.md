@@ -11,7 +11,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   `reglet-html`, `reglet-xlsx`, `reglet-validation`, `reglet-hyphenation`, `reglet` (Fassade), später `reglet-mcp`.
   Module kommen erst ins Parent-POM, wenn ihr Port beginnt.
 - **Keine Abhängigkeiten** außer JUnit 5 (nur Test). `-Xlint:all -Werror` wie `TreatWarningsAsErrors`.
-- groupId `io.github.m-rehder` (Maven Central verlangt einen bestätigten Namensraum), Pakete ohne Domain-Präfix unter
+- groupId `com.maganati` (Entscheidung Maik, 2026-11-27; Domain maganati.com, vor der ersten Veröffentlichung bei Maven Central per DNS-TXT bestätigen), Pakete ohne Domain-Präfix unter
   `reglet` wie der C#-Namespace `Reglet` (Entscheidung Maik, 2026-11-27; vorher `io.github.mrehder.reglet`), JPMS-Modul je
   Maven-Modul (`reglet.core`, `reglet.fonts`, `reglet.xlsx` …).
 
@@ -64,6 +64,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 3. DOCX, ODT, HTML, XLSX
 4. PDF
 5. Validation, Hyphenation, Fassade, MCP
+6. Veröffentlichung auf Maven Central: vorher Maik Schritt für Schritt erklären, wie er den Namensraum `com.maganati` bestätigt (Konto auf central.sonatype.com, Namespace anlegen, Prüfcode als TXT-Eintrag bei maganati.com), dazu GPG-Signatur und Publishing-Plugin
 
 ## Stand
 
