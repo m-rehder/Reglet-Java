@@ -15,6 +15,7 @@
   <modules>
     <module>reglet-core</module>
     <module>reglet-fonts</module>
+    <module>reglet-docx</module>
     <module>reglet-xlsx</module>
     <module>reglet-html</module>
   </modules>

@@ -53,6 +53,10 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 | `(string?)e.Attribute(n)` | `e.attributeValue(n)` |
 | `ToString("R")`, `XmlConvert.ToString(double)` | `NetFormat.roundTrip`, `NetFormat.xmlDouble` |
 | `bool?`, `double?`, `Length?` | `Boolean`, `Double`, `Length` (`null` = nicht gesetzt) |
+| `X509Certificate2` mit privatem Schlüssel (Signatur) | `X509Certificate` + `PrivateKey` (`DocxSignatureOptions(certificate, privateKey)`) |
+| `X509RevocationMode` | `boolean checkRevocation` (`NoCheck` = false, `Online` = true) |
+| `ref int nextRelationshipIndex` | `int[] next` (ein Element) |
+| `new Guid(bytes).ToString("B")`, `Guid.Parse` | `NetGuid` im DOCX-Modul (Byte-Reihenfolge wie .NET) |
 
 ## Umbenannte Typen
 
@@ -80,7 +84,8 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - [x] Fonts: `reglet-fonts` (`FontFace`, `FontCollection`, `FontMatch`, `FontEmbeddingPermission`; intern `TrueTypeFont`, `FontEmbedding`), 491 macOS-Systemschriften gegen .NET identisch
 - [x] XLSX: `reglet-xlsx` (Writer, Reader, `XlsxFormula`, `Palette`), alle 12 Paketteile der Beispielmappe byte-gleich zu .NET
 - [x] HTML: `reglet-html` (Reader mit tolerantem Parser, Writer), 18 Lese-Fälle und ein Writer-Beispiel identisch zu .NET (Ausgabe und Warnungen); das seitengetreue HTML (`HtmlPagedChecks`, ADR-0039) gehört zum PDF-Modul
-- [ ] DOCX, ODT
+- [ ] DOCX (in Arbeit): Writer, Verschlüsselung (MS-CFB, Agile), Signatur (Writer/Reader) portiert; Beispieldokument mit 21 Paketteilen byte-gleich zu .NET (`DocxWriterTest`). Offen: Reader, Vorlagen (`DocxTemplateWriter`/`Binder`), `DocxMergeNumber`, `DocxChartReader`
+- [ ] ODT
 - [ ] PDF
 - [ ] Validation, Hyphenation, Fassade, MCP
 
