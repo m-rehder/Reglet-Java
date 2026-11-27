@@ -65,7 +65,7 @@ public final class TableBlock extends Block implements Cloneable {
     public TableBlock withColumnWidthPercents(List<Double> value) {
         List<Double> percents = value == null ? null : List.copyOf(value);
         if (percents != null && (percents.stream().anyMatch(percent -> !Double.isFinite(percent) || percent <= 0)
-            || percents.stream().mapToDouble(Double::doubleValue).sum() > 100 + 1e-9)) {
+            || sum(percents) > 100 + 1e-9)) {
             throw new IllegalArgumentException("Column percents must be positive and sum to at most 100.");
         }
         TableBlock copy = copy();
@@ -214,5 +214,14 @@ public final class TableBlock extends Block implements Cloneable {
         } catch (CloneNotSupportedException e) {
             throw new AssertionError(e);
         }
+    }
+
+    // Plain loop: DoubleStream.sum() compensates and would differ from .NET's Sum().
+    private static double sum(List<Double> values) {
+        double total = 0;
+        for (double value : values) {
+            total += value;
+        }
+        return total;
     }
 }

@@ -3,6 +3,7 @@ package io.github.mrehder.reglet.internal;
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.math.RoundingMode;
+import java.util.regex.Pattern;
 
 /**
  * Number formatting that matches .NET with {@code CultureInfo.InvariantCulture}, so that the files
@@ -10,6 +11,8 @@ import java.math.RoundingMode;
  */
 public final class NetFormat {
     private static final MathContext DOUBLE_DIGITS = new MathContext(15, RoundingMode.HALF_EVEN);
+
+    private static final Pattern FLOAT = Pattern.compile("[+-]?(\\d+\\.?\\d*|\\.\\d+)([eE][+-]?\\d+)?");
 
     private NetFormat() {}
 
@@ -63,5 +66,43 @@ public final class NetFormat {
             return value > 0 ? "INF" : "-INF";
         }
         return roundTrip(value);
+    }
+
+    /**
+     * .NET {@code double.TryParse(text, NumberStyles.Float, InvariantCulture)}: optional white space and
+     * sign, digits with an optional decimal point and exponent, or {@code NaN}/{@code Infinity}; null when
+     * the text is not a number. Too large values give infinity, as in .NET Core 3.0 and later.
+     */
+    public static Double tryParseDouble(String text) {
+        if (text == null) {
+            return null;
+        }
+        String value = trimNetWhite(text);
+        if (FLOAT.matcher(value).matches()) {
+            return Double.parseDouble(value);
+        }
+        return switch (value.toLowerCase(java.util.Locale.ROOT)) {
+            case "nan", "+nan", "-nan" -> Double.NaN;
+            case "infinity", "+infinity", "\u221e", "+\u221e" -> Double.POSITIVE_INFINITY;
+            case "-infinity", "-\u221e" -> Double.NEGATIVE_INFINITY;
+            default -> null;
+        };
+    }
+
+    /** {@code NumberStyles.AllowLeadingWhite | AllowTrailingWhite}: U+0009–U+000D and space. */
+    private static String trimNetWhite(String text) {
+        int start = 0;
+        int end = text.length();
+        while (start < end && isNetWhite(text.charAt(start))) {
+            start++;
+        }
+        while (end > start && isNetWhite(text.charAt(end - 1))) {
+            end--;
+        }
+        return text.substring(start, end);
+    }
+
+    private static boolean isNetWhite(char c) {
+        return c == ' ' || (c >= '\t' && c <= '\r');
     }
 }

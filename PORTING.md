@@ -73,3 +73,4 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - .NET-Referenzprogramme immer mit `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` laufen lassen: `$"{x:R}"` formatiert sonst in der
   Systemkultur (de-DE → `42,519…`) und die Referenz ist falsch.
 - `Math.Round(x, n)` rundet in .NET kaufmännisch zur geraden Ziffer (`NetMath.round`), nicht wie `Math.round`.
+- `DoubleStream.sum()` summiert kompensiert (Kahan) und weicht von .NETs `Sum()` ab → Summen als einfache Schleife.
