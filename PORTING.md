@@ -1,0 +1,51 @@
+# Java-Port von Reglet
+
+Referenz: `~/Projects/Reglet` (= github `m-rehder/Reglet`), Stand **`d363e51`** (2026-11-27).
+Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
+
+## Entscheidungen
+
+- **Java 21** als Mindestversion (`maven.compiler.release=21`), gebaut und getestet mit JDK 25. Grund: Records, sealed
+  Typen und Pattern-Matching-`switch` reichen; 21 erreicht mehr Nutzer als 25.
+- **Maven**, ein Modul je .NET-Projekt: `reglet-core`, `reglet-fonts`, `reglet-docx`, `reglet-odt`, `reglet-pdf`,
+  `reglet-html`, `reglet-xlsx`, `reglet-validation`, `reglet-hyphenation`, `reglet` (Fassade), später `reglet-mcp`.
+  Module kommen erst ins Parent-POM, wenn ihr Port beginnt.
+- **Keine Abhängigkeiten** außer JUnit 5 (nur Test). `-Xlint:all -Werror` wie `TreatWarningsAsErrors`.
+- groupId `io.github.m-rehder`, Pakete unter `io.github.mrehder.reglet`, JPMS-Modul je Maven-Modul
+  (`io.github.mrehder.reglet.core` …).
+
+## Abbildung C# → Java
+
+| C# | Java |
+|---|---|
+| `namespace Reglet` (alle Projekte) | `io.github.mrehder.reglet` (Core, öffentlich); Format-Module eigene Pakete `…reglet.docx`, `…reglet.pdf` … (JPMS verbietet geteilte Pakete) |
+| `internal` Typ | `public` Typ in `…reglet.internal` (bzw. `…reglet.<modul>.internal`), per `exports … to` nur an Geschwistermodule |
+| `internal` Member eines öffentlichen Typs | package-private, wenn nur im Paket genutzt; sonst `public` mit Javadoc-Hinweis „Internal API“ |
+| `private protected` Konstruktor | package-private Konstruktor |
+| `readonly record struct` / `record` | `record` (Validierung im kompakten Konstruktor) |
+| Property `Points` | Accessor `points()` (Record) bzw. `getX()`-frei: `x()` |
+| `enum` `Points` | `POINTS` |
+| `ArgumentOutOfRangeException`/`ArgumentException` | `IllegalArgumentException` |
+| `ArgumentNullException` | `NullPointerException` (`Objects.requireNonNull`) |
+| `InvalidOperationException` | `IllegalStateException` |
+| `ToString("0.###", Invariant)` | `NetFormat.fixed(v, 3)` (15 signifikante Stellen, dann kaufmännisch, „-0“ bleibt) |
+| `ReadOnlySpan<byte>` | `byte[]` + Offset/Länge |
+
+## Reihenfolge
+
+1. Core (Modell, Längen, Farben, Stile, Felder, Bidi, Layout-Helfer, Spreadsheet-Modell)
+2. Fonts
+3. DOCX, ODT, HTML, XLSX
+4. PDF
+5. Validation, Hyphenation, Fassade, MCP
+
+## Stand
+
+- [x] Gerüst, `Length`, `LengthUnit`, `Block`, `PageBreak`, `Inline`, `NetFormat`
+- [ ] Rest von Core
+
+## Stolperfallen
+
+- .NET rundet `double` bei benutzerdefinierten Formaten erst auf 15 signifikante Stellen (`1.0005` → `"1.001"`,
+  `2.675` → `"2.68"`); `DecimalFormat` rundet den exakten Wert. Deshalb `NetFormat`. Referenzwerte mit `dotnet run`
+  erzeugen (dotnet 10 ist installiert).
