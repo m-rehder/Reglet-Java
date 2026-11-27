@@ -64,7 +64,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 3. DOCX, ODT, HTML, XLSX
 4. PDF
 5. Validation, Hyphenation, Fassade, MCP
-6. Veröffentlichung auf Maven Central: vorher Maik Schritt für Schritt erklären, wie er den Namensraum `com.maganati` bestätigt (Konto auf central.sonatype.com, Namespace anlegen, Prüfcode als TXT-Eintrag bei maganati.com), dazu GPG-Signatur und Publishing-Plugin
+6. Veröffentlichung auf Maven Central: vorher Maik Schritt für Schritt erklären, wie er den Namensraum `com.maganati` bestätigt (Konto auf central.sonatype.com, Namespace anlegen, Prüfcode als TXT-Eintrag im DNS von maganati.com bei manitu.de), dazu GPG-Signatur und Publishing-Plugin
 
 ## Stand
 
