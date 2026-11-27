@@ -105,4 +105,20 @@ public final class NetFormat {
     private static boolean isNetWhite(char c) {
         return c == ' ' || (c >= '\t' && c <= '\r');
     }
+
+    /** .NET {@code int.TryParse(text, NumberStyles.Integer, InvariantCulture)}: optional white space and sign; null on failure or overflow. */
+    public static Integer tryParseInt(String text) {
+        if (text == null) {
+            return null;
+        }
+        String value = trimNetWhite(text);
+        if (!value.matches("[+-]?[0-9]+")) {
+            return null;
+        }
+        try {
+            return Integer.parseInt(value.startsWith("+") ? value.substring(1) : value);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
 }

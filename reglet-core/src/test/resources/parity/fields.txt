@@ -1,0 +1,20 @@
+IF 3 > 20 "big" "small"
+IF "abc" = "ABC" yes no
+IF {MERGEFIELD Count} >= 10 "many" "few"
+MERGEFIELD name \* Upper
+MERGEFIELD Name \* Caps
+MERGEFIELD missing
+SEQ Figure \* ROMAN
+SEQ figure \* alphabetic
+SEQ Figure \c
+SEQ Figure \r 27 \* ALPHABETICLOWER
+DATE \@ "dddd, d. MMMM yyyy 'um' H:mm t"
+DATE \@ "ddd dd.MM.yy hh:m:s"
+DATE
+DOCPROPERTY Title \* Lower
+QUOTE "a b" c {MERGEFIELD name}
+{MERGEFIELD name}
+REF bm \* FirstCap
+IF {MERGEFIELD name} = "  x y  " "match" "no"
+PAGE
+NUMPAGES
