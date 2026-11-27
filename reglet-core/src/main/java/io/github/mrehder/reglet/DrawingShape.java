@@ -1,0 +1,274 @@
+package io.github.mrehder.reglet;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
+
+/** A vector shape or a text box (ADR-0022), inline or anchored like an {@link ImageBlock}. In version 1 the fill is a solid color, a text box holds paragraphs and headings only. */
+public final class DrawingShape extends Block implements Cloneable {
+    private Color fill;
+    private Color outline;
+    private Length outlineWidth = Length.fromPoints(1);
+    private ShapeDash dash = ShapeDash.SOLID;
+    private double rotation;
+    private ImageWrap wrap = ImageWrap.NONE;
+    private HorizontalAnchor horizontalRelativeTo = HorizontalAnchor.COLUMN;
+    private VerticalAnchor verticalRelativeTo = VerticalAnchor.PARAGRAPH;
+    private HorizontalFloatAlignment horizontalAlignment;
+    private VerticalFloatAlignment verticalAlignment;
+    private Length offsetX;
+    private Length offsetY;
+    private String altText;
+
+    private final ShapeKind kind;
+    private final Length width;
+    private final Length height;
+    private final List<Block> content;
+    private final List<ShapePathStep> path;
+
+    /** Creates a shape without content or path (line, rectangle, round rectangle, ellipse). */
+    public DrawingShape(ShapeKind kind, Length width, Length height) {
+        this(kind, width, height, null, null);
+    }
+
+    /**
+     * Creates a shape.
+     *
+     * @param content the paragraphs of a text box, otherwise null
+     * @param path the path of a freeform, otherwise null
+     * @throws IllegalArgumentException both sizes are zero (or one is zero for a kind other than a line), content or a
+     *     path is given for the wrong kind or missing, or the content has a block other than a paragraph or heading
+     */
+    public DrawingShape(ShapeKind kind, Length width, Length height, Collection<? extends Block> content, Collection<ShapePathStep> path) {
+        Objects.requireNonNull(kind, "kind");
+        checkSize(width);
+        checkSize(height);
+        boolean flat = width.points() == 0 || height.points() == 0;
+        if (width.points() == 0 && height.points() == 0 || flat && kind != ShapeKind.LINE) {
+            throw new IllegalArgumentException("Only a line may have a size of zero in one direction.");
+        }
+        if ((content != null) != (kind == ShapeKind.TEXT_BOX)) {
+            throw new IllegalArgumentException("Only a text box has content, and a text box needs it.");
+        }
+        if ((path != null) != (kind == ShapeKind.FREEFORM)) {
+            throw new IllegalArgumentException("Only a freeform has a path, and a freeform needs it.");
+        }
+        this.kind = kind;
+        this.width = width;
+        this.height = height;
+        this.content = content == null ? null : List.copyOf(content);
+        if (this.content != null && this.content.stream().anyMatch(block -> !(block instanceof Paragraph || block instanceof Heading))) {
+            throw new IllegalArgumentException("A text box holds paragraphs and headings only.");
+        }
+        this.path = path == null ? null : List.copyOf(path);
+        if (this.path != null && (this.path.isEmpty() || this.path.get(0).command() != ShapePathCommand.MOVE_TO
+            || this.path.stream().anyMatch(step -> !Double.isFinite(step.x().points()) || !Double.isFinite(step.y().points())
+                || !Double.isFinite(step.x1().points()) || !Double.isFinite(step.y1().points())
+                || !Double.isFinite(step.x2().points()) || !Double.isFinite(step.y2().points())))) {
+            throw new IllegalArgumentException("A path starts with MoveTo and has finite coordinates.");
+        }
+    }
+
+    /** The kind of the shape. */
+    public ShapeKind kind() {
+        return kind;
+    }
+
+    /** The width of the bounding box. */
+    public Length width() {
+        return width;
+    }
+
+    /** The height of the bounding box. */
+    public Length height() {
+        return height;
+    }
+
+    /** The paragraphs of a text box; null for another kind. */
+    public List<Block> content() {
+        return content;
+    }
+
+    /** The path of a freeform; null for another kind. */
+    public List<ShapePathStep> path() {
+        return path;
+    }
+
+    private static void checkSize(Length size) {
+        if (!Double.isFinite(size.points()) || size.points() < 0) {
+            throw new IllegalArgumentException("A size must be finite and not negative.");
+        }
+    }
+
+    /** The fill color; null means no fill. */
+    public Color fill() {
+        return fill;
+    }
+
+    /** Returns a copy with {@link #fill()} set. */
+    public DrawingShape withFill(Color value) {
+        DrawingShape copy = copy();
+        copy.fill = value;
+        return copy;
+    }
+
+    /** The outline color; null means no outline. */
+    public Color outline() {
+        return outline;
+    }
+
+    /** Returns a copy with {@link #outline()} set. */
+    public DrawingShape withOutline(Color value) {
+        DrawingShape copy = copy();
+        copy.outline = value;
+        return copy;
+    }
+
+    /** The outline width (default one point). */
+    public Length outlineWidth() {
+        return outlineWidth;
+    }
+
+    /** Returns a copy with {@link #outlineWidth()} set. */
+    public DrawingShape withOutlineWidth(Length value) {
+        Objects.requireNonNull(value, "outlineWidth");
+        if (!Double.isFinite(value.points()) || value.points() <= 0) {
+            throw new IllegalArgumentException("The outline width must be positive.");
+        }
+        DrawingShape copy = copy();
+        copy.outlineWidth = value;
+        return copy;
+    }
+
+    /** The dash pattern of the outline. */
+    public ShapeDash dash() {
+        return dash;
+    }
+
+    /** Returns a copy with {@link #dash()} set. */
+    public DrawingShape withDash(ShapeDash value) {
+        Objects.requireNonNull(value, "dash");
+        DrawingShape copy = copy();
+        copy.dash = value;
+        return copy;
+    }
+
+    /** Rotation in degrees, clockwise. */
+    public double rotation() {
+        return rotation;
+    }
+
+    /** Returns a copy with {@link #rotation()} set. */
+    public DrawingShape withRotation(double value) {
+        DrawingShape copy = copy();
+        copy.rotation = value;
+        return copy;
+    }
+
+    /** Wrapping of the text; {@link ImageWrap#NONE} is inline. */
+    public ImageWrap wrap() {
+        return wrap;
+    }
+
+    /** Returns a copy with {@link #wrap()} set. */
+    public DrawingShape withWrap(ImageWrap value) {
+        Objects.requireNonNull(value, "wrap");
+        DrawingShape copy = copy();
+        copy.wrap = value;
+        return copy;
+    }
+
+    /** What {@link #offsetX()} or {@link #horizontalAlignment()} of a floating object counts from; the column by default. */
+    public HorizontalAnchor horizontalRelativeTo() {
+        return horizontalRelativeTo;
+    }
+
+    /** Returns a copy with {@link #horizontalRelativeTo()} set. */
+    public DrawingShape withHorizontalRelativeTo(HorizontalAnchor value) {
+        Objects.requireNonNull(value, "horizontalRelativeTo");
+        DrawingShape copy = copy();
+        copy.horizontalRelativeTo = value;
+        return copy;
+    }
+
+    /** What {@link #offsetY()} or {@link #verticalAlignment()} of a floating object counts from; the paragraph by default. */
+    public VerticalAnchor verticalRelativeTo() {
+        return verticalRelativeTo;
+    }
+
+    /** Returns a copy with {@link #verticalRelativeTo()} set. */
+    public DrawingShape withVerticalRelativeTo(VerticalAnchor value) {
+        Objects.requireNonNull(value, "verticalRelativeTo");
+        DrawingShape copy = copy();
+        copy.verticalRelativeTo = value;
+        return copy;
+    }
+
+    /** Aligns a floating object within {@link #horizontalRelativeTo()}; when set, {@link #offsetX()} is ignored. */
+    public HorizontalFloatAlignment horizontalAlignment() {
+        return horizontalAlignment;
+    }
+
+    /** Returns a copy with {@link #horizontalAlignment()} set. */
+    public DrawingShape withHorizontalAlignment(HorizontalFloatAlignment value) {
+        DrawingShape copy = copy();
+        copy.horizontalAlignment = value;
+        return copy;
+    }
+
+    /** Aligns a floating object within {@link #verticalRelativeTo()}; when set, {@link #offsetY()} is ignored. */
+    public VerticalFloatAlignment verticalAlignment() {
+        return verticalAlignment;
+    }
+
+    /** Returns a copy with {@link #verticalAlignment()} set. */
+    public DrawingShape withVerticalAlignment(VerticalFloatAlignment value) {
+        DrawingShape copy = copy();
+        copy.verticalAlignment = value;
+        return copy;
+    }
+
+    /** Horizontal offset of an anchored shape; null means 0. */
+    public Length offsetX() {
+        return offsetX;
+    }
+
+    /** Returns a copy with {@link #offsetX()} set. */
+    public DrawingShape withOffsetX(Length value) {
+        DrawingShape copy = copy();
+        copy.offsetX = value;
+        return copy;
+    }
+
+    /** Vertical offset of an anchored shape; null means 0. */
+    public Length offsetY() {
+        return offsetY;
+    }
+
+    /** Returns a copy with {@link #offsetY()} set. */
+    public DrawingShape withOffsetY(Length value) {
+        DrawingShape copy = copy();
+        copy.offsetY = value;
+        return copy;
+    }
+
+    /** Alternative text for accessibility. */
+    public String altText() {
+        return altText;
+    }
+
+    /** Returns a copy with {@link #altText()} set. */
+    public DrawingShape withAltText(String value) {
+        DrawingShape copy = copy();
+        copy.altText = value;
+        return copy;
+    }
+
+    private DrawingShape copy() {
+        try {
+            return (DrawingShape) super.clone();
+        } catch (CloneNotSupportedException e) {
+            throw new AssertionError(e);
+        }
+    }
+}

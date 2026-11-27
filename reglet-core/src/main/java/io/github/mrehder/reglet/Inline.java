@@ -5,6 +5,7 @@ package io.github.mrehder.reglet;
  * library derives from it (C# private protected).
  */
 public abstract sealed class Inline permits
+        AlignmentTab,
         Bookmark,
         BookmarkEnd,
         Comment,
@@ -15,6 +16,7 @@ public abstract sealed class Inline permits
         Field,
         Footnote,
         Hyperlink,
+        IndexEntry,
         InlineImage,
         PageCountField,
         PageNumberField,
