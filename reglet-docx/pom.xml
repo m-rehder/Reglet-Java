@@ -23,5 +23,24 @@
       <artifactId>reglet-fonts</artifactId>
       <version>${project.version}</version>
     </dependency>
+    <dependency>
+      <groupId>com.maganati</groupId>
+      <artifactId>reglet-html</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <!-- The HTML writer renders read documents for the parity test; on the class path it needs the core internals. -->
+          <argLine>--add-exports com.maganati.reglet.core/com.maganati.reglet.internal=ALL-UNNAMED</argLine>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>
