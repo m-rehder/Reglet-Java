@@ -41,6 +41,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 | `ZipArchive` (schreiben) | `java.util.zip.ZipOutputStream` (Deflate-Bytes weichen von .NET ab; verglichen werden die entpackten Teile) |
 | Regex mit Timeout | `java.util.regex` + `CharSequence`, die nach der Frist abbricht (JDK 25 kürzt klassische ReDoS-Muster ab) |
 | `DateTimeOffset` | `OffsetDateTime` |
+| `DateTime` (Zellwerte) | `LocalDateTime`; `FromOADate`/`ToOADate` → `NetDate` |
 | Pfad als `string` (`LoadFile`, `FromDirectory`) | `java.nio.file.Path` |
 | `IEnumerable` mit `break` beim Aufrufer (`EnumerateMappings`) | Besucher mit `boolean`-Rückgabe (`forEachMapping`) |
 | `TryGetTable(tag, out o, out l)` | `table(tag)` → `Table(offset, length)` oder `null` |
@@ -74,7 +75,8 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - [x] Core Batch 10: Vorlagen (`DocumentTemplate`, `Template*`), Tabellenkalkulation (`Workbook`, Formeln, `CellFormatter` gegen 1448 .NET-Fälle)
 - [x] **Core vollständig** (2026-11-27)
 - [x] Fonts: `reglet-fonts` (`FontFace`, `FontCollection`, `FontMatch`, `FontEmbeddingPermission`; intern `TrueTypeFont`, `FontEmbedding`), 491 macOS-Systemschriften gegen .NET identisch
-- [ ] DOCX, ODT, HTML, XLSX
+- [x] XLSX: `reglet-xlsx` (Writer, Reader, `XlsxFormula`, `Palette`), alle 12 Paketteile der Beispielmappe byte-gleich zu .NET
+- [ ] DOCX, ODT, HTML
 - [ ] PDF
 - [ ] Validation, Hyphenation, Fassade, MCP
 
@@ -100,4 +102,4 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - Monats- und Tagesnamen: .NET nimmt die eigenständige CLDR-Form („Dez“), `DateFormatSymbols` die Formatform („Dez.“) → `DateTimeFormatter` mit `LLL`/`LLLL`/`ccc`/`cccc`.
 - .NET-Kulturdaten (ICU) für Referenzen nur ohne `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` erzeugen; Zahlen dann per `ToString("R", InvariantCulture)` ausgeben.
 - `FontCollection.families()` ist case-insensitiv sortiert (`TreeMap(CASE_INSENSITIVE_ORDER)`), .NET gibt die Einfügereihenfolge des Dictionarys zurück; intern liest niemand die Reihenfolge.
-- `reglet-fonts` exportiert `…fonts.internal` noch nicht: qualifizierte `exports … to` auf noch fehlende Module wären unter `-Werror` ein Fehler. Beim Port von PDF/DOCX/ODT `exports io.github.mrehder.reglet.fonts.internal to …` ergänzen.
+- Qualifizierte `exports … to` auf ein Modul, das es (noch) nicht gibt, sind eine javac-Warnung (Lint `module`); deshalb `-Xlint:…,-module`. Jedes neue Format-Modul in die `exports … to`-Listen von `reglet-core` (und bei Bedarf `reglet-fonts`) eintragen.

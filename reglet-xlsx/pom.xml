@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>io.github.m-rehder</groupId>
+    <artifactId>reglet-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>reglet-xlsx</artifactId>
+  <name>Reglet XLSX</name>
+  <description>XLSX (SpreadsheetML, ECMA-376) workbook writer and reader for Reglet.</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>io.github.m-rehder</groupId>
+      <artifactId>reglet-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+  </dependencies>
+</project>

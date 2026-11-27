@@ -21,4 +21,21 @@ public final class NetDate {
         }
         return (double) millis / MILLIS_PER_DAY;
     }
+
+    /**
+     * {@code DateTime.FromOADate(value)}: rounded to whole milliseconds; before the epoch the fraction counts forward
+     * from the day, as OLE Automation dates have it.
+     *
+     * @throws IllegalArgumentException the value is outside -657435 to 2958466 (exclusive)
+     */
+    public static LocalDateTime fromOADate(double value) {
+        if (!(value < 2958466 && value > -657435)) {
+            throw new IllegalArgumentException("Not a legal OleAut date.");
+        }
+        long millis = (long) (value * MILLIS_PER_DAY + (value >= 0 ? 0.5 : -0.5));
+        if (millis < 0) {
+            millis -= (millis % MILLIS_PER_DAY) * 2;
+        }
+        return OA_EPOCH.plus(millis, ChronoUnit.MILLIS);
+    }
 }

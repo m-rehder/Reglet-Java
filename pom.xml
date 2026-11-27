@@ -15,6 +15,7 @@
   <modules>
     <module>reglet-core</module>
     <module>reglet-fonts</module>
+    <module>reglet-xlsx</module>
   </modules>
 
   <properties>
@@ -55,7 +56,7 @@
             <!-- Warnings are errors, as in the C# original. -->
             <compilerArgs>
               <!-- -exports: public members may expose internal types (C# internal members). -->
-              <arg>-Xlint:all,-processing,-exports</arg>
+              <arg>-Xlint:all,-processing,-exports,-module</arg>
               <arg>-Werror</arg>
             </compilerArgs>
           </configuration>
