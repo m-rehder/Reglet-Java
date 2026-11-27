@@ -7,15 +7,19 @@ package io.github.mrehder.reglet;
 public abstract sealed class Inline permits
         Bookmark,
         BookmarkEnd,
+        Comment,
         CommentEnd,
         DateField,
         DocPropertyField,
         DocVariableField,
         Field,
+        Footnote,
+        Hyperlink,
         PageCountField,
         PageNumberField,
         PageRefField,
         TextRun,
+        TrackedChange,
         TrackedChangeEnd {
     protected Inline() {}
 }
