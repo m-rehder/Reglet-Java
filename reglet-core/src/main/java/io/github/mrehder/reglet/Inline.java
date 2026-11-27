@@ -1,7 +1,9 @@
 package io.github.mrehder.reglet;
 
-/** Common base type for inline content of a paragraph or a heading. */
-public abstract class Inline {
-    // Package-private: only the model in this package derives from Inline (C# private protected).
-    Inline() {}
+/**
+ * Common base type for inline content of a paragraph or a heading. Sealed: only the model of this
+ * library derives from it (C# private protected).
+ */
+public abstract sealed class Inline permits PageNumberField, PageCountField, TrackedChangeEnd, DateField {
+    protected Inline() {}
 }

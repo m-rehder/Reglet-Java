@@ -30,6 +30,15 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 | `InvalidOperationException` | `IllegalStateException` |
 | `ToString("0.###", Invariant)` | `NetFormat.fixed(v, 3)` (15 signifikante Stellen, dann kaufmännisch, „-0“ bleibt) |
 | `ReadOnlySpan<byte>` | `byte[]` + Offset/Länge |
+| `{ get; init; }` + `with { X = v }` | **Wither** (Entscheidung Maik): Getter `x()`, Kopie `withX(v)`; Klassen mit `implements Cloneable` und privatem `copy()` über `super.clone()` |
+| C#-`record` mit init-Props (Wertgleichheit) | `final class` mit Withern **und** `equals`/`hashCode` über alle Felder |
+| `abstract class Block`/`Inline` mit `private protected` | `abstract sealed class … permits …` (Liste wächst mit dem Port; erlaubt erschöpfende `switch`) |
+| `CancellationToken` | entfällt; Abbruch über Thread-Interrupt (`Thread.interrupted()` → `CancellationException`) |
+| `Task<WriteResult> WriteAsync(...)` | synchron `WriteResult write(...)` (die .NET-Writer sind ohnehin synchron) |
+| `Stream` | `InputStream`/`OutputStream` (nicht schließen) |
+| `DateTimeOffset` | `OffsetDateTime` |
+| `ModelCollections.Snapshot` | `List.copyOf` (NPE bei `null`-Elementen) |
+| `bool?`, `double?`, `Length?` | `Boolean`, `Double`, `Length` (`null` = nicht gesetzt) |
 
 ## Reihenfolge
 
@@ -42,6 +51,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 ## Stand
 
 - [x] Gerüst, `Length`, `LengthUnit`, `Block`, `PageBreak`, `Inline`, `NetFormat`
+- [x] Core Batch 1: einfache Enums, Felder ohne Daten, `ImageCrop`, `DateField`, `TrackedChangeEnd`, `AlphabeticalIndex`, OPC-Konstanten, `CanvasBlock`
 - [ ] Rest von Core
 
 ## Stolperfallen
