@@ -34,6 +34,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 | C#-`record` mit init-Props (Wertgleichheit) | `final class` mit Withern **und** `equals`/`hashCode` über alle Felder |
 | `abstract class Block`/`Inline` mit `private protected` | `abstract sealed class … permits …` (Liste wächst mit dem Port; erlaubt erschöpfende `switch`) |
 | `CancellationToken` | entfällt; Abbruch über Thread-Interrupt (`Thread.interrupted()` → `CancellationException`) |
+| `IDocumentReader`/`IDocumentWriter` | `DocumentFormatReader`/`DocumentFormatWriter` (Fassade `DocumentReader`/`DocumentWriter` behält den Namen) |
 | `Task<WriteResult> WriteAsync(...)` | synchron `WriteResult write(...)` (die .NET-Writer sind ohnehin synchron) |
 | `Stream` | `InputStream`/`OutputStream` (nicht schließen) |
 | `DateTimeOffset` | `OffsetDateTime` |
@@ -58,7 +59,8 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - [x] Core Batch 1: einfache Enums, Felder ohne Daten, `ImageCrop`, `DateField`, `TrackedChangeEnd`, `AlphabeticalIndex`, OPC-Konstanten, `CanvasBlock`
 - [x] Core Batch 2/3: Felder, Lesezeichen, Exceptions, `Color`, Rahmen, `TextRun`, `ParagraphStyle`, `CharacterStyle`, Tabstopps, `Typography`
 - [x] XML-Grundlage: `XmlWriter`, `XElement`-Baum, `XmlParser` (gegen .NET-Ausgaben getestet)
-- [ ] Rest von Core
+- [x] Core Batch 4–6: Absatz, Listen, Abschnitt, Dokument, Tabellen, Bilder, Builder, Optionen, Metadaten, Formen, Formulare, OLE, Charts, Diagramme (+ Layout), Formeln (+ Layout), Barcodes, QR (gegen .NET geprüft)
+- [ ] Rest von Core: Bidi, Felder, Scans, Vorlagen, Stil-Auflösung, Suche, Silbentrennung, OPC, Spreadsheet
 
 ## Stolperfallen
 
@@ -68,3 +70,6 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - `XDocument.Load(XmlReader)` behält Leerraum, `XElement.Parse(string)` verwirft ihn (`<b> </b>` → `<b></b>`, nicht `<b />`).
   Deshalb `XmlParser.parse(…, preserveWhitespace, …)` und das Flag „leerer Inhalt“ im `XElement`.
 - `XElement.toString()` ist immer unformatiert; .NET rückt bei `ToString()` ohne Option ein (shortcut im Code).
+- .NET-Referenzprogramme immer mit `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` laufen lassen: `$"{x:R}"` formatiert sonst in der
+  Systemkultur (de-DE → `42,519…`) und die Referenz ist falsch.
+- `Math.Round(x, n)` rundet in .NET kaufmännisch zur geraden Ziffer (`NetMath.round`), nicht wie `Math.round`.
