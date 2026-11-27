@@ -1,8 +1,8 @@
 package com.maganati.reglet.fonts;
 
-import reglet.DocumentValidationException;
-import reglet.FontException;
-import reglet.UnsupportedFeatureException;
+import com.maganati.reglet.DocumentValidationException;
+import com.maganati.reglet.FontException;
+import com.maganati.reglet.UnsupportedFeatureException;
 import com.maganati.reglet.fonts.internal.TrueTypeFont;
 import java.io.IOException;
 import java.io.UncheckedIOException;

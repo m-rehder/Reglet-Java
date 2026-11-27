@@ -1,7 +1,7 @@
 package com.maganati.reglet.internal;
 
-import reglet.ParagraphStyle;
-import reglet.TabStop;
+import com.maganati.reglet.ParagraphStyle;
+import com.maganati.reglet.TabStop;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiFunction;

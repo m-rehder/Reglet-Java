@@ -1,9 +1,9 @@
 package com.maganati.reglet.internal;
 
-import reglet.ImageBlock;
-import reglet.ImageException;
-import reglet.ImageMediaType;
-import reglet.ResourceLimits;
+import com.maganati.reglet.ImageBlock;
+import com.maganati.reglet.ImageException;
+import com.maganati.reglet.ImageMediaType;
+import com.maganati.reglet.ResourceLimits;
 
 /** Checks image data against the configured {@link ResourceLimits}. Internal API. */
 public final class ImageGuard {

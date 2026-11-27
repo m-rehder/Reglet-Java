@@ -1,9 +1,9 @@
 package com.maganati.reglet.internal;
 
-import reglet.DocumentValidationException;
-import reglet.ResourceLimits;
-import reglet.TemplateContent;
-import reglet.TemplateRegionRow;
+import com.maganati.reglet.DocumentValidationException;
+import com.maganati.reglet.ResourceLimits;
+import com.maganati.reglet.TemplateContent;
+import com.maganati.reglet.TemplateRegionRow;
 import com.maganati.reglet.internal.xml.XElement;
 import com.maganati.reglet.internal.xml.XName;
 import com.maganati.reglet.internal.xml.XNode;

@@ -1,7 +1,7 @@
 package com.maganati.reglet.internal;
 
-import reglet.HeaderFooter;
-import reglet.Section;
+import com.maganati.reglet.HeaderFooter;
+import com.maganati.reglet.Section;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;

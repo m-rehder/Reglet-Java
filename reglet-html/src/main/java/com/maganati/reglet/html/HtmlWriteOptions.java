@@ -1,6 +1,6 @@
 package com.maganati.reglet.html;
 
-import reglet.WriteOptions;
+import com.maganati.reglet.WriteOptions;
 
 /** Options for the HTML writer (ADR-0032). */
 public final class HtmlWriteOptions extends WriteOptions<HtmlWriteOptions> {

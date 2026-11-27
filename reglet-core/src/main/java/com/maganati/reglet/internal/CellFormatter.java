@@ -1,6 +1,6 @@
 package com.maganati.reglet.internal;
 
-import reglet.RichText;
+import com.maganati.reglet.RichText;
 import java.text.DecimalFormatSymbols;
 import java.time.LocalDateTime;
 import java.time.LocalTime;

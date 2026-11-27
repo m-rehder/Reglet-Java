@@ -1,12 +1,12 @@
 package com.maganati.reglet.internal;
 
-import reglet.Block;
-import reglet.CharacterStyle;
-import reglet.DocumentSearch;
-import reglet.ParagraphStyle;
-import reglet.PortableDocument;
-import reglet.Section;
-import reglet.TextRun;
+import com.maganati.reglet.Block;
+import com.maganati.reglet.CharacterStyle;
+import com.maganati.reglet.DocumentSearch;
+import com.maganati.reglet.ParagraphStyle;
+import com.maganati.reglet.PortableDocument;
+import com.maganati.reglet.Section;
+import com.maganati.reglet.TextRun;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.Locale;

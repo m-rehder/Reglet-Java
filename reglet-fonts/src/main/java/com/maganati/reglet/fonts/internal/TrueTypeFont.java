@@ -1,7 +1,7 @@
 package com.maganati.reglet.fonts.internal;
 
-import reglet.FontException;
-import reglet.UnsupportedFeatureException;
+import com.maganati.reglet.FontException;
+import com.maganati.reglet.UnsupportedFeatureException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;

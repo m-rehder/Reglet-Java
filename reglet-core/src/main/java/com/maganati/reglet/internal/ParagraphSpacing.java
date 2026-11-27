@@ -1,10 +1,10 @@
 package com.maganati.reglet.internal;
 
-import reglet.Block;
-import reglet.ListBlock;
-import reglet.Paragraph;
-import reglet.ParagraphStyle;
-import reglet.Typography;
+import com.maganati.reglet.Block;
+import com.maganati.reglet.ListBlock;
+import com.maganati.reglet.Paragraph;
+import com.maganati.reglet.ParagraphStyle;
+import com.maganati.reglet.Typography;
 import java.util.List;
 
 /**

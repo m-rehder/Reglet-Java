@@ -1,8 +1,8 @@
 package com.maganati.reglet.internal;
 
-import reglet.DocumentValidationException;
-import reglet.RegletError;
-import reglet.ResourceLimits;
+import com.maganati.reglet.DocumentValidationException;
+import com.maganati.reglet.RegletError;
+import com.maganati.reglet.ResourceLimits;
 import com.maganati.reglet.internal.xml.XDocument;
 import com.maganati.reglet.internal.xml.XmlException;
 import com.maganati.reglet.internal.xml.XmlParser;

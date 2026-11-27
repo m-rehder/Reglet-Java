@@ -1,15 +1,15 @@
 package com.maganati.reglet.internal;
 
-import reglet.CharacterStyle;
-import reglet.Color;
-import reglet.Length;
-import reglet.ParagraphBorder;
-import reglet.ParagraphStyle;
-import reglet.TextBaseline;
-import reglet.TextEffects;
-import reglet.TextRun;
-import reglet.TextStrikethrough;
-import reglet.TextUnderlineStyle;
+import com.maganati.reglet.CharacterStyle;
+import com.maganati.reglet.Color;
+import com.maganati.reglet.Length;
+import com.maganati.reglet.ParagraphBorder;
+import com.maganati.reglet.ParagraphStyle;
+import com.maganati.reglet.TextBaseline;
+import com.maganati.reglet.TextEffects;
+import com.maganati.reglet.TextRun;
+import com.maganati.reglet.TextStrikethrough;
+import com.maganati.reglet.TextUnderlineStyle;
 import java.util.Objects;
 
 /** The run formatting of a level (run, character style, paragraph style), tri-state: null means not set (ADR-0010). Internal API. */

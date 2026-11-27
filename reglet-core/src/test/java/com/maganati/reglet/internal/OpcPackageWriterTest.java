@@ -3,7 +3,7 @@ package com.maganati.reglet.internal;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import reglet.DocumentValidationException;
+import com.maganati.reglet.DocumentValidationException;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;

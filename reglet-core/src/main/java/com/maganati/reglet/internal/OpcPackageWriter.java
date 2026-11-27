@@ -1,7 +1,7 @@
 package com.maganati.reglet.internal;
 
-import reglet.DocumentValidationException;
-import reglet.InvalidXmlCharacterBehavior;
+import com.maganati.reglet.DocumentValidationException;
+import com.maganati.reglet.InvalidXmlCharacterBehavior;
 import com.maganati.reglet.internal.xml.CleaningXmlWriter;
 import com.maganati.reglet.internal.xml.XmlWriter;
 import java.io.FilterOutputStream;

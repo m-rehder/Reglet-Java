@@ -1,6 +1,6 @@
 package com.maganati.reglet.internal;
 
-import reglet.Block;
+import com.maganati.reglet.Block;
 
 /**
  * A page drawn at fixed coordinates (PdfCanvas). Internal: only the PDF writer knows the drawing; the

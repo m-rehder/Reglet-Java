@@ -8,9 +8,9 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import reglet.DocumentValidationException;
-import reglet.FontException;
-import reglet.UnsupportedFeatureException;
+import com.maganati.reglet.DocumentValidationException;
+import com.maganati.reglet.FontException;
+import com.maganati.reglet.UnsupportedFeatureException;
 import com.maganati.reglet.fonts.internal.FontEmbedding;
 import com.maganati.reglet.fonts.internal.TrueTypeFont;
 import java.io.ByteArrayOutputStream;

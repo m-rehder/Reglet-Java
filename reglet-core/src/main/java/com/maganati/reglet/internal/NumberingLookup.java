@@ -1,9 +1,9 @@
 package com.maganati.reglet.internal;
 
-import reglet.DocumentValidationException;
-import reglet.ListBlock;
-import reglet.NumberingDefinition;
-import reglet.NumberingLevel;
+import com.maganati.reglet.DocumentValidationException;
+import com.maganati.reglet.ListBlock;
+import com.maganati.reglet.NumberingDefinition;
+import com.maganati.reglet.NumberingLevel;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;

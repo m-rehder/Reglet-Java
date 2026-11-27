@@ -1,6 +1,6 @@
 package com.maganati.reglet.internal;
 
-import reglet.QrErrorCorrection;
+import com.maganati.reglet.QrErrorCorrection;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;

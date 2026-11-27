@@ -1,12 +1,12 @@
 package com.maganati.reglet.internal;
 
-import reglet.Block;
-import reglet.DrawingShape;
-import reglet.ListBlock;
-import reglet.ListItem;
-import reglet.TableBlock;
-import reglet.TableCell;
-import reglet.TableRow;
+import com.maganati.reglet.Block;
+import com.maganati.reglet.DrawingShape;
+import com.maganati.reglet.ListBlock;
+import com.maganati.reglet.ListItem;
+import com.maganati.reglet.TableBlock;
+import com.maganati.reglet.TableCell;
+import com.maganati.reglet.TableRow;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;

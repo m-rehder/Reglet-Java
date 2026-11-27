@@ -1,6 +1,6 @@
 package com.maganati.reglet.internal.xml;
 
-import reglet.InvalidXmlCharacterBehavior;
+import com.maganati.reglet.InvalidXmlCharacterBehavior;
 import com.maganati.reglet.internal.XmlText;
 import java.io.OutputStream;
 import java.io.Writer;

@@ -1,7 +1,7 @@
 package com.maganati.reglet.internal;
 
-import reglet.CharacterStyle;
-import reglet.ParagraphStyle;
+import com.maganati.reglet.CharacterStyle;
+import com.maganati.reglet.ParagraphStyle;
 import java.util.List;
 
 /**

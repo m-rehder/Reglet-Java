@@ -1,6 +1,6 @@
 package com.maganati.reglet.internal;
 
-import reglet.PortableDocument;
+import com.maganati.reglet.PortableDocument;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;

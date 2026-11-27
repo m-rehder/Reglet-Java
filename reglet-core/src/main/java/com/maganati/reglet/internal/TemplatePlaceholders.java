@@ -1,6 +1,6 @@
 package com.maganati.reglet.internal;
 
-import reglet.DocumentTemplate;
+import com.maganati.reglet.DocumentTemplate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;

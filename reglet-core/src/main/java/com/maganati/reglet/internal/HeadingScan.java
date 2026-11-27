@@ -1,17 +1,17 @@
 package com.maganati.reglet.internal;
 
-import reglet.Block;
-import reglet.Heading;
-import reglet.Hyperlink;
-import reglet.Inline;
-import reglet.ListBlock;
-import reglet.ListItem;
-import reglet.PortableDocument;
-import reglet.Section;
-import reglet.TableBlock;
-import reglet.TableCell;
-import reglet.TableRow;
-import reglet.TextRun;
+import com.maganati.reglet.Block;
+import com.maganati.reglet.Heading;
+import com.maganati.reglet.Hyperlink;
+import com.maganati.reglet.Inline;
+import com.maganati.reglet.ListBlock;
+import com.maganati.reglet.ListItem;
+import com.maganati.reglet.PortableDocument;
+import com.maganati.reglet.Section;
+import com.maganati.reglet.TableBlock;
+import com.maganati.reglet.TableCell;
+import com.maganati.reglet.TableRow;
+import com.maganati.reglet.TextRun;
 import java.util.ArrayList;
 import java.util.List;
 

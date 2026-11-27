@@ -10,7 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
-import reglet.DocumentValidationException;
+import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.internal.NetChar;
 
 /**

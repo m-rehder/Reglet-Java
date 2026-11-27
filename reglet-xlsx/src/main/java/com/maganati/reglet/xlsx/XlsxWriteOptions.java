@@ -1,6 +1,6 @@
 package com.maganati.reglet.xlsx;
 
-import reglet.WriteOptions;
+import com.maganati.reglet.WriteOptions;
 
 /** Options for the XLSX writer. */
 public final class XlsxWriteOptions extends WriteOptions<XlsxWriteOptions> {

@@ -1,9 +1,9 @@
 package com.maganati.reglet.internal;
 
-import reglet.TableBlock;
-import reglet.TableRow;
-import reglet.TableStyle;
-import reglet.TableStyleArea;
+import com.maganati.reglet.TableBlock;
+import com.maganati.reglet.TableRow;
+import com.maganati.reglet.TableStyle;
+import com.maganati.reglet.TableStyleArea;
 import java.util.List;
 import java.util.Objects;
 

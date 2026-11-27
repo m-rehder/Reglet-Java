@@ -1,6 +1,6 @@
 package com.maganati.reglet.internal;
 
-import reglet.DocumentValidationException;
+import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.internal.xml.XAttribute;
 import com.maganati.reglet.internal.xml.XElement;
 import com.maganati.reglet.internal.xml.XNode;

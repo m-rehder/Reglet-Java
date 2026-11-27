@@ -1,9 +1,9 @@
 package com.maganati.reglet.internal;
 
-import reglet.CellRange;
-import reglet.FormulaException;
-import reglet.Worksheet;
-import reglet.WorksheetCell;
+import com.maganati.reglet.CellRange;
+import com.maganati.reglet.FormulaException;
+import com.maganati.reglet.Worksheet;
+import com.maganati.reglet.WorksheetCell;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;

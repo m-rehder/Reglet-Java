@@ -1,8 +1,8 @@
 package com.maganati.reglet.internal;
 
-import reglet.UnsupportedContentBehavior;
-import reglet.UnsupportedFeatureException;
-import reglet.WriteWarning;
+import com.maganati.reglet.UnsupportedContentBehavior;
+import com.maganati.reglet.UnsupportedFeatureException;
+import com.maganati.reglet.WriteWarning;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;

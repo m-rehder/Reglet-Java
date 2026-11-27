@@ -1,6 +1,6 @@
 package com.maganati.reglet.xlsx.internal;
 
-import reglet.Color;
+import com.maganati.reglet.Color;
 import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.NetMath;
 import com.maganati.reglet.internal.xml.XElement;

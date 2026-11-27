@@ -1,9 +1,9 @@
 package com.maganati.reglet.internal;
 
-import reglet.WriteMetrics;
-import reglet.WriteOptions;
-import reglet.WriteResult;
-import reglet.WriteWarning;
+import com.maganati.reglet.WriteMetrics;
+import com.maganati.reglet.WriteOptions;
+import com.maganati.reglet.WriteResult;
+import com.maganati.reglet.WriteWarning;
 import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;

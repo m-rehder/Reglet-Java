@@ -1,9 +1,9 @@
 package com.maganati.reglet.internal;
 
-import reglet.ImageBlock;
-import reglet.ImageException;
-import reglet.ImageMediaType;
-import reglet.Length;
+import com.maganati.reglet.ImageBlock;
+import com.maganati.reglet.ImageException;
+import com.maganati.reglet.ImageMediaType;
+import com.maganati.reglet.Length;
 
 /** Computes the display size of an image from pixels, DPI and scaling mode. Internal API. */
 public final class ImageLayout {

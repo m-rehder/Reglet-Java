@@ -1,7 +1,7 @@
 package com.maganati.reglet.html;
 
-import reglet.Color;
-import reglet.TextBaseline;
+import com.maganati.reglet.Color;
+import com.maganati.reglet.TextBaseline;
 
 /** The character formatting while walking the tree. */
 record HtmlFormat(boolean bold, boolean italic, boolean underline, boolean strike, TextBaseline baseline, Color color,

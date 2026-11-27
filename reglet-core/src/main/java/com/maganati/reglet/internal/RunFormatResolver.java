@@ -1,11 +1,11 @@
 package com.maganati.reglet.internal;
 
-import reglet.CharacterStyle;
-import reglet.ParagraphStyle;
-import reglet.TextBaseline;
-import reglet.TextRun;
-import reglet.TextStrikethrough;
-import reglet.TextUnderlineStyle;
+import com.maganati.reglet.CharacterStyle;
+import com.maganati.reglet.ParagraphStyle;
+import com.maganati.reglet.TextBaseline;
+import com.maganati.reglet.TextRun;
+import com.maganati.reglet.TextStrikethrough;
+import com.maganati.reglet.TextUnderlineStyle;
 import java.util.List;
 
 /**

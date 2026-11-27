@@ -1,14 +1,14 @@
 package com.maganati.reglet.internal;
 
-import reglet.MathDelimiter;
-import reglet.MathFraction;
-import reglet.MathNary;
-import reglet.MathNode;
-import reglet.MathRadical;
-import reglet.MathRow;
-import reglet.MathScript;
-import reglet.MathText;
-import reglet.MathTextStyle;
+import com.maganati.reglet.MathDelimiter;
+import com.maganati.reglet.MathFraction;
+import com.maganati.reglet.MathNary;
+import com.maganati.reglet.MathNode;
+import com.maganati.reglet.MathRadical;
+import com.maganati.reglet.MathRow;
+import com.maganati.reglet.MathScript;
+import com.maganati.reglet.MathText;
+import com.maganati.reglet.MathTextStyle;
 import java.util.ArrayList;
 import java.util.List;
 

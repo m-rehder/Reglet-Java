@@ -1,13 +1,13 @@
 package com.maganati.reglet.internal;
 
-import reglet.DocumentValidationException;
-import reglet.Length;
-import reglet.ParagraphStyle;
-import reglet.TableBlock;
-import reglet.TableCell;
-import reglet.TableRow;
-import reglet.TextAlignment;
-import reglet.Typography;
+import com.maganati.reglet.DocumentValidationException;
+import com.maganati.reglet.Length;
+import com.maganati.reglet.ParagraphStyle;
+import com.maganati.reglet.TableBlock;
+import com.maganati.reglet.TableCell;
+import com.maganati.reglet.TableRow;
+import com.maganati.reglet.TextAlignment;
+import com.maganati.reglet.Typography;
 import java.util.ArrayList;
 import java.util.List;
 

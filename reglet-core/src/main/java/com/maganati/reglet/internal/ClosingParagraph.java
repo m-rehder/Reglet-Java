@@ -1,21 +1,21 @@
 package com.maganati.reglet.internal;
 
-import reglet.AlphabeticalIndex;
-import reglet.Block;
-import reglet.Chart;
-import reglet.ColumnBreak;
-import reglet.Diagram;
-import reglet.DrawingShape;
-import reglet.EmbeddedObject;
-import reglet.Equation;
-import reglet.FormField;
-import reglet.Heading;
-import reglet.ImageBlock;
-import reglet.ListBlock;
-import reglet.PageBreak;
-import reglet.Paragraph;
-import reglet.TableOfContents;
-import reglet.TableOfFigures;
+import com.maganati.reglet.AlphabeticalIndex;
+import com.maganati.reglet.Block;
+import com.maganati.reglet.Chart;
+import com.maganati.reglet.ColumnBreak;
+import com.maganati.reglet.Diagram;
+import com.maganati.reglet.DrawingShape;
+import com.maganati.reglet.EmbeddedObject;
+import com.maganati.reglet.Equation;
+import com.maganati.reglet.FormField;
+import com.maganati.reglet.Heading;
+import com.maganati.reglet.ImageBlock;
+import com.maganati.reglet.ListBlock;
+import com.maganati.reglet.PageBreak;
+import com.maganati.reglet.Paragraph;
+import com.maganati.reglet.TableOfContents;
+import com.maganati.reglet.TableOfFigures;
 import java.util.List;
 
 /**

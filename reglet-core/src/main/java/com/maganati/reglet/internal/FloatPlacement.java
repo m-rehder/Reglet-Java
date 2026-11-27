@@ -1,12 +1,12 @@
 package com.maganati.reglet.internal;
 
-import reglet.DrawingShape;
-import reglet.HorizontalAnchor;
-import reglet.HorizontalFloatAlignment;
-import reglet.ImageBlock;
-import reglet.Length;
-import reglet.VerticalAnchor;
-import reglet.VerticalFloatAlignment;
+import com.maganati.reglet.DrawingShape;
+import com.maganati.reglet.HorizontalAnchor;
+import com.maganati.reglet.HorizontalFloatAlignment;
+import com.maganati.reglet.ImageBlock;
+import com.maganati.reglet.Length;
+import com.maganati.reglet.VerticalAnchor;
+import com.maganati.reglet.VerticalFloatAlignment;
 
 /** The position of a floating image or shape, as the writers read it. Internal API. */
 public record FloatPlacement(HorizontalAnchor horizontalRelativeTo, VerticalAnchor verticalRelativeTo,

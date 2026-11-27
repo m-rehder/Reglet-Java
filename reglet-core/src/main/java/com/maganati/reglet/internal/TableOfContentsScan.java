@@ -1,14 +1,14 @@
 package com.maganati.reglet.internal;
 
-import reglet.Block;
-import reglet.ListBlock;
-import reglet.ListItem;
-import reglet.PortableDocument;
-import reglet.Section;
-import reglet.TableBlock;
-import reglet.TableCell;
-import reglet.TableOfContents;
-import reglet.TableRow;
+import com.maganati.reglet.Block;
+import com.maganati.reglet.ListBlock;
+import com.maganati.reglet.ListItem;
+import com.maganati.reglet.PortableDocument;
+import com.maganati.reglet.Section;
+import com.maganati.reglet.TableBlock;
+import com.maganati.reglet.TableCell;
+import com.maganati.reglet.TableOfContents;
+import com.maganati.reglet.TableRow;
 import java.util.List;
 
 /** Detects whether a document contains a table of contents. Internal API. */

@@ -1,7 +1,7 @@
 package com.maganati.reglet.internal;
 
-import reglet.ImageException;
-import reglet.ImageMediaType;
+import com.maganati.reglet.ImageException;
+import com.maganati.reglet.ImageMediaType;
 
 /**
  * Reads pixel dimensions and DPI from PNG (IHDR/pHYs) and JPEG headers (SOFn/APP0). Missing DPI values
