@@ -7,7 +7,9 @@ package io.github.mrehder.reglet;
 public abstract sealed class Block permits
         AlphabeticalIndex,
         io.github.mrehder.reglet.internal.CanvasBlock,
+        Chart,
         ColumnBreak,
+        Diagram,
         DrawingShape,
         EmbeddedObject,
         FormField,
