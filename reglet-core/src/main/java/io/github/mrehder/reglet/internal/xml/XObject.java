@@ -5,6 +5,7 @@ public abstract class XObject {
     XContainer parent;
     int line;
     int column;
+    private java.util.List<Object> annotations;
 
     XObject() {}
 
@@ -30,5 +31,25 @@ public abstract class XObject {
     /** Column of the object in the parsed source (1-based), 0 when unknown. */
     public int linePosition() {
         return column;
+    }
+
+    /** Adds an annotation ({@code AddAnnotation}); copies of the node do not carry it. */
+    public void addAnnotation(Object annotation) {
+        if (annotations == null) {
+            annotations = new java.util.ArrayList<>(1);
+        }
+        annotations.add(java.util.Objects.requireNonNull(annotation, "annotation"));
+    }
+
+    /** The first annotation of the type, or null ({@code Annotation<T>}). */
+    public <T> T annotation(Class<T> type) {
+        if (annotations != null) {
+            for (Object annotation : annotations) {
+                if (type.isInstance(annotation)) {
+                    return type.cast(annotation);
+                }
+            }
+        }
+        return null;
     }
 }
