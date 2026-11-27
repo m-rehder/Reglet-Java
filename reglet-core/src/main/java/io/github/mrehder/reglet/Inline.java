@@ -15,6 +15,7 @@ public abstract sealed class Inline permits
         Field,
         Footnote,
         Hyperlink,
+        InlineImage,
         PageCountField,
         PageNumberField,
         PageRefField,

@@ -9,9 +9,11 @@ public abstract sealed class Block permits
         io.github.mrehder.reglet.internal.CanvasBlock,
         ColumnBreak,
         Heading,
+        ImageBlock,
         ListBlock,
         PageBreak,
         Paragraph,
+        TableBlock,
         TableOfContents,
         TableOfFigures {
     protected Block() {}
