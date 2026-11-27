@@ -1,0 +1,301 @@
+### case 0
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Title</title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<h1>Head</h1>
+<p>One <b>bold</b> and <i>slanted</i><br>Line</p>
+<p>Two <a href="https://example.org">Link</a></p>
+<ul>
+<li><p>a</p>
+<ul>
+<li><p>b</p>
+</li>
+</ul>
+</li>
+<li><p>c</p>
+</li>
+</ul>
+</body>
+</html>
+### case 1
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p style="text-align:center;"><span style="color:#ff0000;font-size:14pt;">Rot</span></p>
+</body>
+</html>
+### case 2
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p>a &amp; b &lt; AB &#228; € &amp;bogus; &amp;#xD800; &amp;#0; A &amp;#99999999999; &#160;x&#255;</p>
+</body>
+</html>
+### case 3
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p>a b c</p>
+</body>
+</html>
+### case 4
+read: HTML: a link with a disallowed target is read as text.
+read: HTML: an image that is not a data: URI is not read (nothing is fetched).
+read: HTML: <iframe> is not mapped when reading.
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p>TbadPicture</p>
+</body>
+</html>
+### case 5
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<table class="b">
+<tr><th><p><b>A</b></p>
+</th><th><p><b>B</b></p>
+</th></tr>
+<tr><td colspan="2"><p>x</p>
+</td></tr>
+</table>
+</body>
+</html>
+### case 6
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p>Cap</p>
+<table class="b">
+<tr><th style="background-color:#00ff00;text-align:right;"><p style="text-align:right;">H</p>
+</th></tr>
+<tr><td style="background-color:#000080;text-align:justify;"><p style="text-align:justify;"><span style="background-color:#000080;">b</span></p>
+</td></tr>
+</table>
+</body>
+</html>
+### case 7
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p>x</p>
+<p>in</p>
+</body>
+</html>
+### case 8
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p>x</p>
+<h1>in</h1>
+<p><a href="https://example.com">after</a></p>
+</body>
+</html>
+### case 9
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p><span style="font-family:&#39;Courier New&#39;;">  code<br>    more</span></p>
+<p style="margin-left:58pt;">Quote <span style="font-family:&#39;Courier New&#39;;">c</span></p>
+<p style="text-align:center;">Mid</p>
+<p>T</p>
+<p style="margin-left:36pt;">Def</p>
+</body>
+</html>
+### case 10
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p><span style="color:#0a14ff;font-family:&#39;Times New Roman&#39;;font-size:18pt;">F</span><span style="background-color:#ffff00;">M</span><s>S</s><u>U</u><sup>2</sup><sub>i</sub><span style="font-family:&#39;Arial&#39;;font-size:16.5pt;"><b><i><u><s>X</s></u></i></b></span><u>n</u></p>
+</body>
+</html>
+### case 11
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p>lead <b>mid </b>trail</p>
+<h2>spaced</h2>
+<ol>
+<li><p></p>
+</li>
+<li><p>p1</p>
+<p>p2</p>
+</li>
+</ol>
+</body>
+</html>
+### case 12
+read: HTML: an image that is not a data: URI is not read (nothing is fetched).
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p>Textafter</p>
+<p><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" alt="x" width="20" height="10"></p>
+</body>
+</html>
+### case 13
+read: HTML: form controls are not mapped when reading.
+read: HTML: <video> is not mapped when reading.
+read: HTML: <svg> is not mapped when reading.
+read: HTML: a horizontal rule is not mapped when reading.
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p>x</p>
+<p>&lt;&gt;&#39;&quot;</p>
+</body>
+</html>
+### case 14
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Two words</title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p>&#220;n&#239;c&#246;d&#233; 日本 &#128512; &#160;nbsp</p>
+</body>
+</html>
+### case 15
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p>&lt;</p>
+<p>a &lt; b</p>
+<p>c</p>
+</body>
+</html>
+### case 16
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<table class="b">
+<tr><td><p>a</p>
+</td><td colspan="1000"><p>b</p>
+</td></tr>
+</table>
+</body>
+</html>
+### case 17
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title></title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<p style="text-align:right;margin-left:24pt;"><span style="color:#aabbcc;background-color:#010203;">c</span></p>
+</body>
+</html>
+### sample
+write: HTML: a link with a disallowed target (kept as text) is not written.
+write: HTML: Equation is not written.
+<!DOCTYPE html>
+<html lang="de-DE">
+<head>
+<meta charset="utf-8">
+<title>A &amp; B</title>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+</head>
+<body>
+<h2>Head &lt;1&gt; &#39;q&#39; &#233;</h2>
+<p><b>Bold</b> and <a href="https://example.org/?a=1&amp;b=2">Link</a>ftp</p>
+<p style="text-align:justify;margin-left:12.35pt;"><span style="background-color:#ffff00;font-family:&#39;Noto Sans&#39;,&#39;MS Gothicx&#39;;font-size:10.56pt;font-variant:small-caps;text-transform:uppercase;"><i><u><s><sub>all&emsp;caps<br>next</sub></s></u></i></span><a id="mark"></a><sup><a href="#note1">1</a></sup><img style="vertical-align:baseline" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" alt="" width="10" height="4"></p>
+<table class="b">
+<tr style="break-inside:avoid"><th colspan="2" style="background-color:#00ff00;text-align:center;"><p>x</p>
+</th></tr>
+<tr><td><p>y</p>
+</td><td><p>z</p>
+</td></tr>
+</table>
+<p><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" alt="Pixel" width="40" height="1"></p>
+<div style="page-break-after:always"></div>
+<hr>
+<ol class="notes">
+<li id="note1"><p>note</p>
+</li>
+</ol>
+</body>
+</html>

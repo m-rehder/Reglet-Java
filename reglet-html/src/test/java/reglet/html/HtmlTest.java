@@ -1,0 +1,260 @@
+package reglet.html;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.List;
+import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
+import reglet.Block;
+import reglet.Bookmark;
+import reglet.BookmarkEnd;
+import reglet.Color;
+import reglet.ColumnBreak;
+import reglet.DocumentMetadata;
+import reglet.DocumentValidationException;
+import reglet.Equation;
+import reglet.Footnote;
+import reglet.Heading;
+import reglet.HeadingLevel;
+import reglet.Hyperlink;
+import reglet.ImageBlock;
+import reglet.ImageException;
+import reglet.ImageMediaType;
+import reglet.Inline;
+import reglet.InlineImage;
+import reglet.Length;
+import reglet.ListBlock;
+import reglet.MathText;
+import reglet.PageBreak;
+import reglet.Paragraph;
+import reglet.ParagraphStyle;
+import reglet.PortableDocument;
+import reglet.ReadResult;
+import reglet.ReadWarning;
+import reglet.ResourceLimits;
+import reglet.Section;
+import reglet.TableBlock;
+import reglet.TableCell;
+import reglet.TableRow;
+import reglet.TextAlignment;
+import reglet.TextBaseline;
+import reglet.TextRun;
+import reglet.TextStrikethrough;
+import reglet.WriteResult;
+import reglet.WriteWarning;
+
+/** Ported from HtmlChecks (without the facade conversion) and the HTML parts of MalformedInputChecks. */
+class HtmlTest {
+    private static final byte[] PNG = Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==");
+
+    private static ReadResult read(String html) throws IOException {
+        return read(html, StandardCharsets.UTF_8);
+    }
+
+    private static ReadResult read(String html, Charset charset) throws IOException {
+        return new HtmlDocumentReader().read(new ByteArrayInputStream(html.getBytes(charset)));
+    }
+
+    private static List<Block> blocks(ReadResult result) {
+        return result.document().sections().get(0).blocks();
+    }
+
+    private static String text(Block block) {
+        StringBuilder builder = new StringBuilder();
+        for (Inline inline : ((Paragraph) block).inlines()) {
+            if (inline instanceof TextRun run) {
+                builder.append(run.text());
+            }
+        }
+        return builder.toString();
+    }
+
+    private static String write(PortableDocument document, List<WriteWarning> warnings) throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        WriteResult result = new HtmlDocumentWriter().write(document, output);
+        if (warnings != null) {
+            warnings.addAll(result.warnings());
+        }
+        return output.toString(StandardCharsets.UTF_8);
+    }
+
+    /** Each case read and written again, with the warnings, as the .NET reference has it. */
+    @Test
+    void readsAndWritesAsDotNet() throws IOException {
+        String cases;
+        String expected;
+        try (InputStream input = HtmlTest.class.getResourceAsStream("/parity/html-cases.txt")) {
+            cases = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        try (InputStream input = HtmlTest.class.getResourceAsStream("/parity/html-cases.net.txt")) {
+            expected = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+        }
+
+        StringBuilder actual = new StringBuilder();
+        String[] items = cases.split("\n#####\n", -1);
+        for (int index = 0; index < items.length; index++) {
+            actual.append("### case ").append(index).append('\n');
+            ReadResult result = read(items[index]);
+            for (ReadWarning warning : result.warnings()) {
+                actual.append("read: ").append(warning.message()).append('\n');
+            }
+            ByteArrayOutputStream stream = new ByteArrayOutputStream();
+            WriteResult written = new HtmlDocumentWriter().write(result.document(), stream);
+            for (WriteWarning warning : written.warnings()) {
+                actual.append("write: ").append(warning.message()).append('\n');
+            }
+            actual.append(stream.toString(StandardCharsets.UTF_8));
+        }
+
+        actual.append("### sample\n");
+        List<WriteWarning> warnings = new java.util.ArrayList<>();
+        String html = write(sample(), warnings);
+        for (WriteWarning warning : warnings) {
+            actual.append("write: ").append(warning.message()).append('\n');
+        }
+        actual.append(html);
+
+        String[] expectedCases = expected.split("(?=### )");
+        String[] actualCases = actual.toString().split("(?=### )");
+        assertEquals(expectedCases.length, actualCases.length);
+        for (int index = 0; index < expectedCases.length; index++) {
+            assertEquals(expectedCases[index], actualCases[index]);
+        }
+    }
+
+    private static PortableDocument sample() {
+        return new PortableDocument(new DocumentMetadata().withTitle("A & B").withLanguage("de-DE"), new Section(List.<Block>of(
+            new Heading(HeadingLevel.LEVEL2, new TextRun("Head <1> 'q' é")),
+            new Paragraph(List.of(new TextRun("Bold").withBold(true), new TextRun(" and "), new Hyperlink("https://example.org/?a=1&b=2", "Link"), new Hyperlink("ftp://host/f", "ftp"))),
+            new Paragraph(List.of(
+                new TextRun("all\tcaps\r\nnext").withAllCaps(true).withSmallCaps(true).withHighlight(Color.fromHex("FFFF00")).withFontFamily("Noto Sans")
+                    .withEastAsianFontFamily("MS Gothic\"x").withFontSize(Length.fromPoints(10.555)).withStrikethrough(TextStrikethrough.DOUBLE)
+                    .withBaseline(TextBaseline.SUBSCRIPT).withUnderline(true).withItalic(true),
+                new Bookmark("mark"), new Footnote(new Paragraph(new TextRun("note"))), new BookmarkEnd("mark"),
+                new InlineImage(PNG, ImageMediaType.PNG, Length.fromPoints(7.5), Length.fromPoints(3))))
+                .withStyle(new ParagraphStyle().withAlignment(TextAlignment.JUSTIFY).withLeftIndent(Length.fromPoints(12.345))),
+            new TableBlock(List.of(
+                new TableRow(new TableCell("x").withBackground(Color.fromHex("00FF00")).withAlignment(TextAlignment.CENTER).withColumnSpan(2)).withHeader(true).withKeepTogether(true),
+                new TableRow(new TableCell("y"), new TableCell("z")))),
+            new ImageBlock(PNG, ImageMediaType.PNG).withAltText("Pixel").withWidth(Length.fromPoints(30)).withHeight(Length.fromPoints(0.4)),
+            new PageBreak(),
+            new ColumnBreak(),
+            new Equation(new MathText("x")))));
+    }
+
+    @Test
+    void writerKeepsCssClosed() throws IOException {
+        // ' and ; were removed from a font name, but browsers decode &#39 and &#59 in the attribute: the name could add
+        // any declaration (position:fixed, url() of a foreign server).
+        String family = "x&#39&#59background-image:url(https://attacker.example/t)&#59position:fixed&#59x:&#39";
+        String html = write(new PortableDocument(new DocumentMetadata(), new Section(new Paragraph(new TextRun("hello").withFontFamily(family)))), null);
+        String style = html.substring(html.indexOf("style=\"") + 7);
+        style = style.substring(0, style.indexOf('"')).replace("&#39;", "'");
+        assertTrue(Pattern.matches("^font-family:'[A-Za-z0-9 ._-]*';$", style), style);
+        assertFalse(html.contains("&#39&") || html.contains("&#59"), html);
+    }
+
+    @Test
+    void readsStructure() throws IOException {
+        ReadResult result = read("<html><head><title>Title</title><style>p{color:red}</style></head><body><h1>Head</h1><p>One <b>bold</b> and <i>slanted</i><br>Line<p>Two <a href=\"https://example.org\">Link</a>"
+                + "<ul><li>a<ul><li>b</li></ul></li><li>c</ol></body></html>");
+        List<Block> blocks = blocks(result);
+        assertEquals("Title", result.document().metadata().title());
+        assertEquals(HeadingLevel.LEVEL1, assertInstanceOf(Heading.class, blocks.get(0)).level());
+        assertEquals("One bold and slanted\nLine", text(blocks.get(1)));
+        assertTrue(((Paragraph) blocks.get(1)).inlines().stream().anyMatch(inline -> inline instanceof TextRun run && Boolean.TRUE.equals(run.bold()) && run.text().equals("bold")));
+        assertEquals("https://example.org", ((Paragraph) blocks.get(2)).inlines().stream().filter(Hyperlink.class::isInstance).map(Hyperlink.class::cast).findFirst().orElseThrow().target());
+        ListBlock list = assertInstanceOf(ListBlock.class, blocks.get(3));
+        assertEquals(2, list.items().size());
+        assertEquals(1, list.items().get(0).blocks().stream().filter(ListBlock.class::isInstance).count());
+
+        List<Block> styled = blocks(read("<p style=\"text-align:center\"><span style=\"color:#ff0000;font-size:14pt\">Rot</span></p>"));
+        TextRun run = (TextRun) ((Paragraph) styled.get(0)).inlines().get(0);
+        assertEquals(TextAlignment.CENTER, ((Paragraph) styled.get(0)).style().alignment());
+        assertEquals(255, run.color().red());
+        assertEquals(14, run.fontSize().points());
+    }
+
+    @Test
+    void readsEntitiesAndEncodings() throws IOException {
+        assertEquals("a & b < AB ä € &bogus;", text(blocks(read("<p>a &amp; b &lt; &#65;&#x42; &auml; &euro; &bogus;</p>")).get(0)));
+        assertEquals("Crème brûlée", text(blocks(read("<meta charset=\"iso-8859-1\"><p>Crème brûlée</p>", StandardCharsets.ISO_8859_1)).get(0)));
+        assertEquals("Ü", text(blocks(read("﻿<p>Ü</p>")).get(0)));
+        assertEquals("a b c", text(blocks(read("<p>a\n   b\t c</p>")).get(0)));
+        assertEquals("Grüße", text(blocks(new HtmlDocumentReader().read(new ByteArrayInputStream(
+                concat(new byte[] {(byte) 0xFF, (byte) 0xFE}, "<p>Grüße</p>".getBytes(StandardCharsets.UTF_16LE))))).get(0)));
+    }
+
+    private static byte[] concat(byte[] first, byte[] second) {
+        byte[] result = java.util.Arrays.copyOf(first, first.length + second.length);
+        System.arraycopy(second, 0, result, first.length, second.length);
+        return result;
+    }
+
+    @Test
+    void isSafe() throws IOException {
+        ReadResult result = read("<p onclick=\"x()\">T<script>alert(1)</script><a href=\"javascript:alert(1)\">bad</a><img src=\"http://example.org/a.png\" alt=\"Picture\"><iframe src=\"x\"></iframe></p>");
+        Paragraph paragraph = (Paragraph) blocks(result).get(0);
+        assertTrue(paragraph.inlines().stream().noneMatch(Hyperlink.class::isInstance), "javascript link dropped");
+        assertTrue(text(paragraph).contains("bad") && text(paragraph).contains("Picture"));
+        assertFalse(text(paragraph).contains("alert"));
+        assertTrue(result.warnings().size() >= 2);
+        assertFalse(blocks(read("<div>".repeat(5000) + "deep")).isEmpty(), "deep nesting survives");
+        assertEquals(1, blocks(read("<img src=\"data:image/png;base64," + Base64.getEncoder().encodeToString(PNG) + "\" alt=\"x\">"))
+                .stream().filter(ImageBlock.class::isInstance).count());
+    }
+
+    @Test
+    void readsTables() throws IOException {
+        TableBlock table = assertInstanceOf(TableBlock.class, blocks(read("<table border=1><tr><th>A<th>B<tr><td colspan=2>x</table>")).get(0));
+        assertTrue(table.rows().size() == 2 && table.rows().get(0).isHeader() && table.rows().get(1).cells().get(0).columnSpan() == 2);
+    }
+
+    @Test
+    void writesAndRoundTrips() throws IOException {
+        List<WriteWarning> warnings = new java.util.ArrayList<>();
+        String html = write(sample(), warnings);
+        assertTrue(html.contains("<title>A &amp; B</title>") && html.contains("Head &lt;1&gt;"));
+        assertTrue(html.contains("data:image/png;base64,") && html.contains("<b>Bold</b>"));
+        assertTrue(warnings.stream().anyMatch(warning -> warning.message().contains("Equation")));
+        List<Block> back = blocks(new HtmlDocumentReader().read(new ByteArrayInputStream(html.getBytes(StandardCharsets.UTF_8))));
+        assertInstanceOf(Heading.class, back.get(0));
+        assertEquals(1, back.stream().filter(TableBlock.class::isInstance).count());
+        assertEquals("https://example.org/?a=1&b=2", ((Paragraph) back.get(1)).inlines().stream().filter(Hyperlink.class::isInstance)
+                .map(Hyperlink.class::cast).findFirst().orElseThrow().target());
+    }
+
+    @Test
+    void writerAppliesTheLimits() {
+        Block block = new Paragraph(new TextRun("x"));
+        for (int level = 0; level < 20_000; level++) {
+            block = new TableBlock(List.of(new TableRow(new TableCell(List.of(block)))));
+        }
+        PortableDocument deep = new PortableDocument(new DocumentMetadata(), new Section(block));
+        DocumentValidationException exception = assertThrows(DocumentValidationException.class, () -> write(deep, null));
+        assertTrue(exception.getMessage().contains("nested deeper"), exception.getMessage());
+
+        PortableDocument image = new PortableDocument(new DocumentMetadata(), new Section(new ImageBlock(PNG, ImageMediaType.PNG)));
+        assertThrows(ImageException.class, () -> new HtmlDocumentWriter().write(image, new ByteArrayOutputStream(),
+                new HtmlWriteOptions().withLimits(ResourceLimits.DEFAULT.withMaxImageBytes(10))));
+    }
+
+    @Test
+    void readsABlockInsideALink() throws IOException {
+        for (String source : new String[] {"<div>x<a href=\"https://example.com\"><div>in</div></a></div>", "<div>x<a href=\"https://example.com\"><h1>in</h1>after</a></div>"}) {
+            assertTrue(blocks(read(source)).size() >= 2, source);
+        }
+    }
+}

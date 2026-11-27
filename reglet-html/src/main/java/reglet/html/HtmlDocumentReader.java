@@ -1,0 +1,706 @@
+package reglet.html;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Deque;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Consumer;
+import reglet.Block;
+import reglet.DocumentMetadata;
+import reglet.DocumentFormatReader;
+import reglet.DocumentValidationException;
+import reglet.Heading;
+import reglet.HeadingLevel;
+import reglet.Hyperlink;
+import reglet.ImageBlock;
+import reglet.ImageMediaType;
+import reglet.Inline;
+import reglet.Length;
+import reglet.ListBlock;
+import reglet.ListItem;
+import reglet.ListKind;
+import reglet.NumberingDefinition;
+import reglet.NumberingLevel;
+import reglet.Paragraph;
+import reglet.ParagraphBorder;
+import reglet.ParagraphStyle;
+import reglet.PortableDocument;
+import reglet.ReadResult;
+import reglet.ReadWarning;
+import reglet.ResourceLimits;
+import reglet.Section;
+import reglet.TableBlock;
+import reglet.TableCell;
+import reglet.TableRow;
+import reglet.TextAlignment;
+import reglet.TextRun;
+import reglet.TextStrikethrough;
+import reglet.internal.Cancellation;
+import reglet.internal.NetFormat;
+import reglet.internal.ReaderGuard;
+
+/**
+ * Reads HTML into the content model (ADR-0032): a tolerant subset reader. It maps text, headings, lists, tables,
+ * images from {@code data:} URIs and links; it never fetches anything and drops scripts and styles.
+ */
+public final class HtmlDocumentReader implements DocumentFormatReader {
+    /** Creates the reader. */
+    public HtmlDocumentReader() {}
+
+    @Override
+    public ReadResult read(InputStream input) throws IOException {
+        Objects.requireNonNull(input, "input");
+        Cancellation.check();
+        byte[] bytes = ReaderGuard.readAllBounded(input, "HTML");
+        List<ReadWarning> warnings = new ArrayList<>();
+        String html = HtmlEncoding.decode(bytes, message -> HtmlConverter.warn(warnings, message));
+        HtmlNode root = HtmlParser.parse(html);
+        return new HtmlConverter(warnings).convert(root);
+    }
+}
+
+/** Finds the character set of an HTML byte stream: a byte order mark, then a meta tag in the first 1,024 bytes. */
+final class HtmlEncoding {
+    private HtmlEncoding() {}
+
+    static String decode(byte[] bytes, Consumer<String> warn) {
+        if (bytes.length >= 3 && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF) {
+            return new String(bytes, 3, bytes.length - 3, StandardCharsets.UTF_8);
+        }
+
+        if (bytes.length >= 2 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xFE) {
+            return new String(bytes, 2, bytes.length - 2, StandardCharsets.UTF_16LE);
+        }
+
+        if (bytes.length >= 2 && (bytes[0] & 0xFF) == 0xFE && (bytes[1] & 0xFF) == 0xFF) {
+            return new String(bytes, 2, bytes.length - 2, StandardCharsets.UTF_16BE);
+        }
+
+        String head = new String(bytes, 0, Math.min(bytes.length, 1024), StandardCharsets.ISO_8859_1);
+        int index = head.toLowerCase(Locale.ROOT).indexOf("charset");
+        if (index >= 0) {
+            int start = index + "charset".length();
+            while (start < head.length() && "= \"'".indexOf(head.charAt(start)) >= 0) {
+                start++;
+            }
+
+            int end = start;
+            while (end < head.length() && (Character.isLetterOrDigit(head.charAt(end)) || head.charAt(end) == '-' || head.charAt(end) == '_')) {
+                end++;
+            }
+
+            String name = head.substring(start, end);
+            switch (name.toLowerCase(Locale.ROOT)) {
+                case "utf-8", "utf8", "" -> { }
+                case "iso-8859-1", "latin1", "windows-1252", "cp1252", "us-ascii", "ascii" -> {
+                    return decodeWindows1252(bytes);
+                }
+                // Encoding.Unicode without a byte order mark is little endian.
+                case "utf-16", "utf-16le" -> {
+                    return new String(bytes, StandardCharsets.UTF_16LE);
+                }
+                case "utf-16be" -> {
+                    return new String(bytes, StandardCharsets.UTF_16BE);
+                }
+                default -> warn.accept("HTML: the character set '" + name + "' is not known; the file is read as UTF-8.");
+            }
+        }
+
+        return new String(bytes, StandardCharsets.UTF_8);
+    }
+
+    private static final char[] CP1252_HIGH = {
+        '€', '\u0081', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u008D', 'Ž', '\u008F',
+        '\u0090', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u009D', 'ž', 'Ÿ',
+    };
+
+    private static String decodeWindows1252(byte[] bytes) {
+        char[] chars = new char[bytes.length];
+        for (int i = 0; i < bytes.length; i++) {
+            int value = bytes[i] & 0xFF;
+            chars[i] = value >= 0x80 && value <= 0x9F ? CP1252_HIGH[value - 0x80] : (char) value;
+        }
+        return new String(chars);
+    }
+}
+
+/** Walks the parsed tree and builds the blocks. */
+final class HtmlConverter {
+    private static final String BULLET_LIST = "html-bullet";
+    private static final String NUMBER_LIST = "html-number";
+    private static final double BASE_SIZE = 11;
+
+    private static final Set<String> BLOCK_TAGS = Set.of(
+        "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "table", "pre", "blockquote", "hr", "center", "section",
+        "article", "aside", "header", "footer", "nav", "main", "figure", "figcaption", "address", "form", "fieldset", "dl", "dt", "dd",
+        "details", "summary", "li", "body", "html");
+
+    private static final Set<String> SKIPPED = Set.of("script", "style", "head", "noscript", "template", "meta", "link", "title");
+
+    private static final Set<String> EMBEDDED = Set.of("iframe", "object", "embed", "video", "audio", "canvas", "svg", "math", "map");
+
+    private static final Set<String> FORM_CONTROLS = Set.of("input", "select", "textarea", "button", "datalist");
+
+    private final List<ReadWarning> warnings;
+    private int blocks;
+    private boolean usesBullet;
+    private boolean usesNumber;
+
+    HtmlConverter(List<ReadWarning> warnings) {
+        this.warnings = warnings;
+    }
+
+    static void warn(List<ReadWarning> list, String message) {
+        if (list.stream().noneMatch(warning -> warning.message().equals(message))) {
+            list.add(new ReadWarning(message));
+        }
+    }
+
+    private void warn(String message) {
+        warn(warnings, message);
+    }
+
+    ReadResult convert(HtmlNode root) {
+        String title = findTitle(root);
+        List<Block> output = new ArrayList<>();
+        Builder builder = new Builder(null);
+        flow(root, HtmlFormat.NONE, builder, output, 0, 0);
+        flush(builder, output);
+        if (output.isEmpty()) {
+            output.add(new Paragraph(new TextRun("")));
+        }
+
+        List<NumberingDefinition> numbering = new ArrayList<>();
+        if (usesBullet) {
+            numbering.add(definition(BULLET_LIST, ListKind.BULLET));
+        }
+
+        if (usesNumber) {
+            numbering.add(definition(NUMBER_LIST, ListKind.NUMBER));
+        }
+
+        PortableDocument document = new PortableDocument(new DocumentMetadata().withTitle(title), new Section(output)).withNumbering(numbering);
+        return ReadResult.of(document, warnings);
+    }
+
+    private static NumberingDefinition definition(String name, ListKind kind) {
+        List<NumberingLevel> levels = new ArrayList<>();
+        for (int level = 0; level < NumberingDefinition.MAX_LEVELS; level++) {
+            levels.add(new NumberingLevel().withKind(kind));
+        }
+        return new NumberingDefinition(name, levels);
+    }
+
+    private static String findTitle(HtmlNode root) {
+        Deque<HtmlNode> stack = new ArrayDeque<>();
+        stack.push(root);
+        while (!stack.isEmpty()) {
+            HtmlNode node = stack.pop();
+            if ("title".equals(node.name)) {
+                String title = HtmlStyles.trim(collapse(node.textContent()));
+                return title.isEmpty() ? null : title;
+            }
+
+            for (int i = node.children.size() - 1; i >= 0; i--) {
+                stack.push(node.children.get(i));
+            }
+        }
+
+        return null;
+    }
+
+    /** The paragraph that is being built: its inlines, the open run and the images that follow it. */
+    private static final class Builder {
+        final ParagraphStyle style;
+        final List<Inline> inlines = new ArrayList<>();
+        final List<Block> images = new ArrayList<>();
+        HtmlFormat runFormat;
+        final StringBuilder run = new StringBuilder();
+        boolean pendingSpace;
+        /** How often the inlines were flushed into a paragraph (a block inside a link does that). */
+        int flushes;
+
+        Builder(ParagraphStyle style) {
+            this.style = style;
+        }
+
+        boolean hasContent() {
+            return !inlines.isEmpty() || !run.isEmpty();
+        }
+    }
+
+    private static boolean isHtmlSpace(char c) {
+        return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f';
+    }
+
+    private static String collapse(String text) {
+        StringBuilder builder = new StringBuilder(text.length());
+        boolean space = false;
+        for (int index = 0; index < text.length(); index++) {
+            char c = text.charAt(index);
+            if (isHtmlSpace(c)) {
+                space = true;
+                continue;
+            }
+
+            if (space) {
+                builder.append(' ');
+                space = false;
+            }
+
+            builder.append(c);
+        }
+
+        if (space) {
+            builder.append(' ');
+        }
+
+        return builder.toString();
+    }
+
+    private static TextRun makeRun(String text, HtmlFormat format) {
+        return new TextRun(text)
+                .withBold(format.bold() ? Boolean.TRUE : null)
+                .withItalic(format.italic() ? Boolean.TRUE : null)
+                .withUnderline(format.underline() ? Boolean.TRUE : null)
+                .withStrikethrough(format.strike() ? TextStrikethrough.SINGLE : null)
+                .withBaseline(format.baseline())
+                .withColor(format.color())
+                .withBackground(format.background())
+                .withFontFamily(format.family())
+                .withFontSize(format.size() != null ? Length.fromPoints(format.size()) : null);
+    }
+
+    private static void closeRun(Builder builder) {
+        if (!builder.run.isEmpty() && builder.runFormat != null) {
+            builder.inlines.add(makeRun(builder.run.toString(), builder.runFormat));
+        }
+
+        builder.run.setLength(0);
+        builder.runFormat = null;
+    }
+
+    private static void append(Builder builder, String text, HtmlFormat format) {
+        if (text.isEmpty()) {
+            return;
+        }
+
+        if (builder.runFormat != null && !builder.runFormat.equals(format)) {
+            closeRun(builder);
+        }
+
+        builder.runFormat = format;
+        builder.run.append(text);
+    }
+
+    private static void appendText(Builder builder, String raw, HtmlFormat format) {
+        if (format.preformatted()) {
+            append(builder, raw.replace("\r\n", "\n").replace('\r', '\n').replace("\f", ""), format);
+            return;
+        }
+
+        StringBuilder text = new StringBuilder(raw.length());
+        boolean last = builder.pendingSpace || !builder.hasContent();
+        for (int index = 0; index < raw.length(); index++) {
+            char c = raw.charAt(index);
+            boolean isSpace = isHtmlSpace(c);
+            if (isSpace && last) {
+                continue;
+            }
+
+            text.append(isSpace ? ' ' : c);
+            last = isSpace;
+        }
+
+        builder.pendingSpace = last;
+        append(builder, text.toString(), format);
+    }
+
+    /** Drops the trailing spaces of the last run (and the run when nothing else is left). */
+    private static void trimTrailingSpace(List<Inline> inlines) {
+        if (!inlines.isEmpty() && inlines.get(inlines.size() - 1) instanceof TextRun last && last.text().endsWith(" ")) {
+            String trimmed = last.text().replaceFirst(" +$", "");
+            inlines.remove(inlines.size() - 1);
+            if (!trimmed.isEmpty()) {
+                inlines.add(copyWithText(last, trimmed));
+            }
+        }
+    }
+
+    private void flush(Builder builder, List<Block> output) {
+        closeRun(builder);
+        trimTrailingSpace(builder.inlines);
+
+        if (!builder.inlines.isEmpty()) {
+            count();
+            output.add(new Paragraph(List.copyOf(builder.inlines)).withStyle(builder.style != null ? builder.style : ParagraphStyle.DEFAULT));
+        }
+
+        output.addAll(builder.images);
+        builder.inlines.clear();
+        builder.images.clear();
+        builder.pendingSpace = false;
+        builder.flushes++;
+    }
+
+    private static TextRun copyWithText(TextRun run, String text) {
+        return new TextRun(text)
+                .withBold(run.bold()).withItalic(run.italic()).withUnderline(run.underline()).withStrikethrough(run.strikethrough())
+                .withBaseline(run.baseline()).withColor(run.color()).withBackground(run.background())
+                .withFontFamily(run.fontFamily()).withFontSize(run.fontSize());
+    }
+
+    private void count() {
+        if (++blocks > ResourceLimits.DEFAULT.maxBlocks()) {
+            throw new DocumentValidationException("The HTML document has too many blocks.", "input");
+        }
+    }
+
+    private void flow(HtmlNode node, HtmlFormat format, Builder builder, List<Block> output, int depth, int listDepth) {
+        Cancellation.check();
+        ReaderGuard.ensureStack();
+        for (HtmlNode child : node.children) {
+            if (child.isText()) {
+                appendText(builder, child.text, format);
+                continue;
+            }
+
+            String name = child.name;
+            if (SKIPPED.contains(name)) {
+                continue;
+            }
+
+            if (EMBEDDED.contains(name)) {
+                warn("HTML: <" + name + "> is not mapped when reading.");
+                continue;
+            }
+
+            if (FORM_CONTROLS.contains(name)) {
+                warn("HTML: form controls are not mapped when reading.");
+                continue;
+            }
+
+            if (name.equals("br")) {
+                append(builder, "\n", format);
+                builder.pendingSpace = true;
+                continue;
+            }
+
+            if (name.equals("img")) {
+                readImage(child, format, builder);
+                continue;
+            }
+
+            if (BLOCK_TAGS.contains(name) || name.equals("caption")) {
+                flush(builder, output);
+                block(child, format, output, depth, listDepth, builder.style);
+                continue;
+            }
+
+            HtmlFormat inner = HtmlStyles.apply(format, child, BASE_SIZE);
+            String href = child.attribute("href");
+            if (name.equals("a") && href != null && !href.isEmpty()) {
+                closeRun(builder);
+                int start = builder.inlines.size();
+                int flushes = builder.flushes;
+                flow(child, inner, builder, output, depth + 1, listDepth);
+                closeRun(builder);
+
+                // A block inside the link flushed the inlines before it: the link holds what follows the block.
+                if (builder.flushes != flushes) {
+                    start = 0;
+                }
+
+                List<Inline> linked = new ArrayList<>(builder.inlines.subList(start, builder.inlines.size()));
+                if (!linked.isEmpty() && ReaderGuard.isAllowedLinkTarget(href)) {
+                    builder.inlines.subList(start, builder.inlines.size()).clear();
+                    builder.inlines.add(new Hyperlink(HtmlStyles.trim(href), linked));
+                } else if (!linked.isEmpty()) {
+                    warn("HTML: a link with a disallowed target is read as text.");
+                }
+
+                continue;
+            }
+
+            flow(child, inner, builder, output, depth + 1, listDepth);
+        }
+    }
+
+    private void block(HtmlNode element, HtmlFormat format, List<Block> output, int depth, int listDepth, ParagraphStyle outerStyle) {
+        String name = element.name;
+        HtmlFormat inner = HtmlStyles.apply(format, element, BASE_SIZE);
+        ParagraphStyle style = HtmlStyles.paragraphOf(element, outerStyle);
+        switch (name) {
+            case "h1", "h2", "h3", "h4", "h5", "h6" -> {
+                Builder builder = new Builder(null);
+                flow(element, inner, builder, output, depth + 1, listDepth);
+                closeRun(builder);
+                trimTrailingSpace(builder.inlines);
+
+                if (!builder.inlines.isEmpty()) {
+                    count();
+                    output.add(new Heading(HeadingLevel.of(name.charAt(1) - '0'), List.copyOf(builder.inlines)));
+                }
+
+                output.addAll(builder.images);
+            }
+            case "ul", "ol" -> readList(element, inner, output, depth, listDepth + 1);
+            case "table" -> readTable(element, inner, output, depth);
+            case "pre" -> {
+                Builder builder = new Builder(style);
+                String text = element.textContent();
+                if (text.startsWith("\n")) {
+                    text = text.substring(1);
+                }
+
+                HtmlFormat preformatted = inner.withPreformatted(true).withFamily(inner.family() != null ? inner.family() : "Courier New");
+                append(builder, text.replaceFirst("\n+$", ""), preformatted);
+                flush(builder, output);
+            }
+            case "hr" -> warn("HTML: a horizontal rule is not mapped when reading.");
+            case "blockquote" -> {
+                ParagraphStyle quote = (style != null ? style : ParagraphStyle.DEFAULT)
+                        .withLeftIndent(Length.fromPoints((style != null && style.leftIndent() != null ? style.leftIndent().points() : 0) + 36));
+                container(element, inner, quote, output, depth, listDepth);
+            }
+            case "center" -> container(element, inner, (style != null ? style : ParagraphStyle.DEFAULT).withAlignment(TextAlignment.CENTER), output, depth, listDepth);
+            case "dd" -> container(element, inner, (style != null ? style : ParagraphStyle.DEFAULT).withLeftIndent(Length.fromPoints(36)), output, depth, listDepth);
+            default -> container(element, inner, style, output, depth, listDepth);
+        }
+    }
+
+    private void container(HtmlNode element, HtmlFormat format, ParagraphStyle style, List<Block> output, int depth, int listDepth) {
+        Builder builder = new Builder(style);
+        flow(element, format, builder, output, depth + 1, listDepth);
+        flush(builder, output);
+    }
+
+    private void readList(HtmlNode list, HtmlFormat format, List<Block> output, int depth, int level) {
+        boolean ordered = list.name.equals("ol");
+        usesBullet |= !ordered;
+        usesNumber |= ordered;
+        List<ListItem> items = new ArrayList<>();
+        for (HtmlNode li : list.children) {
+            if (!"li".equals(li.name)) {
+                continue;
+            }
+            HtmlFormat inner = HtmlStyles.apply(format, li, BASE_SIZE);
+            List<Block> blocks = new ArrayList<>();
+            Builder builder = new Builder(HtmlStyles.paragraphOf(li, null));
+            flow(li, inner, builder, blocks, depth + 1, level);
+            flush(builder, blocks);
+            if (blocks.isEmpty()) {
+                blocks.add(new Paragraph(new TextRun("")));
+            }
+
+            items.add(new ListItem(blocks));
+        }
+
+        if (items.isEmpty()) {
+            return;
+        }
+
+        count();
+        output.add(new ListBlock(ordered ? NUMBER_LIST : BULLET_LIST, items).withNestingLevel(Math.min(level, ListBlock.MAX_NESTING_LEVEL)));
+    }
+
+    private record Row(HtmlNode row, boolean inHead) {}
+
+    private void readTable(HtmlNode table, HtmlFormat format, List<Block> output, int depth) {
+        List<Row> rows = new ArrayList<>();
+        for (HtmlNode child : table.children) {
+            if ("tr".equals(child.name)) {
+                rows.add(new Row(child, false));
+            } else if ("thead".equals(child.name) || "tbody".equals(child.name) || "tfoot".equals(child.name)) {
+                for (HtmlNode row : child.children) {
+                    if ("tr".equals(row.name)) {
+                        rows.add(new Row(row, child.name.equals("thead")));
+                    }
+                }
+            } else if ("caption".equals(child.name)) {
+                List<Block> caption = new ArrayList<>();
+                container(child, format, null, caption, depth, 0);
+                output.addAll(caption);
+            }
+        }
+
+        int cellCount = 0;
+        List<TableRow> tableRows = new ArrayList<>();
+        for (Row entry : rows) {
+            List<TableCell> cells = new ArrayList<>();
+            boolean allHeader = true;
+            for (HtmlNode cell : entry.row().children) {
+                if (!"td".equals(cell.name) && !"th".equals(cell.name)) {
+                    continue;
+                }
+                allHeader &= cell.name.equals("th");
+                if (++cellCount > ResourceLimits.DEFAULT.maxTableCells()) {
+                    throw new DocumentValidationException("The HTML table has too many cells.", "input");
+                }
+
+                HtmlFormat inner = HtmlStyles.apply(format, cell, BASE_SIZE);
+                List<Block> blocks = new ArrayList<>();
+                Builder builder = new Builder(HtmlStyles.paragraphOf(cell, null));
+                flow(cell, cell.name.equals("th") ? inner.withBold(true) : inner, builder, blocks, depth + 1, 0);
+                flush(builder, blocks);
+                if (blocks.isEmpty()) {
+                    blocks.add(new Paragraph(new TextRun("")));
+                }
+
+                TextAlignment alignment = HtmlStyles.alignmentOf(cell);
+                cells.add(new TableCell(blocks)
+                        .withColumnSpan(span(cell.attribute("colspan")))
+                        .withRowSpan(span(cell.attribute("rowspan")))
+                        .withBackground(HtmlStyles.backgroundOf(cell))
+                        .withAlignment(alignment != null ? alignment : TextAlignment.LEFT));
+            }
+
+            if (!cells.isEmpty()) {
+                tableRows.add(new TableRow(cells).withHeader(entry.inHead() || allHeader));
+            }
+        }
+
+        if (tableRows.isEmpty()) {
+            return;
+        }
+
+        try {
+            count();
+            Integer width = HtmlStyles.digits(table.attribute("border"));
+            ParagraphBorder border = width != null && width > 0 ? new ParagraphBorder() : null;
+            output.add(new TableBlock(tableRows).withBorder(border));
+        } catch (IllegalArgumentException exception) {
+            // As in .NET, where DocumentValidationException is an ArgumentException: the block limit lands here too.
+            warn("HTML: a table with inconsistent rows is read as text.");
+            for (TableRow row : tableRows) {
+                for (TableCell cell : row.cells()) {
+                    output.addAll(cell.blocks());
+                }
+            }
+        }
+    }
+
+    private static int span(String value) {
+        Integer span = HtmlStyles.digits(value);
+        return span != null ? Math.clamp(span, 1, TableCell.MAX_SPAN) : 1;
+    }
+
+    private void readImage(HtmlNode element, HtmlFormat format, Builder builder) {
+        String alt = element.attribute("alt") != null ? element.attribute("alt") : "";
+        DataImage image = dataUri(element.attribute("src"));
+        if (image == null) {
+            warn("HTML: an image that is not a data: URI is not read (nothing is fetched).");
+            if (!alt.isEmpty()) {
+                appendText(builder, alt, format);
+            }
+
+            return;
+        }
+
+        try {
+            count();
+            ImageBlock block = new ImageBlock(image.data(), image.type())
+                    .withAltText(alt.isEmpty() ? null : alt)
+                    .withWidth(pixelLength(element.attribute("width")))
+                    .withHeight(pixelLength(element.attribute("height")));
+            closeRun(builder);
+            builder.images.add(block);
+        } catch (IllegalArgumentException exception) {
+            // As in .NET, where DocumentValidationException is an ArgumentException: the block limit lands here too.
+            warn("HTML: an image that cannot be decoded is not read.");
+            if (!alt.isEmpty()) {
+                appendText(builder, alt, format);
+            }
+        }
+    }
+
+    private static Length pixelLength(String value) {
+        if (value == null) {
+            return null;
+        }
+
+        String text = HtmlStyles.trim(value);
+        if (text.toLowerCase(Locale.ROOT).endsWith("px")) {
+            text = text.substring(0, text.length() - 2);
+        }
+
+        Double pixels = NetFormat.tryParseDouble(text);
+        return pixels != null && pixels > 0 && pixels < 100_000 ? Length.fromPoints(pixels * 0.75) : null;
+    }
+
+    private record DataImage(byte[] data, ImageMediaType type) {}
+
+    private DataImage dataUri(String source) {
+        if (source == null || !source.regionMatches(true, 0, "data:", 0, 5)) {
+            return null;
+        }
+
+        int comma = source.indexOf(',');
+        if (comma < 0) {
+            return null;
+        }
+
+        String header = source.substring(5, comma).toLowerCase(Locale.ROOT);
+        ImageMediaType type = switch (header.split(";", -1)[0]) {
+            case "image/png" -> ImageMediaType.PNG;
+            case "image/jpeg", "image/jpg" -> ImageMediaType.JPEG;
+            case "image/svg+xml" -> ImageMediaType.SVG;
+            default -> null;
+        };
+        if (type == null) {
+            return null;
+        }
+
+        String payload = source.substring(comma + 1);
+        if (payload.length() > ResourceLimits.DEFAULT.maxImageBytes() * 4 / 3 + 16) {
+            warn("HTML: an image exceeds the size limit and is not read.");
+            return null;
+        }
+
+        if (header.contains(";base64")) {
+            byte[] decoded = fromBase64(payload.replace(" ", ""));
+            return decoded == null ? null : new DataImage(decoded, type);
+        }
+        return new DataImage(unescape(payload), type);
+    }
+
+    /** {@code Convert.FromBase64String}: tab, CR and LF are ignored, the rest must be complete base64; null otherwise. */
+    private static byte[] fromBase64(String text) {
+        String compact = text.replaceAll("[\\t\\r\\n]", "");
+        if (compact.length() % 4 != 0) {
+            return null;
+        }
+        try {
+            return Base64.getDecoder().decode(compact);
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
+    }
+
+    /**
+     * The UTF-8 bytes of {@code Uri.UnescapeDataString(text)}: percent escapes become their bytes.
+     * shortcut: an escape sequence that is no valid UTF-8 gives its bytes here, .NET keeps it as text; upgrade if
+     * such SVGs turn up.
+     */
+    private static byte[] unescape(String text) {
+        byte[] utf8 = text.getBytes(StandardCharsets.UTF_8);
+        java.io.ByteArrayOutputStream result = new java.io.ByteArrayOutputStream(utf8.length);
+        for (int index = 0; index < utf8.length; index++) {
+            if (utf8[index] == '%' && index + 2 < utf8.length
+                    && Character.digit(utf8[index + 1], 16) >= 0 && Character.digit(utf8[index + 2], 16) >= 0) {
+                result.write(Character.digit(utf8[index + 1], 16) * 16 + Character.digit(utf8[index + 2], 16));
+                index += 2;
+            } else {
+                result.write(utf8[index]);
+            }
+        }
+        return result.toByteArray();
+    }
+}

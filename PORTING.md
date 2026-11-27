@@ -78,7 +78,8 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - [x] **Core vollständig** (2026-11-27)
 - [x] Fonts: `reglet-fonts` (`FontFace`, `FontCollection`, `FontMatch`, `FontEmbeddingPermission`; intern `TrueTypeFont`, `FontEmbedding`), 491 macOS-Systemschriften gegen .NET identisch
 - [x] XLSX: `reglet-xlsx` (Writer, Reader, `XlsxFormula`, `Palette`), alle 12 Paketteile der Beispielmappe byte-gleich zu .NET
-- [ ] DOCX, ODT, HTML
+- [x] HTML: `reglet-html` (Reader mit tolerantem Parser, Writer), 18 Lese-Fälle und ein Writer-Beispiel identisch zu .NET (Ausgabe und Warnungen); das seitengetreue HTML (`HtmlPagedChecks`, ADR-0039) gehört zum PDF-Modul
+- [ ] DOCX, ODT
 - [ ] PDF
 - [ ] Validation, Hyphenation, Fassade, MCP
 
@@ -105,3 +106,6 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - .NET-Kulturdaten (ICU) für Referenzen nur ohne `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` erzeugen; Zahlen dann per `ToString("R", InvariantCulture)` ausgeben.
 - `FontCollection.families()` ist case-insensitiv sortiert (`TreeMap(CASE_INSENSITIVE_ORDER)`), .NET gibt die Einfügereihenfolge des Dictionarys zurück; intern liest niemand die Reihenfolge.
 - Qualifizierte `exports … to` auf ein Modul, das es (noch) nicht gibt, sind eine javac-Warnung (Lint `module`); deshalb `-Xlint:…,-module`. Jedes neue Format-Modul in die `exports … to`-Listen von `reglet-core` (und bei Bedarf `reglet-fonts`) eintragen.
+- `WebUtility.HtmlEncode` kodiert mehr als nötig: `'` als `&#39;`, U+00A0–U+00FF und Zeichen außerhalb der BMP als numerische Referenz, ein einzelnes Surrogat wird U+FFFD → `HtmlBuilder.escape`.
+- Im .NET-HTML-Reader fängt `catch (ArgumentException)` um Tabelle und Bild auch die `DocumentValidationException` des Blocklimits (sie erbt von `ArgumentException`); das Limit wird dort zur Warnung. Im Port bewusst gleich gelassen (Parität), Kommentar im Code.
+- Hilfsklassen, die aus einer anderen Datei benutzt werden, brauchen in Java eine eigene Datei (Lint `auxiliaryclass`).

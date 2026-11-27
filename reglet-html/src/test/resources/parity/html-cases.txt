@@ -1,0 +1,40 @@
+<html><head><title>Title</title><style>p{color:red}</style></head><body><h1>Head</h1><p>One <b>bold</b> and <i>slanted</i><br>Line<p>Two <a href="https://example.org">Link</a><ul><li>a<ul><li>b</li></ul></li><li>c</ol></body></html>
+#####
+<p style="text-align:center"><span style="color:#ff0000;font-size:14pt">Rot</span></p>
+#####
+<p>a &amp; b &lt; &#65;&#x42; &auml; &euro; &bogus; &#xD800; &#0; &#x 41; &#99999999999; &nbsp;x&yuml;</p>
+#####
+<p>a
+   b	 c</p>
+#####
+<p onclick="x()">T<script>alert(1)</script><a href="javascript:alert(1)">bad</a><img src="http://example.org/a.png" alt="Picture"><iframe src="x"></iframe></p>
+#####
+<table border=1><tr><th>A<th>B<tr><td colspan=2>x</table>
+#####
+<table><caption>Cap</caption><thead><tr><td bgcolor="#0f0" align=right>H</td></tr></thead><tbody><tr><td style="background:navy;text-align:justify">b</td></tr></tbody></table>
+#####
+<div>x<a href="https://example.com"><div>in</div></a></div>
+#####
+<div>x<a href="https://example.com"><h1>in</h1>after</a></div>
+#####
+<pre>
+  code
+    more
+
+</pre><blockquote style="margin-left:2em">Quote <code>c</code></blockquote><center>Mid</center><dl><dt>T<dd>Def</dl>
+#####
+<font color="rgb(10, 20, 300)" face="'Times New Roman', serif" size=5>F</font><mark>M</mark><s>S</s><u>U</u><sup>2</sup><sub>i</sub><span style="font-weight:700;font-style:oblique;text-decoration:underline line-through;font-size:150%;font-family:Arial">X</span><span style="text-decoration:none"><u>n</u></span>
+#####
+<p>  lead <b> mid </b> trail  </p><h2>  spaced   </h2><ol><li></li><li><p>p1<p>p2</li></ol>
+#####
+<p>Text<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" alt="x" width="20px" height=10>after</p><img src="data:image/gif;base64,AAAA"><img src="data:image/png;base64,***">
+#####
+<p>x<input><select><option>a<option>b</select><video></video><svg></svg><hr></p><p dir=rtl>&lt;&gt;'"</p>
+#####
+<p>Ünïcödé 日本 😀  nbsp</p><title>  Two   words </title>
+#####
+<<p>a < b</p></x><p>c<!-- comment --></p><!DOCTYPE x><?xml?>
+#####
+<table><tr><td rowspan=0>a<td colspan=99999>b</table>
+#####
+<p style="margin-left:24pt;text-align:right"><span style="color:#abc;background-color:rgb(1,2,3)">c</span></p>
