@@ -130,6 +130,12 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 
 ## Werkzeuge (`tools/port/`)
 
+- [x] Doku: `README.md`, `llms.txt`, `docs/guide.md`, `docs/examples.md` neu für Java geschrieben; `docs/feature-matrix.md`, `units.md`,
+  `fields.md`, `hardening.md` aus .NET übernommen, Bezeichner gegen die Java-API umgesetzt (Abbruch, temporäre Dateien und Ausgabestreams
+  an Java angepasst). Jeder Codeblock in README und Guide steht wörtlich in `DocsSnippetsTest` (reglet-examples), der ihn ausführt und
+  prüft, dass die Doku ihn unverändert enthält. Nicht übernommen: API-Referenz (eigenes Werkzeug folgt), ADRs (Verweise nennen die
+  ADR-Nummer der .NET-Version), `aot-trimming.md`, `packaging.md`, `versioning.md`, `performance.md`, `release-notes.md`,
+  `visual-regression.md`, `scope.md`, `build.md`, CONTRIBUTING, SECURITY
 - `gen.py SPEC.py`: erzeugt Wither-Klassen aus einer kompakten Spezifikation (`SPECS = [dict(name=…, fields=[(Typ, name, Doku, Default, Check, Assign, nonnull)], …)]`, Beispiele in der Git-Historie der generierten Klassen). Pfad `BASE` zeigt auf `reglet-core`; für andere Module anpassen.
 - `permits.py`: schreibt die `permits`-Listen von `Block` und `Inline` neu; nach jedem neuen Block-/Inline-Typ ausführen.
 - `dotnet-ref/`: `ref.csproj` mit `ProjectReference` auf `~/Projects/Reglet/src/Reglet.Core`; `Program.cs.example` zeigt Reflection auf interne Typen und `ReadOnlySpan`-Delegates. Ins Scratchpad kopieren, `Program.cs` anpassen, `dotnet run -- out.txt`.
