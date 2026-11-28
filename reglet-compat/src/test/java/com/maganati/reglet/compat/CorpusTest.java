@@ -60,9 +60,9 @@ class CorpusTest {
             "odt-edit-unmodelled-insert", "odt-edit-unmodelled-multisection", "odt-edit-unmodelled-formatted", "odt-edit-unmodelled-list", "odt-edit-unmodelled-table",
             "odt-edit-unmodelled-formatted-table", "odt-edit-unmodelled-table-level-formatted", "odt-edit-unmodelled-broken-table", "pdf-generated");
 
-    private record Case(String id, DocumentFormat format, Set<String> allowedLosses, String check) {}
+    record Case(String id, DocumentFormat format, Set<String> allowedLosses, String check) {}
 
-    private static List<Case> manifest() {
+    static List<Case> manifest() {
         List<Case> cases = new ArrayList<>();
         for (String raw : new String(Internals.resource("roundtrip/corpus.txt"), StandardCharsets.UTF_8).split("\n")) {
             String line = raw.strip();
@@ -179,7 +179,7 @@ class CorpusTest {
 
     // --- RoundTripCorpus generators ------------------------------------------------------------------------------
 
-    private static byte[] generate(String id) {
+    static byte[] generate(String id) {
         return switch (id) {
             case "docx-generated" -> Packages.write(Packages.sampleDocument(), DocumentFormat.DOCX);
             case "odt-generated" -> Packages.write(Packages.sampleDocument(), DocumentFormat.ODT);

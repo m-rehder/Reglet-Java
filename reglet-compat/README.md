@@ -60,6 +60,11 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | PdfRewriterChecks, PdfEncryptionChecks | reglet-pdf: PdfRewriterTest, PdfEncryptionTest (AES-256-Testdatei `encryption/aes256-r6.pdf`) |
 | TemplateFidelityChecks | TemplateFidelityTest |
 | FidelityChecks | nicht portiert: ein Bericht ohne Prüfung (gibt immer 0 zurück), vergleicht mit LibreOffice und schreibt Dateien für Word |
+| CharacterStyleChecks | CharacterStyleTest |
+| DocumentStructureChecks | DocumentStructureTest; die zwei Gliederungs-Checks mit PdfFile: reglet-pdf PdfOutlineTest |
+| OfficeSmokeChecks | OfficeSmokeTest (LibreOffice über `REGLET_SOFFICE`, siehe unten) |
+| ParagraphFormattingChecks | ParagraphFormattingTest |
+| PdfSignatureChecks | reglet-pdf: PdfSignatureTest (Zertifikatskette über `TestCertificates`) |
 | VisualRegressionChecks | nicht portiert: prüft nur den C#-Testhelfer ImageDiff und einen optionalen externen Renderer |
 
 Schon früher in den Modulen portiert: FacadeChecks, MailMergeChecks, MergeDataSourceChecks, ValidationChecks,
@@ -73,9 +78,11 @@ HyphenationLanguagesChecks, die Paritätsdateien der Formate.
   msoffcrypto-tool entschlüsseln.
 - `REGLET_VERAPDF=<veraPDF-Starter>` (z. B. `/opt/homebrew/bin/verapdf`): `PdfATest` lässt elf PDF/A-2b/3b-Proben
   (geschrieben, mit Anmerkungen, extrahiert, zusammengefügt, umgeschrieben) von veraPDF prüfen.
+- `REGLET_SOFFICE=<soffice>` (macOS: `/Applications/LibreOffice.app/Contents/MacOS/soffice`): `OfficeSmokeTest` lässt
+  LibreOffice das Rundreise-Korpus, eine signierte ODT, Kommentare und Änderungen konvertieren und liest das Ergebnis zurück.
 
 Einrichtung: `uv venv .venv && uv pip install -p .venv pyhanko msoffcrypto-tool`. Ohne die Variablen werden die Tests
-übersprungen. Geprüft am 2026-11-28: alle drei bestehen.
+übersprungen. Geprüft am 2026-11-28: alle vier bestehen.
 
 Bewusste Abweichungen in einzelnen Tests: `limitsRegexTime` nutzt `(.*a){12}x` statt `(a+)+$` (das JDK 25 kürzt das klassische
 Muster ab); C#-Standardparameter (z. B. `QrErrorCorrection.Medium`) werden in Java ausdrücklich übergeben.

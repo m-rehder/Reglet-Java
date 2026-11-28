@@ -23,6 +23,11 @@ final class TestCertificates {
     private TestCertificates() {}
 
     static Signer create(String commonName, Instant notBefore, Instant notAfter) {
+        return create(commonName, notBefore, notAfter, null);
+    }
+
+    /** A certificate issued by {@code issuer} (null: self-signed, a CA). */
+    static Signer create(String commonName, Instant notBefore, Instant notAfter, Signer issuer) {
         try {
             KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
             generator.initialize(2048);
@@ -32,10 +37,11 @@ final class TestCertificates {
             byte[] extensions = PdfDer.sequence(
                     PdfDer.sequence(PdfDer.oid("2.5.29.19"), PdfDer.tlv(0x01, new byte[] {(byte) 0xFF}), PdfDer.octetString(PdfDer.sequence(PdfDer.tlv(0x01, new byte[] {(byte) 0xFF})))),
                     PdfDer.sequence(PdfDer.oid("2.5.29.14"), PdfDer.octetString(PdfDer.octetString(keyId))));
-            byte[] tbs = PdfDer.sequence(PdfDer.context(0, true, PdfDer.integer(2)), PdfDer.tlv(0x02, BigInteger.valueOf(serial++).toByteArray()), SHA256_RSA, name,
+            byte[] issuerName = issuer == null ? name : issuer.certificate().getSubjectX500Principal().getEncoded();
+            byte[] tbs = PdfDer.sequence(PdfDer.context(0, true, PdfDer.integer(2)), PdfDer.tlv(0x02, BigInteger.valueOf(serial++).toByteArray()), SHA256_RSA, issuerName,
                     PdfDer.sequence(PdfDer.utcTime(notBefore), PdfDer.utcTime(notAfter)), name, pair.getPublic().getEncoded(), PdfDer.context(3, true, extensions));
             Signature signature = Signature.getInstance("SHA256withRSA");
-            signature.initSign(pair.getPrivate());
+            signature.initSign(issuer == null ? pair.getPrivate() : issuer.key());
             signature.update(tbs);
             byte[] bits = signature.sign();
             byte[] bitString = new byte[bits.length + 1];
