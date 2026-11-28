@@ -1,0 +1,238 @@
+// Writes the validation cases of ValidationChecks.cs as files into <out>/cases and the reports of every file there
+// and in the further folders into <out>/<folder name>.net.txt (one "=== file" section each).
+using System.IO.Compression;
+using System.Text;
+using System.Text.RegularExpressions;
+using Reglet;
+
+var output = args[0];
+var cases = Path.Combine(output, "cases");
+Directory.CreateDirectory(cases);
+void Save(string name, byte[] data) => File.WriteAllBytes(Path.Combine(cases, name), data);
+
+byte[] Write(IDocumentWriter writer, PortableDocument document)
+{
+    using var buffer = new MemoryStream();
+    writer.WriteAsync(document, buffer).GetAwaiter().GetResult();
+    return buffer.ToArray();
+}
+
+PortableDocument Sample() => PortableDocument.Create().Heading("Report").Paragraph("Body text.").Table(table => table.Header("A", "B").Row("1", "2")).Build();
+
+List<(string Name, byte[] Data)> Entries(byte[] package)
+{
+    using var zip = new ZipArchive(new MemoryStream(package));
+    return zip.Entries.Select(entry =>
+    {
+        using var stream = entry.Open();
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return (entry.FullName, copy.ToArray());
+    }).ToList();
+}
+
+byte[] Zip(IEnumerable<(string Name, byte[] Data)> entries, bool compressMimetype = false)
+{
+    using var buffer = new MemoryStream();
+    using (var zip = new ZipArchive(buffer, ZipArchiveMode.Create, leaveOpen: true))
+    {
+        foreach (var (name, data) in entries)
+        {
+            var level = name == "mimetype" && !compressMimetype ? CompressionLevel.NoCompression : CompressionLevel.Optimal;
+            using var stream = zip.CreateEntry(name, level).Open();
+            stream.Write(data);
+        }
+    }
+    return buffer.ToArray();
+}
+
+byte[] Rewrite(byte[] package, Func<string, string, string> change, params (string Name, string Text)[] added)
+    => Zip(Entries(package)
+        .Select(entry => entry.Name.EndsWith(".xml", StringComparison.Ordinal) || entry.Name.EndsWith(".rels", StringComparison.Ordinal)
+            ? (entry.Name, Encoding.UTF8.GetBytes(change(entry.Name, Encoding.UTF8.GetString(entry.Data))))
+            : entry)
+        .Concat(added.Select(item => (item.Name, Encoding.UTF8.GetBytes(item.Text)))));
+
+byte[] WorkbookBytes(bool rich)
+{
+    var workbook = new Workbook();
+    var sheet = workbook.AddWorksheet("S");
+    sheet.Cell("A1").Value = "x";
+    if (rich)
+    {
+        sheet.Cell("A2").Formula = "SUM(B1:B3)";
+        sheet.Merge("C1:D1");
+        sheet.PageSetup = new SheetPageSetup { FitToPagesWide = 1, FitToPagesTall = 0, PrintArea = "A1:D5", RepeatRows = (1, 1) };
+    }
+    using var buffer = new MemoryStream();
+    new XlsxWorkbookWriter().WriteAsync(workbook, buffer).GetAwaiter().GetResult();
+    return buffer.ToArray();
+}
+
+// Reglet's own output.
+var docx = Write(new DocxDocumentWriter(), Sample());
+var odt = Write(new OdtDocumentWriter(), Sample());
+var pdf = Write(new PdfDocumentWriter(), Sample());
+Save("ok.docx", docx);
+Save("ok.odt", odt);
+Save("ok.pdf", pdf);
+Save("ok.xlsx", WorkbookBytes(true));
+Save("plain.txt", Encoding.ASCII.GetBytes("plain text"));
+Save("cfb.bin", [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1]);
+Save("zip.bin", Zip([("a.txt", [1])]));
+
+// OOXML faults.
+Save("docx-bogus.docx", Rewrite(docx, (name, text) => name == "word/document.xml" ? text.Replace("<w:body>", "<w:body><w:bogus/>", StringComparison.Ordinal) : text));
+Save("docx-attribute.docx", Rewrite(docx, (name, text) => name == "word/document.xml" ? text.Replace("w:val=\"Heading1\"", "w:val=\"Heading1\" w:bad=\"1\"", StringComparison.Ordinal) : text));
+Save("docx-value.docx", Rewrite(docx, (name, text) => name == "word/document.xml" ? text.Replace("<w:p>", "<w:p><w:pPr><w:jc w:val=\"middle\"/><w:spacing w:after=\"x\"/></w:pPr>", StringComparison.Ordinal) : text));
+Save("docx-missing.docx", Rewrite(docx, (name, text) => name == "word/document.xml" ? Regex.Replace(text, "<w:tblGrid>.*?</w:tblGrid>", "") : text));
+Save("docx-text.docx", Rewrite(docx, (name, text) => name == "word/document.xml" ? text.Replace("<w:body>", "<w:body>stray", StringComparison.Ordinal) : text));
+Save("docx-broken.docx", Rewrite(docx, (name, text) => name == "word/styles.xml" ? text[..(text.Length / 2)] : text));
+Save("docx-target.docx", Rewrite(docx, (name, text) => name == "word/_rels/document.xml.rels" ? text.Replace("styles.xml", "missing.xml", StringComparison.Ordinal) : text));
+Save("docx-duplicate.docx", Rewrite(docx, (name, text) => name == "word/_rels/document.xml.rels" ? text.Replace("Id=\"rId2\"", "Id=\"rId1\"", StringComparison.Ordinal) : text));
+Save("docx-untyped.docx", Rewrite(docx, (_, text) => text, ("word/extra.bin", "x")));
+Save("docx-nomain.docx", Rewrite(docx, (name, text) => name == "_rels/.rels" ? text.Replace("officeDocument\"", "other\"", StringComparison.Ordinal) : text));
+Save("docx-norels.docx", Zip(Entries(docx).Where(entry => entry.Name != "_rels/.rels")));
+Save("docx-notypes.docx", Zip(Entries(docx).Where(entry => entry.Name != "[Content_Types].xml").Append(("mimetype", Encoding.ASCII.GetBytes("x")))));
+Save("docx-override.docx", Rewrite(docx, (name, text) => name == "[Content_Types].xml" ? text.Replace("</Types>", "<Override PartName=\"/word/gone.xml\" ContentType=\"application/xml\"/></Types>", StringComparison.Ordinal) : text));
+Save("docx-case.docx", Zip(Entries(docx).Append(("WORD/Document.xml", Encoding.UTF8.GetBytes("<x/>")))));
+Save("docx-orphan.docx", Rewrite(docx, (_, text) => text, ("word/_rels/gone.xml.rels", "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>"), ("x.rels", "<a/>")));
+Save("xlsx-celltype.xlsx", Rewrite(WorkbookBytes(false), (name, text) => name == "xl/worksheets/sheet1.xml" ? text.Replace("t=\"s\"", "t=\"zz\"", StringComparison.Ordinal) : text));
+
+// Markup compatibility.
+string Root(string text, string ignorable) => text
+    .Replace("<w:document ", "<w:document xmlns:x=\"urn:example\" ", StringComparison.Ordinal)
+    .Replace("mc:Ignorable=\"w14 wps wpg\"", $"mc:Ignorable=\"{ignorable}\"", StringComparison.Ordinal);
+Save("mc-ignorable.docx", Rewrite(docx, (name, text) => name == "word/document.xml" ? Root(text, "x w14 wps wpg").Replace("<w:body>", "<w:body><x:unknown/><w:p w14:paraId=\"1\"/>", StringComparison.Ordinal) : text));
+Save("mc-alternate.docx", Rewrite(docx, (name, text) => name == "word/document.xml" ? Root(text, "w14 wps wpg").Replace("<w:body>", "<w:body><mc:AlternateContent><mc:Choice Requires=\"x\"><x:new/></mc:Choice><mc:Fallback><w:p/></mc:Fallback></mc:AlternateContent>", StringComparison.Ordinal) : text));
+Save("mc-choice.docx", Rewrite(docx, (name, text) => name == "word/document.xml" ? Root(text, "w14 wps wpg").Replace("<w:body>", "<w:body><mc:AlternateContent><mc:Choice Requires=\"w14\"><w:p w14:paraId=\"2\"/></mc:Choice><mc:Fallback><w:bad/></mc:Fallback></mc:AlternateContent>", StringComparison.Ordinal) : text));
+Save("mc-strict.docx", Rewrite(docx, (name, text) => name == "word/document.xml" ? Root(text, "wps wpg").Replace("<w:body>", "<w:body><x:unknown/><w:p w14:paraId=\"1\"/>", StringComparison.Ordinal) : text));
+
+// ODF.
+var entries = Entries(odt);
+Save("odf-order.odt", Zip(entries.Skip(1).Append(entries[0])));
+Save("odf-compressed.odt", Zip(entries, compressMimetype: true));
+Save("odf-unlisted.odt", Zip(entries.Append(("Pictures/extra.png", new byte[] { 1, 2, 3 }))));
+Save("odf-missing.odt", Zip(entries.Where(entry => entry.Name != "styles.xml")));
+Save("odf-malformed.odt", Zip(entries.Select(entry => entry.Name == "content.xml" ? (entry.Name, Encoding.UTF8.GetBytes("<office:document-content")) : entry)));
+Save("odf-doubled.odt", Zip(entries.Append(entries.Single(entry => entry.Name == "styles.xml"))));
+Save("odf-mimetype.odt", Zip(entries.Select(entry => entry.Name == "mimetype" ? (entry.Name, Encoding.ASCII.GetBytes("text/plain")) : entry)));
+Save("odf-nomanifest.odt", Zip(entries.Where(entry => entry.Name != "META-INF/manifest.xml")));
+Save("odf-mediatype.odt", Rewrite(odt, (name, text) => name == "META-INF/manifest.xml" ? text.Replace("manifest:media-type=\"application/vnd.oasis.opendocument.text\"", "manifest:media-type=\"application/x\"", StringComparison.Ordinal) : text));
+var categories = new[] { "a", "b", "c" };
+var rich = new PortableDocument(new DocumentMetadata(), new Section(new Block[]
+{
+    new Heading(HeadingLevel.Level1, new TextRun("Heading")),
+    new Chart(ChartKind.Pie, new[] { new ChartSeries("p", new[] { 1.0, 2.0, 3.0 }) }, categories),
+    new Chart(ChartKind.Column, new[] { new ChartSeries("c", new[] { 1.0, 2.0, 3.0 }) }, categories),
+    new TableBlock([new TableRow([new TableCell([new Paragraph(new TextRun("x"))])])]) { Border = new ParagraphBorder(BorderStyle.Single, Length.FromPoints(1), Color.FromHex("0000FF")), CellPadding = Length.FromPoints(4) },
+    new Paragraph(new Inline[] { new TextRun("a "), new TrackedChange(0, TrackedChangeKind.Insertion, "Ann"), new TextRun("new"), new TrackedChangeEnd(0) }),
+}));
+var richOdt = Write(new OdtDocumentWriter(), rich);
+Save("odf-rich.odt", richOdt);
+Save("odf-element.odt", Rewrite(richOdt, (name, text) => name == "content.xml" ? text.Replace("<office:text>", "<office:text><text:bogus xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\"/>", StringComparison.Ordinal) : text));
+Save("odf-value.odt", Rewrite(richOdt, (name, text) => name == "styles.xml" ? text.Replace("fo:margin-top=\"12pt\"", "fo:margin-top=\"12xx\"", StringComparison.Ordinal) : text));
+Save("odf-attribute.odt", Rewrite(richOdt, (name, text) => name == "content.xml" ? text.Replace("<office:text>", "<office:text text:bogus=\"1\">", StringComparison.Ordinal) : text));
+Save("odf-required.odt", Rewrite(richOdt, (name, text) => name == "styles.xml" ? Regex.Replace(text, " style:name=\"[^\"]*\"", "", RegexOptions.None, TimeSpan.FromSeconds(1)) : text));
+Save("odf-text.odt", Rewrite(richOdt, (name, text) => name == "content.xml" ? text.Replace("<office:text>", "<office:text>stray", StringComparison.Ordinal) : text));
+Save("odf-version14.odt", Rewrite(richOdt, (name, text) => name == "content.xml" ? text.Replace("office:version=\"1.3\"", "office:version=\"1.4\"", StringComparison.Ordinal).Replace("<office:text>", "<office:text><text:bogus/>", StringComparison.Ordinal) : text));
+Save("odf-foreign.odt", Rewrite(richOdt, (name, text) => name == "content.xml"
+    ? text.Replace("<office:text>", "<office:text><x:extra xmlns:x=\"urn:example\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" x:a=\"1\"><text:bogus/></x:extra>", StringComparison.Ordinal)
+    : text));
+
+// PDF.
+var pdfText = Encoding.Latin1.GetString(pdf);
+var entry = pdfText.IndexOf(" 65535 f", StringComparison.Ordinal) + " 65535 f \n".Length;
+var offset = long.Parse(pdfText.AsSpan(entry, 10), System.Globalization.CultureInfo.InvariantCulture);
+Save("pdf-shifted.pdf", Encoding.Latin1.GetBytes(pdfText[..entry] + (offset + 3).ToString("D10", System.Globalization.CultureInfo.InvariantCulture) + pdfText[(entry + 10)..]));
+Save("pdf-truncated.pdf", pdf[..(pdf.Length - 20)]);
+Save("pdf-noxref.pdf", Encoding.Latin1.GetBytes(pdfText.Replace("startxref", "startxrex", StringComparison.Ordinal)));
+Save("pdf-late.pdf", Encoding.Latin1.GetBytes("garbage\n" + pdfText));
+using (var encrypted = new MemoryStream())
+{
+    new PdfDocumentWriter().WriteAsync(Sample(), encrypted, new PdfWriteOptions { Encryption = new PdfEncryptionOptions { UserPassword = "user", OwnerPassword = "owner" } }).GetAwaiter().GetResult();
+    Save("pdf-encrypted.pdf", encrypted.ToArray());
+}
+
+void Edit(string name, string pattern, Func<Match, string> replace)
+{
+    var match = Regex.Match(pdfText, pattern);
+    if (!match.Success) throw new InvalidOperationException(pattern);
+    Save(name, Encoding.Latin1.GetBytes(pdfText[..match.Index] + replace(match) + pdfText[(match.Index + match.Length)..]));
+}
+Edit("pdf-count.pdf", @"/Type /Pages /Kids \[\d+ 0 R \]/Count 1 ", match => match.Value.Replace("/Count 1", "/Count 2", StringComparison.Ordinal));
+Edit("pdf-parent.pdf", @"/Parent \d+ 0 R", match => "/Parent 9" + match.Value[9..]);
+Edit("pdf-box.pdf", @"/MediaBox \[0 0 [0-9.]+", match => "/MediaBox [0 0 0" + new string(' ', match.Value.Length - 16));
+Edit("pdf-font.pdf", @"/Font <</F1 ", _ => "/Font <</G1 ");
+Edit("pdf-length.pdf", @"/Length [1-9]\d\d+", match => "/Length " + (int.Parse(match.Value[8..], System.Globalization.CultureInfo.InvariantCulture) - 3).ToString(System.Globalization.CultureInfo.InvariantCulture).PadLeft(match.Value.Length - 8, '0'));
+Edit("pdf-subtype.pdf", @"/Subtype /(Type0|TrueType|Type1)", match => "/Subtype /" + new string('X', match.Value.Length - 10));
+Edit("pdf-size.pdf", @"/Size \d+", match => "/Size 1" + new string(' ', match.Value.Length - 7));
+
+byte[] HandMade(string content, string annotation, string font = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+{
+    var objects = new[]
+    {
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R /Annots [6 0 R] >>",
+        $"<< /Length {content.Length} >>\nstream\n{content}\nendstream",
+        font,
+        annotation,
+    };
+    var builder = new StringBuilder("%PDF-1.7\n");
+    var offsets = new List<int>();
+    for (var index = 0; index < objects.Length; index++)
+    {
+        offsets.Add(builder.Length);
+        builder.Append($"{index + 1} 0 obj\n{objects[index]}\nendobj\n");
+    }
+    var xref = builder.Length;
+    builder.Append($"xref\n0 {objects.Length + 1}\n0000000000 65535 f \n");
+    foreach (var item in offsets) builder.Append($"{item:D10} 00000 n \n");
+    builder.Append($"trailer\n<< /Size {objects.Length + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n");
+    return Encoding.Latin1.GetBytes(builder.ToString());
+}
+Save("pdf-hand-good.pdf", HandMade("q BT /F1 12 Tf 10 10 Td (x) Tj ET Q", "<< /Type /Annot /Subtype /Link /Rect [0 0 10 10] >>"));
+Save("pdf-hand-bad.pdf", HandMade("q BT /F2 12 Tf (x) Tj xyz Q Q", "<< /Type /Annot /Subtype /Link >>"));
+Save("pdf-hand-nesting.pdf", HandMade("q q BT BT ET ET /Im1 Do BI /W 1 ID xx EI BX foo EX bar", "<< /Rect [0 0 1 1] >>"));
+Save("pdf-hand-inline.pdf", HandMade("BI /W 1 ID xxx", "<< /Subtype /Link /Rect [0 0 1 1] >>"));
+Save("pdf-hand-truetype.pdf", HandMade("BT ET", "<< /Subtype /Link /Rect [0 0 1 1] >>", "<< /Type /Font /Subtype /TrueType /BaseFont /Arial /FirstChar 32 /LastChar 34 /Widths [1 2] >>"));
+Save("pdf-hand-type0.pdf", HandMade("BT ET", "<< /Subtype /Link /Rect [0 0 1 1] >>", "<< /Type /Font /Subtype /Type0 /BaseFont /X /DescendantFonts [<< /Subtype /CIDFontType2 >>] >>"));
+Save("pdf-hand-type3.pdf", HandMade("BT ET", "<< /Subtype /Link /Rect [0 0 1 1] >>", "<< /Type /Font /Subtype /Type3 >>"));
+Save("pdf-hand-notfont.pdf", HandMade("BT ET", "<< /Subtype /Link /Rect [0 0 1 1] >>", "42"));
+
+var deep = new StringBuilder("%PDF-1.7\n");
+var deepOffsets = new List<int>();
+const int Depth = 2000;
+void Add(string body)
+{
+    deepOffsets.Add(deep.Length);
+    deep.Append($"{deepOffsets.Count} 0 obj\n{body}\nendobj\n");
+}
+Add("<< /Type /Catalog /Pages 2 0 R >>");
+for (var level = 0; level < Depth; level++)
+{
+    var number = 2 + level;
+    Add($"<< /Type /Pages /Kids [{number + 1} 0 R] /Count 1{(level > 0 ? $" /Parent {number - 1} 0 R" : string.Empty)} >>");
+}
+Add($"<< /Type /Page /Parent {Depth + 1} 0 R /MediaBox [0 0 10 10] /Resources << >> >>");
+var deepXref = deep.Length;
+deep.Append($"xref\n0 {deepOffsets.Count + 1}\n0000000000 65535 f \n");
+foreach (var item in deepOffsets) deep.Append($"{item:D10} 00000 n \n");
+deep.Append($"trailer\n<< /Size {deepOffsets.Count + 1} /Root 1 0 R >>\nstartxref\n{deepXref}\n%%EOF\n");
+Save("pdf-deep.pdf", Encoding.Latin1.GetBytes(deep.ToString()));
+
+// Reports.
+foreach (var folder in args.Skip(1).Prepend(cases))
+{
+    var report = new StringBuilder();
+    foreach (var file in Directory.GetFiles(folder).Where(file => !file.EndsWith(".txt", StringComparison.Ordinal) || folder == cases).Order(StringComparer.Ordinal))
+    {
+        if (folder != cases && !Regex.IsMatch(file, @"\.(docx|xlsx|odt|ods|pdf)$")) continue;
+        var result = new DocumentValidator().Validate(new MemoryStream(File.ReadAllBytes(file)));
+        report.Append("=== ").Append(Path.GetFileName(file)).Append(' ').Append(result.Format).Append(result.Truncated ? " truncated" : "").Append('\n');
+        foreach (var issue in result.Issues) report.Append(issue).Append('\n');
+    }
+    var module = Path.GetFullPath(folder).Split('/').LastOrDefault(segment => segment.StartsWith("reglet-", StringComparison.Ordinal)) ?? "other";
+    File.WriteAllText(Path.Combine(output, (folder == cases ? "cases" : module.Replace("reglet-", "")) + ".net.txt"), report.ToString());
+}

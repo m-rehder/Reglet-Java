@@ -205,7 +205,7 @@ public final class XmlParser {
             }
             rawAttributes.add(new String[] {attributeName, value});
         }
-        XElement element = new XElement(resolve(qualifiedName, scope, true));
+        XElement element = new XElement(resolve(qualifiedName, scope, true, elementLine, elementColumn));
         element.line = elementLine;
         element.column = elementColumn;
         boolean preserve = preserveScope;
@@ -218,7 +218,7 @@ public final class XmlParser {
             } else if (attributeName.startsWith("xmlns:")) {
                 name = XNamespace.XMLNS.name(attributeName.substring(6));
             } else {
-                name = resolve(attributeName, scope, false);
+                name = resolve(attributeName, scope, false, positions.get(i)[0], positions.get(i)[1]);
             }
             if (element.attribute(name) != null) {
                 throw error("'" + attributeName + "' is a duplicate attribute name.");
@@ -303,7 +303,8 @@ public final class XmlParser {
         }
     }
 
-    private XName resolve(String qualifiedName, Map<String, String> scope, boolean element) {
+    /** Resolves a prefixed name; an undeclared prefix is reported at the name, as .NET does. */
+    private XName resolve(String qualifiedName, Map<String, String> scope, boolean element, int nameLine, int nameColumn) {
         int colon = qualifiedName.indexOf(':');
         if (colon < 0) {
             return element ? XNamespace.get(scope.getOrDefault("", "")).name(qualifiedName) : XName.of(qualifiedName);
@@ -311,7 +312,7 @@ public final class XmlParser {
         String prefix = qualifiedName.substring(0, colon);
         String ns = scope.get(prefix);
         if (ns == null) {
-            throw error("'" + prefix + "' is an undeclared prefix.");
+            throw new XmlException("'" + prefix + "' is an undeclared prefix.", nameLine, nameColumn);
         }
         return XNamespace.get(ns).name(qualifiedName.substring(colon + 1));
     }
@@ -359,7 +360,7 @@ public final class XmlParser {
         StringBuilder value = new StringBuilder();
         while (true) {
             if (pos >= text.length()) {
-                throw error("Unexpected end of file while parsing attribute value.");
+                throw error("There is an unclosed literal string.");
             }
             char c = text.charAt(pos);
             if (c == quote) {
@@ -437,6 +438,9 @@ public final class XmlParser {
         }
         while (pos < text.length() && isNameChar(text.codePointAt(pos))) {
             pos += Character.charCount(text.codePointAt(pos));
+        }
+        if (pos >= text.length()) {
+            throw error("Unexpected end of file while parsing Name has occurred.");
         }
         return text.substring(start, pos);
     }

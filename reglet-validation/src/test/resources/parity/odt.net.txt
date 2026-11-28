@@ -1,0 +1,37 @@
+=== enc-net.odt ODT
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+=== lo-template.odt ODT
+=== read-lo-sample.odt ODT
+=== read-lo-word-like.odt ODT
+Error content.xml:2: The element dc:date is not allowed here; expected dc:creator.
+Error content.xml:2: office:change-info is incomplete; expected dc:creator.
+=== read-sample.odt ODT
+Error styles.xml:1: The element style:header-first is not allowed here; expected draw:circle, draw:ellipse, draw:g, draw:layer-set, draw:line, draw:path, draw:polygon, draw:polyline, draw:rect, draw:regular-polygon, office:forms, style:footer, ….
+=== read-sample2.odt ODT
+Error content.xml:1: The attribute fo:border is not allowed on style:text-properties.
+Error content.xml:1: The attribute form:readonly is not allowed on form:checkbox.
+Error content.xml:1: The attribute meta:name is not allowed on text:user-defined.
+Error content.xml:1: The element text:br is not allowed here; expected draw:circle, draw:ellipse, draw:frame, draw:g, draw:line, draw:measure, draw:page-thumbnail, draw:path, draw:polygon, draw:polyline, draw:rect, draw:regular-polygon, ….
+Error styles.xml:1: The attribute fo:hyphenate is not allowed on style:paragraph-properties.
+Error styles.xml:1: The element style:footer-first is not allowed here; expected draw:circle, draw:ellipse, draw:g, draw:layer-set, draw:line, draw:path, draw:polygon, draw:polyline, draw:rect, draw:regular-polygon, office:forms, style:footer, ….
+=== sample.odt ODT
+Error styles.xml:1: The element style:header-first is not allowed here; expected draw:circle, draw:ellipse, draw:g, draw:layer-set, draw:line, draw:path, draw:polygon, draw:polyline, draw:rect, draw:regular-polygon, office:forms, style:footer, ….
+=== signed-enc-net.odt ODT
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+Error META-INF/manifest.xml:1: The element manifest:start-key-generation is not allowed here.
+=== signed-net.odt ODT
+Error styles.xml:1: The element style:header-first is not allowed here; expected draw:circle, draw:ellipse, draw:g, draw:layer-set, draw:line, draw:path, draw:polygon, draw:polyline, draw:rect, draw:regular-polygon, office:forms, style:footer, ….
+=== template.odt ODT

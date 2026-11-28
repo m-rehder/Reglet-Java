@@ -1,0 +1,429 @@
+=== cfb.bin OOXML
+Warning [package]: The file is an encrypted Office document (compound file); its content cannot be validated without decrypting it.
+=== docx-attribute.docx DOCX
+Error word/document.xml:1: The 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:bad' attribute is not declared.
+=== docx-bogus.docx DOCX
+Error word/document.xml:1: The element 'body' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'bogus' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'customXml, sdt, p, tbl, proofErr, permStart, permEnd, bookmarkStart, bookmarkEnd, moveFromRangeStart, moveFromRangeEnd, moveToRangeStart, moveToRangeEnd, commentRangeStart, commentRangeEnd, customXmlInsRangeStart, customXmlInsRangeEnd, customXmlDelRangeStart, customXmlDelRangeEnd, customXmlMoveFromRangeStart, customXmlMoveFromRangeEnd, customXmlMoveToRangeStart, customXmlMoveToRangeEnd, ins, del, moveFrom, moveTo' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' as well as 'oMathPara, oMath' in namespace 'http://schemas.openxmlformats.org/officeDocument/2006/math' as well as 'altChunk, sectPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+=== docx-broken.docx DOCX
+Error word/styles.xml:1: The XML is not well-formed: There is an unclosed literal string. Line 1, position 1437.
+=== docx-case.docx DOCX
+Error [package]: The part name 'WORD/Document.xml' occurs twice (part names ignore case).
+=== docx-duplicate.docx DOCX
+Error word/_rels/document.xml.rels:1: 'rId1' is already used as an ID.
+Error word/_rels/document.xml.rels:1: The relationship id 'rId1' occurs twice.
+=== docx-missing.docx DOCX
+Error word/document.xml:1: The element 'tbl' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'tr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'tblGrid' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+=== docx-nomain.docx OOXML
+Error _rels/.rels: The package relationships name no main part (officeDocument).
+=== docx-norels.docx OOXML
+Error [package]: The package has no _rels/.rels, so no program finds its main part.
+=== docx-notypes.docx ODF
+Error mimetype: The mimetype entry must be the first in the package, but 'word/document.xml' is.
+Error [package]: The package has no META-INF/manifest.xml.
+=== docx-orphan.docx DOCX
+Warning word/_rels/gone.xml.rels: The relationships belong to the part 'word/gone.xml', which is not in the package.
+Warning x.rels: A relationships part outside a _rels folder is not used by any program.
+=== docx-override.docx DOCX
+Warning [Content_Types].xml: An Override names the part '/word/gone.xml', which is not in the package.
+=== docx-target.docx DOCX
+Error word/_rels/document.xml.rels:1: The relationship 'rId1' points to 'word/missing.xml', which is not in the package.
+=== docx-text.docx DOCX
+Error word/document.xml:1: The element 'body' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' cannot contain text. List of possible elements expected: 'customXml, sdt, p, tbl, proofErr, permStart, permEnd, bookmarkStart, bookmarkEnd, moveFromRangeStart, moveFromRangeEnd, moveToRangeStart, moveToRangeEnd, commentRangeStart, commentRangeEnd, customXmlInsRangeStart, customXmlInsRangeEnd, customXmlDelRangeStart, customXmlDelRangeEnd, customXmlMoveFromRangeStart, customXmlMoveFromRangeEnd, customXmlMoveToRangeStart, customXmlMoveToRangeEnd, ins, del, moveFrom, moveTo' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' as well as 'oMathPara, oMath' in namespace 'http://schemas.openxmlformats.org/officeDocument/2006/math' as well as 'altChunk, sectPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+=== docx-untyped.docx DOCX
+Error word/extra.bin: The part has no content type ([Content_Types].xml has neither a Default for its extension nor an Override for it).
+=== docx-value.docx DOCX
+Error word/document.xml:1: The 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:val' attribute is invalid - The value 'middle' is invalid according to its datatype 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:ST_Jc' - The Enumeration constraint failed.
+Error word/document.xml:1: The element 'pPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'spacing' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'textDirection, textAlignment, textboxTightWrap, outlineLvl, divId, cnfStyle, rPr, sectPr, pPrChange' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+Error word/document.xml:1: The element 'p' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'pPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'customXml, smartTag, sdt, dir, bdo, r, proofErr, permStart, permEnd, bookmarkStart, bookmarkEnd, moveFromRangeStart, moveFromRangeEnd, moveToRangeStart, moveToRangeEnd, commentRangeStart, commentRangeEnd, customXmlInsRangeStart, customXmlInsRangeEnd, customXmlDelRangeStart, customXmlDelRangeEnd, customXmlMoveFromRangeStart, customXmlMoveFromRangeEnd, customXmlMoveToRangeStart, customXmlMoveToRangeEnd, ins, del, moveFrom, moveTo' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' as well as 'oMathPara, oMath' in namespace 'http://schemas.openxmlformats.org/officeDocument/2006/math' as well as 'fldSimple, hyperlink, subDoc' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+Error word/document.xml:1: The 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:val' attribute is invalid - The value 'middle' is invalid according to its datatype 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:ST_Jc' - The Enumeration constraint failed.
+Error word/document.xml:1: The element 'pPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'spacing' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'textDirection, textAlignment, textboxTightWrap, outlineLvl, divId, cnfStyle, rPr, sectPr, pPrChange' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+Error word/document.xml:1: The element 'p' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'pPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'customXml, smartTag, sdt, dir, bdo, r, proofErr, permStart, permEnd, bookmarkStart, bookmarkEnd, moveFromRangeStart, moveFromRangeEnd, moveToRangeStart, moveToRangeEnd, commentRangeStart, commentRangeEnd, customXmlInsRangeStart, customXmlInsRangeEnd, customXmlDelRangeStart, customXmlDelRangeEnd, customXmlMoveFromRangeStart, customXmlMoveFromRangeEnd, customXmlMoveToRangeStart, customXmlMoveToRangeEnd, ins, del, moveFrom, moveTo' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' as well as 'oMathPara, oMath' in namespace 'http://schemas.openxmlformats.org/officeDocument/2006/math' as well as 'fldSimple, hyperlink, subDoc' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+Error word/document.xml:1: The 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:val' attribute is invalid - The value 'middle' is invalid according to its datatype 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:ST_Jc' - The Enumeration constraint failed.
+Error word/document.xml:1: The element 'pPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'spacing' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'textDirection, textAlignment, textboxTightWrap, outlineLvl, divId, cnfStyle, rPr, sectPr, pPrChange' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+Error word/document.xml:1: The element 'p' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'pPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'customXml, smartTag, sdt, dir, bdo, r, proofErr, permStart, permEnd, bookmarkStart, bookmarkEnd, moveFromRangeStart, moveFromRangeEnd, moveToRangeStart, moveToRangeEnd, commentRangeStart, commentRangeEnd, customXmlInsRangeStart, customXmlInsRangeEnd, customXmlDelRangeStart, customXmlDelRangeEnd, customXmlMoveFromRangeStart, customXmlMoveFromRangeEnd, customXmlMoveToRangeStart, customXmlMoveToRangeEnd, ins, del, moveFrom, moveTo' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' as well as 'oMathPara, oMath' in namespace 'http://schemas.openxmlformats.org/officeDocument/2006/math' as well as 'fldSimple, hyperlink, subDoc' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+Error word/document.xml:1: The 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:val' attribute is invalid - The value 'middle' is invalid according to its datatype 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:ST_Jc' - The Enumeration constraint failed.
+Error word/document.xml:1: The element 'pPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'spacing' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'textDirection, textAlignment, textboxTightWrap, outlineLvl, divId, cnfStyle, rPr, sectPr, pPrChange' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+Error word/document.xml:1: The element 'p' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'pPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'customXml, smartTag, sdt, dir, bdo, r, proofErr, permStart, permEnd, bookmarkStart, bookmarkEnd, moveFromRangeStart, moveFromRangeEnd, moveToRangeStart, moveToRangeEnd, commentRangeStart, commentRangeEnd, customXmlInsRangeStart, customXmlInsRangeEnd, customXmlDelRangeStart, customXmlDelRangeEnd, customXmlMoveFromRangeStart, customXmlMoveFromRangeEnd, customXmlMoveToRangeStart, customXmlMoveToRangeEnd, ins, del, moveFrom, moveTo' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' as well as 'oMathPara, oMath' in namespace 'http://schemas.openxmlformats.org/officeDocument/2006/math' as well as 'fldSimple, hyperlink, subDoc' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+Error word/document.xml:1: The 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:val' attribute is invalid - The value 'middle' is invalid according to its datatype 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:ST_Jc' - The Enumeration constraint failed.
+Error word/document.xml:1: The element 'pPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'spacing' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'textDirection, textAlignment, textboxTightWrap, outlineLvl, divId, cnfStyle, rPr, sectPr, pPrChange' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+Error word/document.xml:1: The element 'p' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'pPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'customXml, smartTag, sdt, dir, bdo, r, proofErr, permStart, permEnd, bookmarkStart, bookmarkEnd, moveFromRangeStart, moveFromRangeEnd, moveToRangeStart, moveToRangeEnd, commentRangeStart, commentRangeEnd, customXmlInsRangeStart, customXmlInsRangeEnd, customXmlDelRangeStart, customXmlDelRangeEnd, customXmlMoveFromRangeStart, customXmlMoveFromRangeEnd, customXmlMoveToRangeStart, customXmlMoveToRangeEnd, ins, del, moveFrom, moveTo' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' as well as 'oMathPara, oMath' in namespace 'http://schemas.openxmlformats.org/officeDocument/2006/math' as well as 'fldSimple, hyperlink, subDoc' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+Error word/document.xml:1: The 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:val' attribute is invalid - The value 'middle' is invalid according to its datatype 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:ST_Jc' - The Enumeration constraint failed.
+Error word/document.xml:1: The element 'pPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'spacing' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'textDirection, textAlignment, textboxTightWrap, outlineLvl, divId, cnfStyle, rPr, sectPr, pPrChange' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+Error word/document.xml:1: The element 'p' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'pPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'customXml, smartTag, sdt, dir, bdo, r, proofErr, permStart, permEnd, bookmarkStart, bookmarkEnd, moveFromRangeStart, moveFromRangeEnd, moveToRangeStart, moveToRangeEnd, commentRangeStart, commentRangeEnd, customXmlInsRangeStart, customXmlInsRangeEnd, customXmlDelRangeStart, customXmlDelRangeEnd, customXmlMoveFromRangeStart, customXmlMoveFromRangeEnd, customXmlMoveToRangeStart, customXmlMoveToRangeEnd, ins, del, moveFrom, moveTo' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' as well as 'oMathPara, oMath' in namespace 'http://schemas.openxmlformats.org/officeDocument/2006/math' as well as 'fldSimple, hyperlink, subDoc' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+Error word/document.xml:1: The 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:val' attribute is invalid - The value 'middle' is invalid according to its datatype 'http://schemas.openxmlformats.org/wordprocessingml/2006/main:ST_Jc' - The Enumeration constraint failed.
+Error word/document.xml:1: The element 'pPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'spacing' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'textDirection, textAlignment, textboxTightWrap, outlineLvl, divId, cnfStyle, rPr, sectPr, pPrChange' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+Error word/document.xml:1: The element 'p' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'pPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'. List of possible elements expected: 'customXml, smartTag, sdt, dir, bdo, r, proofErr, permStart, permEnd, bookmarkStart, bookmarkEnd, moveFromRangeStart, moveFromRangeEnd, moveToRangeStart, moveToRangeEnd, commentRangeStart, commentRangeEnd, customXmlInsRangeStart, customXmlInsRangeEnd, customXmlDelRangeStart, customXmlDelRangeEnd, customXmlMoveFromRangeStart, customXmlMoveFromRangeEnd, customXmlMoveToRangeStart, customXmlMoveToRangeEnd, ins, del, moveFrom, moveTo' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' as well as 'oMathPara, oMath' in namespace 'http://schemas.openxmlformats.org/officeDocument/2006/math' as well as 'fldSimple, hyperlink, subDoc' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+=== mc-alternate.docx DOCX
+=== mc-choice.docx DOCX
+=== mc-ignorable.docx DOCX
+=== mc-strict.docx DOCX
+Warning word/document.xml:1: Uses the Office extension namespace http://schemas.microsoft.com/office/word/2010/wordml without declaring it in mc:Ignorable; Office 2007 and other ECMA-only readers cannot open the part.
+Error word/document.xml:1: The element 'body' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' has invalid child element 'unknown' in namespace 'urn:example'. List of possible elements expected: 'customXml, sdt, p, tbl, proofErr, permStart, permEnd, bookmarkStart, bookmarkEnd, moveFromRangeStart, moveFromRangeEnd, moveToRangeStart, moveToRangeEnd, commentRangeStart, commentRangeEnd, customXmlInsRangeStart, customXmlInsRangeEnd, customXmlDelRangeStart, customXmlDelRangeEnd, customXmlMoveFromRangeStart, customXmlMoveFromRangeEnd, customXmlMoveToRangeStart, customXmlMoveToRangeEnd, ins, del, moveFrom, moveTo' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main' as well as 'oMathPara, oMath' in namespace 'http://schemas.openxmlformats.org/officeDocument/2006/math' as well as 'altChunk, sectPr' in namespace 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'.
+=== odf-attribute.odt ODT
+Error content.xml:1: The XML is not well-formed: 'text' is an undeclared prefix. Line 1, position 3291.
+=== odf-compressed.odt ODT
+Error mimetype: The mimetype entry must be stored uncompressed.
+=== odf-doubled.odt ODT
+Error [package]: The entry 'styles.xml' occurs twice in the package.
+=== odf-element.odt ODT
+Error content.xml:1: The element text:bogus is not allowed here; expected draw:line, draw:polyline, draw:rect, office:forms, table:calculation-settings, table:content-validations, table:label-ranges, text:alphabetical-index-auto-mark-file, text:dde-connection-decls, text:sequence-decls, text:tracked-changes, text:user-field-decls, ….
+=== odf-foreign.odt ODT
+=== odf-malformed.odt ODT
+Error content.xml:1: The XML is not well-formed: Unexpected end of file while parsing Name has occurred. Line 1, position 25.
+=== odf-mediatype.odt ODT
+Error META-INF/manifest.xml:1: The media type of '/' is 'application/x', but the mimetype entry says 'application/vnd.oasis.opendocument.text'.
+=== odf-mimetype.odt ODF
+Error mimetype: 'text/plain' is not an ODF media type.
+Error META-INF/manifest.xml:1: The media type of '/' is 'application/vnd.oasis.opendocument.text', but the mimetype entry says 'text/plain'.
+=== odf-missing.odt ODT
+Error META-INF/manifest.xml:1: The manifest lists 'styles.xml', which is not in the package.
+=== odf-nomanifest.odt ODT
+Error [package]: The package has no META-INF/manifest.xml.
+=== odf-order.odt ODT
+Error mimetype: The mimetype entry must be the first in the package, but 'content.xml' is.
+=== odf-required.odt ODT
+Error styles.xml:1: style:font-face lacks a required attribute (style:name).
+Error styles.xml:1: style:style lacks a required attribute (style:name).
+Error styles.xml:1: style:style lacks a required attribute (style:name).
+Error styles.xml:1: style:style lacks a required attribute (style:name).
+Error styles.xml:1: style:style lacks a required attribute (style:name).
+Error styles.xml:1: style:style lacks a required attribute (style:name).
+Error styles.xml:1: style:style lacks a required attribute (style:name).
+Error styles.xml:1: style:style lacks a required attribute (style:name).
+Error styles.xml:1: style:page-layout lacks a required attribute (style:name).
+Error styles.xml:1: style:master-page lacks a required attribute (style:name).
+=== odf-rich.odt ODT
+=== odf-text.odt ODT
+Error content.xml:1: Text is not allowed in office:text: 'stray'.
+=== odf-unlisted.odt ODT
+Error META-INF/manifest.xml: 'Pictures/extra.png' is in the package but not in the manifest; LibreOffice reports such a file as corrupt.
+=== odf-value.odt ODT
+Error styles.xml:1: The value '12xx' of fo:margin-top on style:paragraph-properties is not valid.
+Error styles.xml:1: The value '12xx' of fo:margin-top on style:paragraph-properties is not valid.
+Error styles.xml:1: The value '12xx' of fo:margin-top on style:paragraph-properties is not valid.
+Error styles.xml:1: The value '12xx' of fo:margin-top on style:paragraph-properties is not valid.
+Error styles.xml:1: The value '12xx' of fo:margin-top on style:paragraph-properties is not valid.
+Error styles.xml:1: The value '12xx' of fo:margin-top on style:paragraph-properties is not valid.
+=== odf-version14.odt ODT
+Error content.xml:1: The XML is not well-formed: 'text' is an undeclared prefix. Line 1, position 3292.
+=== ok.docx DOCX
+=== ok.odt ODT
+=== ok.pdf PDF
+=== ok.xlsx XLSX
+=== pdf-box.pdf PDF
+Error page 1: The page has no valid /MediaBox (four numbers enclosing an area), here or inherited.
+=== pdf-count.pdf PDF
+Error object 2: /Count is 2, but the node holds 1 page(s).
+=== pdf-deep.pdf PDF
+Error object 259: The page tree is nested deeper than 256 levels; it is not walked further.
+Error object 258: /Count is 1, but the node holds 0 page(s).
+Error object 257: /Count is 1, but the node holds 0 page(s).
+Error object 256: /Count is 1, but the node holds 0 page(s).
+Error object 255: /Count is 1, but the node holds 0 page(s).
+Error object 254: /Count is 1, but the node holds 0 page(s).
+Error object 253: /Count is 1, but the node holds 0 page(s).
+Error object 252: /Count is 1, but the node holds 0 page(s).
+Error object 251: /Count is 1, but the node holds 0 page(s).
+Error object 250: /Count is 1, but the node holds 0 page(s).
+Error object 249: /Count is 1, but the node holds 0 page(s).
+Error object 248: /Count is 1, but the node holds 0 page(s).
+Error object 247: /Count is 1, but the node holds 0 page(s).
+Error object 246: /Count is 1, but the node holds 0 page(s).
+Error object 245: /Count is 1, but the node holds 0 page(s).
+Error object 244: /Count is 1, but the node holds 0 page(s).
+Error object 243: /Count is 1, but the node holds 0 page(s).
+Error object 242: /Count is 1, but the node holds 0 page(s).
+Error object 241: /Count is 1, but the node holds 0 page(s).
+Error object 240: /Count is 1, but the node holds 0 page(s).
+Error object 239: /Count is 1, but the node holds 0 page(s).
+Error object 238: /Count is 1, but the node holds 0 page(s).
+Error object 237: /Count is 1, but the node holds 0 page(s).
+Error object 236: /Count is 1, but the node holds 0 page(s).
+Error object 235: /Count is 1, but the node holds 0 page(s).
+Error object 234: /Count is 1, but the node holds 0 page(s).
+Error object 233: /Count is 1, but the node holds 0 page(s).
+Error object 232: /Count is 1, but the node holds 0 page(s).
+Error object 231: /Count is 1, but the node holds 0 page(s).
+Error object 230: /Count is 1, but the node holds 0 page(s).
+Error object 229: /Count is 1, but the node holds 0 page(s).
+Error object 228: /Count is 1, but the node holds 0 page(s).
+Error object 227: /Count is 1, but the node holds 0 page(s).
+Error object 226: /Count is 1, but the node holds 0 page(s).
+Error object 225: /Count is 1, but the node holds 0 page(s).
+Error object 224: /Count is 1, but the node holds 0 page(s).
+Error object 223: /Count is 1, but the node holds 0 page(s).
+Error object 222: /Count is 1, but the node holds 0 page(s).
+Error object 221: /Count is 1, but the node holds 0 page(s).
+Error object 220: /Count is 1, but the node holds 0 page(s).
+Error object 219: /Count is 1, but the node holds 0 page(s).
+Error object 218: /Count is 1, but the node holds 0 page(s).
+Error object 217: /Count is 1, but the node holds 0 page(s).
+Error object 216: /Count is 1, but the node holds 0 page(s).
+Error object 215: /Count is 1, but the node holds 0 page(s).
+Error object 214: /Count is 1, but the node holds 0 page(s).
+Error object 213: /Count is 1, but the node holds 0 page(s).
+Error object 212: /Count is 1, but the node holds 0 page(s).
+Error object 211: /Count is 1, but the node holds 0 page(s).
+Error object 210: /Count is 1, but the node holds 0 page(s).
+Error object 209: /Count is 1, but the node holds 0 page(s).
+Error object 208: /Count is 1, but the node holds 0 page(s).
+Error object 207: /Count is 1, but the node holds 0 page(s).
+Error object 206: /Count is 1, but the node holds 0 page(s).
+Error object 205: /Count is 1, but the node holds 0 page(s).
+Error object 204: /Count is 1, but the node holds 0 page(s).
+Error object 203: /Count is 1, but the node holds 0 page(s).
+Error object 202: /Count is 1, but the node holds 0 page(s).
+Error object 201: /Count is 1, but the node holds 0 page(s).
+Error object 200: /Count is 1, but the node holds 0 page(s).
+Error object 199: /Count is 1, but the node holds 0 page(s).
+Error object 198: /Count is 1, but the node holds 0 page(s).
+Error object 197: /Count is 1, but the node holds 0 page(s).
+Error object 196: /Count is 1, but the node holds 0 page(s).
+Error object 195: /Count is 1, but the node holds 0 page(s).
+Error object 194: /Count is 1, but the node holds 0 page(s).
+Error object 193: /Count is 1, but the node holds 0 page(s).
+Error object 192: /Count is 1, but the node holds 0 page(s).
+Error object 191: /Count is 1, but the node holds 0 page(s).
+Error object 190: /Count is 1, but the node holds 0 page(s).
+Error object 189: /Count is 1, but the node holds 0 page(s).
+Error object 188: /Count is 1, but the node holds 0 page(s).
+Error object 187: /Count is 1, but the node holds 0 page(s).
+Error object 186: /Count is 1, but the node holds 0 page(s).
+Error object 185: /Count is 1, but the node holds 0 page(s).
+Error object 184: /Count is 1, but the node holds 0 page(s).
+Error object 183: /Count is 1, but the node holds 0 page(s).
+Error object 182: /Count is 1, but the node holds 0 page(s).
+Error object 181: /Count is 1, but the node holds 0 page(s).
+Error object 180: /Count is 1, but the node holds 0 page(s).
+Error object 179: /Count is 1, but the node holds 0 page(s).
+Error object 178: /Count is 1, but the node holds 0 page(s).
+Error object 177: /Count is 1, but the node holds 0 page(s).
+Error object 176: /Count is 1, but the node holds 0 page(s).
+Error object 175: /Count is 1, but the node holds 0 page(s).
+Error object 174: /Count is 1, but the node holds 0 page(s).
+Error object 173: /Count is 1, but the node holds 0 page(s).
+Error object 172: /Count is 1, but the node holds 0 page(s).
+Error object 171: /Count is 1, but the node holds 0 page(s).
+Error object 170: /Count is 1, but the node holds 0 page(s).
+Error object 169: /Count is 1, but the node holds 0 page(s).
+Error object 168: /Count is 1, but the node holds 0 page(s).
+Error object 167: /Count is 1, but the node holds 0 page(s).
+Error object 166: /Count is 1, but the node holds 0 page(s).
+Error object 165: /Count is 1, but the node holds 0 page(s).
+Error object 164: /Count is 1, but the node holds 0 page(s).
+Error object 163: /Count is 1, but the node holds 0 page(s).
+Error object 162: /Count is 1, but the node holds 0 page(s).
+Error object 161: /Count is 1, but the node holds 0 page(s).
+Error object 160: /Count is 1, but the node holds 0 page(s).
+Error object 159: /Count is 1, but the node holds 0 page(s).
+Error object 158: /Count is 1, but the node holds 0 page(s).
+Error object 157: /Count is 1, but the node holds 0 page(s).
+Error object 156: /Count is 1, but the node holds 0 page(s).
+Error object 155: /Count is 1, but the node holds 0 page(s).
+Error object 154: /Count is 1, but the node holds 0 page(s).
+Error object 153: /Count is 1, but the node holds 0 page(s).
+Error object 152: /Count is 1, but the node holds 0 page(s).
+Error object 151: /Count is 1, but the node holds 0 page(s).
+Error object 150: /Count is 1, but the node holds 0 page(s).
+Error object 149: /Count is 1, but the node holds 0 page(s).
+Error object 148: /Count is 1, but the node holds 0 page(s).
+Error object 147: /Count is 1, but the node holds 0 page(s).
+Error object 146: /Count is 1, but the node holds 0 page(s).
+Error object 145: /Count is 1, but the node holds 0 page(s).
+Error object 144: /Count is 1, but the node holds 0 page(s).
+Error object 143: /Count is 1, but the node holds 0 page(s).
+Error object 142: /Count is 1, but the node holds 0 page(s).
+Error object 141: /Count is 1, but the node holds 0 page(s).
+Error object 140: /Count is 1, but the node holds 0 page(s).
+Error object 139: /Count is 1, but the node holds 0 page(s).
+Error object 138: /Count is 1, but the node holds 0 page(s).
+Error object 137: /Count is 1, but the node holds 0 page(s).
+Error object 136: /Count is 1, but the node holds 0 page(s).
+Error object 135: /Count is 1, but the node holds 0 page(s).
+Error object 134: /Count is 1, but the node holds 0 page(s).
+Error object 133: /Count is 1, but the node holds 0 page(s).
+Error object 132: /Count is 1, but the node holds 0 page(s).
+Error object 131: /Count is 1, but the node holds 0 page(s).
+Error object 130: /Count is 1, but the node holds 0 page(s).
+Error object 129: /Count is 1, but the node holds 0 page(s).
+Error object 128: /Count is 1, but the node holds 0 page(s).
+Error object 127: /Count is 1, but the node holds 0 page(s).
+Error object 126: /Count is 1, but the node holds 0 page(s).
+Error object 125: /Count is 1, but the node holds 0 page(s).
+Error object 124: /Count is 1, but the node holds 0 page(s).
+Error object 123: /Count is 1, but the node holds 0 page(s).
+Error object 122: /Count is 1, but the node holds 0 page(s).
+Error object 121: /Count is 1, but the node holds 0 page(s).
+Error object 120: /Count is 1, but the node holds 0 page(s).
+Error object 119: /Count is 1, but the node holds 0 page(s).
+Error object 118: /Count is 1, but the node holds 0 page(s).
+Error object 117: /Count is 1, but the node holds 0 page(s).
+Error object 116: /Count is 1, but the node holds 0 page(s).
+Error object 115: /Count is 1, but the node holds 0 page(s).
+Error object 114: /Count is 1, but the node holds 0 page(s).
+Error object 113: /Count is 1, but the node holds 0 page(s).
+Error object 112: /Count is 1, but the node holds 0 page(s).
+Error object 111: /Count is 1, but the node holds 0 page(s).
+Error object 110: /Count is 1, but the node holds 0 page(s).
+Error object 109: /Count is 1, but the node holds 0 page(s).
+Error object 108: /Count is 1, but the node holds 0 page(s).
+Error object 107: /Count is 1, but the node holds 0 page(s).
+Error object 106: /Count is 1, but the node holds 0 page(s).
+Error object 105: /Count is 1, but the node holds 0 page(s).
+Error object 104: /Count is 1, but the node holds 0 page(s).
+Error object 103: /Count is 1, but the node holds 0 page(s).
+Error object 102: /Count is 1, but the node holds 0 page(s).
+Error object 101: /Count is 1, but the node holds 0 page(s).
+Error object 100: /Count is 1, but the node holds 0 page(s).
+Error object 99: /Count is 1, but the node holds 0 page(s).
+Error object 98: /Count is 1, but the node holds 0 page(s).
+Error object 97: /Count is 1, but the node holds 0 page(s).
+Error object 96: /Count is 1, but the node holds 0 page(s).
+Error object 95: /Count is 1, but the node holds 0 page(s).
+Error object 94: /Count is 1, but the node holds 0 page(s).
+Error object 93: /Count is 1, but the node holds 0 page(s).
+Error object 92: /Count is 1, but the node holds 0 page(s).
+Error object 91: /Count is 1, but the node holds 0 page(s).
+Error object 90: /Count is 1, but the node holds 0 page(s).
+Error object 89: /Count is 1, but the node holds 0 page(s).
+Error object 88: /Count is 1, but the node holds 0 page(s).
+Error object 87: /Count is 1, but the node holds 0 page(s).
+Error object 86: /Count is 1, but the node holds 0 page(s).
+Error object 85: /Count is 1, but the node holds 0 page(s).
+Error object 84: /Count is 1, but the node holds 0 page(s).
+Error object 83: /Count is 1, but the node holds 0 page(s).
+Error object 82: /Count is 1, but the node holds 0 page(s).
+Error object 81: /Count is 1, but the node holds 0 page(s).
+Error object 80: /Count is 1, but the node holds 0 page(s).
+Error object 79: /Count is 1, but the node holds 0 page(s).
+Error object 78: /Count is 1, but the node holds 0 page(s).
+Error object 77: /Count is 1, but the node holds 0 page(s).
+Error object 76: /Count is 1, but the node holds 0 page(s).
+Error object 75: /Count is 1, but the node holds 0 page(s).
+Error object 74: /Count is 1, but the node holds 0 page(s).
+Error object 73: /Count is 1, but the node holds 0 page(s).
+Error object 72: /Count is 1, but the node holds 0 page(s).
+Error object 71: /Count is 1, but the node holds 0 page(s).
+Error object 70: /Count is 1, but the node holds 0 page(s).
+Error object 69: /Count is 1, but the node holds 0 page(s).
+Error object 68: /Count is 1, but the node holds 0 page(s).
+Error object 67: /Count is 1, but the node holds 0 page(s).
+Error object 66: /Count is 1, but the node holds 0 page(s).
+Error object 65: /Count is 1, but the node holds 0 page(s).
+Error object 64: /Count is 1, but the node holds 0 page(s).
+Error object 63: /Count is 1, but the node holds 0 page(s).
+Error object 62: /Count is 1, but the node holds 0 page(s).
+Error object 61: /Count is 1, but the node holds 0 page(s).
+Error object 60: /Count is 1, but the node holds 0 page(s).
+Error object 59: /Count is 1, but the node holds 0 page(s).
+Error object 58: /Count is 1, but the node holds 0 page(s).
+Error object 57: /Count is 1, but the node holds 0 page(s).
+Error object 56: /Count is 1, but the node holds 0 page(s).
+Error object 55: /Count is 1, but the node holds 0 page(s).
+Error object 54: /Count is 1, but the node holds 0 page(s).
+Error object 53: /Count is 1, but the node holds 0 page(s).
+Error object 52: /Count is 1, but the node holds 0 page(s).
+Error object 51: /Count is 1, but the node holds 0 page(s).
+Error object 50: /Count is 1, but the node holds 0 page(s).
+Error object 49: /Count is 1, but the node holds 0 page(s).
+Error object 48: /Count is 1, but the node holds 0 page(s).
+Error object 47: /Count is 1, but the node holds 0 page(s).
+Error object 46: /Count is 1, but the node holds 0 page(s).
+Error object 45: /Count is 1, but the node holds 0 page(s).
+Error object 44: /Count is 1, but the node holds 0 page(s).
+Error object 43: /Count is 1, but the node holds 0 page(s).
+Error object 42: /Count is 1, but the node holds 0 page(s).
+Error object 41: /Count is 1, but the node holds 0 page(s).
+Error object 40: /Count is 1, but the node holds 0 page(s).
+Error object 39: /Count is 1, but the node holds 0 page(s).
+Error object 38: /Count is 1, but the node holds 0 page(s).
+Error object 37: /Count is 1, but the node holds 0 page(s).
+Error object 36: /Count is 1, but the node holds 0 page(s).
+Error object 35: /Count is 1, but the node holds 0 page(s).
+Error object 34: /Count is 1, but the node holds 0 page(s).
+Error object 33: /Count is 1, but the node holds 0 page(s).
+Error object 32: /Count is 1, but the node holds 0 page(s).
+Error object 31: /Count is 1, but the node holds 0 page(s).
+Error object 30: /Count is 1, but the node holds 0 page(s).
+Error object 29: /Count is 1, but the node holds 0 page(s).
+Error object 28: /Count is 1, but the node holds 0 page(s).
+Error object 27: /Count is 1, but the node holds 0 page(s).
+Error object 26: /Count is 1, but the node holds 0 page(s).
+Error object 25: /Count is 1, but the node holds 0 page(s).
+Error object 24: /Count is 1, but the node holds 0 page(s).
+Error object 23: /Count is 1, but the node holds 0 page(s).
+Error object 22: /Count is 1, but the node holds 0 page(s).
+Error object 21: /Count is 1, but the node holds 0 page(s).
+Error object 20: /Count is 1, but the node holds 0 page(s).
+Error object 19: /Count is 1, but the node holds 0 page(s).
+Error object 18: /Count is 1, but the node holds 0 page(s).
+Error object 17: /Count is 1, but the node holds 0 page(s).
+Error object 16: /Count is 1, but the node holds 0 page(s).
+Error object 15: /Count is 1, but the node holds 0 page(s).
+Error object 14: /Count is 1, but the node holds 0 page(s).
+Error object 13: /Count is 1, but the node holds 0 page(s).
+Error object 12: /Count is 1, but the node holds 0 page(s).
+Error object 11: /Count is 1, but the node holds 0 page(s).
+Error object 10: /Count is 1, but the node holds 0 page(s).
+Error object 9: /Count is 1, but the node holds 0 page(s).
+Error object 8: /Count is 1, but the node holds 0 page(s).
+Error object 7: /Count is 1, but the node holds 0 page(s).
+Error object 6: /Count is 1, but the node holds 0 page(s).
+Error object 5: /Count is 1, but the node holds 0 page(s).
+Error object 4: /Count is 1, but the node holds 0 page(s).
+Error object 3: /Count is 1, but the node holds 0 page(s).
+Error object 2: /Count is 1, but the node holds 0 page(s).
+=== pdf-encrypted.pdf PDF
+=== pdf-font.pdf PDF
+Error page 1: Tf selects the font /F1, which the page resources do not hold.
+=== pdf-hand-bad.pdf PDF
+Error page 1: Tf selects the font /F2, which the page resources do not hold.
+Error page 1: The content uses the unknown operator 'xyz'.
+Error page 1: Q restores a graphics state that q never saved.
+Error page 1: A text object (BT) is not closed with ET.
+Error page 1: An annotation (Link) has no valid /Rect.
+=== pdf-hand-good.pdf PDF
+=== pdf-hand-inline.pdf PDF
+Error page 1: An inline image has no EI.
+=== pdf-hand-nesting.pdf PDF
+Error page 1: BT opens a text object inside another one.
+Error page 1: ET closes a text object that BT never opened.
+Error page 1: Do paints the XObject /Im1, which the page resources do not hold.
+Error page 1: The content uses the unknown operator 'bar'.
+Warning page 1: 2 graphics state(s) saved with q are not restored with Q.
+Error page 1: An annotation has no /Subtype.
+=== pdf-hand-notfont.pdf PDF
+Error page 1: The font resource /F1 is not a dictionary.
+=== pdf-hand-truetype.pdf PDF
+Error page 1: The font /F1 (Arial) has 2 widths for the codes 32–34.
+Error page 1: The font /F1 (Arial) has no /FontDescriptor.
+=== pdf-hand-type0.pdf PDF
+Error page 1: The descendant font of /F1 (X) has no /FontDescriptor.
+Error page 1: The composite font /F1 (X) has no /Encoding.
+=== pdf-hand-type3.pdf PDF
+Error page 1: The Type 3 font /F1 lacks /CharProcs or /FontMatrix.
+=== pdf-late.pdf PDF
+Warning [file]: The header %PDF- starts at byte 8, not at the start of the file.
+Error [file]: The cross-reference data cannot be read (readers have to rebuild it): PDF object -1 has no valid object header.
+=== pdf-length.pdf PDF
+Error object 26: The stream's /Length 227 does not end at 'endstream'.
+=== pdf-noxref.pdf PDF
+Error [file]: The cross-reference data cannot be read (readers have to rebuild it): PDF contains no 'startxref'.
+=== pdf-parent.pdf PDF
+Error object 8: /Parent does not point back to its page tree node 2.
+=== pdf-shifted.pdf PDF
+Error object 1: The cross-reference offset 2322 does not point to the header '1 … obj'.
+Warning object 1: The object does not end with 'endobj'.
+=== pdf-size.pdf PDF
+Error trailer: The trailer's /Size 1 does not cover object 27.
+=== pdf-subtype.pdf PDF
+Error page 1: The font /F1 has the unknown /Subtype XXXXX.
+=== pdf-truncated.pdf PDF
+Error [file]: There is no %%EOF marker in the last 1024 bytes; the file may be truncated.
+Error [file]: The cross-reference data cannot be read (readers have to rebuild it): PDF contains no 'startxref'.
+=== plain.txt unknown
+Error [package]: The file is neither a ZIP package nor a PDF.
+=== xlsx-celltype.xlsx XLSX
+Error xl/worksheets/sheet1.xml:1: The 't' attribute is invalid - The value 'zz' is invalid according to its datatype 'http://schemas.openxmlformats.org/spreadsheetml/2006/main:ST_CellType' - The Enumeration constraint failed.
+=== zip.bin ZIP
+Error [package]: The ZIP container is neither an Office Open XML package ([Content_Types].xml) nor an ODF package (mimetype).

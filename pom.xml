@@ -20,6 +20,7 @@
     <module>reglet-docx</module>
     <module>reglet-odt</module>
     <module>reglet-pdf</module>
+    <module>reglet-validation</module>
   </modules>
 
   <properties>

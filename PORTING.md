@@ -60,7 +60,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 
 ## Umbenannte Typen
 
-`IRegletError` → `RegletError`, `IDocumentReader`/`IDocumentWriter` → `DocumentFormatReader`/`DocumentFormatWriter`, `CountingStream` → `CountingOutputStream`, `CommentScan`/`RevisionScan` → `MarkScan.comments()`/`revisions()`, `BidiResult` → `BidiAlgorithm.Result`, `MathBox`/`MathGlyphs`/`MathRule`/`MathPath` → `MathLayout.Box`/`Glyphs`/`Rule`/`Path`, `ModelCollections.Snapshot` → `List.copyOf`, `Workbook[name]` → `worksheet(name)`, `DocumentTemplate.Bind(name, IEnumerable<…>)` → `bindInlines`/`bindBlocks` (Typlöschung), `TryX(out …)` → Rückgabe `null`/`Optional`, `FontCollection.Empty`/`GetFaces` → `EMPTY`/`faces`, `FontFace.GetMissingCodePoints` → `missingCodePoints`, `TrueTypeFont.GetGlyphId`/`GetAdvanceWidth` → `glyphId`/`advanceWidth`, `FontEmbedding.Select` liefert `FontEmbedding.Selected(family, face)` statt Tupel.
+`IRegletError` → `RegletError`, `IDocumentReader`/`IDocumentWriter` → `DocumentFormatReader`/`DocumentFormatWriter`, `CountingStream` → `CountingOutputStream`, `CommentScan`/`RevisionScan` → `MarkScan.comments()`/`revisions()`, `BidiResult` → `BidiAlgorithm.Result`, `MathBox`/`MathGlyphs`/`MathRule`/`MathPath` → `MathLayout.Box`/`Glyphs`/`Rule`/`Path`, `ModelCollections.Snapshot` → `List.copyOf`, `Workbook[name]` → `worksheet(name)`, `DocumentTemplate.Bind(name, IEnumerable<…>)` → `bindInlines`/`bindBlocks` (Typlöschung), `TryX(out …)` → Rückgabe `null`/`Optional`, `FontCollection.Empty`/`GetFaces` → `EMPTY`/`faces`, `FontFace.GetMissingCodePoints` → `missingCodePoints`, `TrueTypeFont.GetGlyphId`/`GetAdvanceWidth` → `glyphId`/`advanceWidth`, RELAX NG `Pattern` → `RngPattern` (neben `java.util.regex.Pattern`), `FontEmbedding.Select` liefert `FontEmbedding.Selected(family, face)` statt Tupel.
 
 ## Reihenfolge
 
@@ -95,7 +95,12 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   Writer-Beispiele objektgleich (65/58/43 Objekte nach Inflate), HTML gleich bis auf das Dokument-Token, fünf Lese-Fälle gleich (davon zwei
   LibreOffice-PDFs), Seitenoperationen und Rewrite byte-gleich, Signaturen, Zeitstempel und Verschlüsselung über Kreuz. Referenzprogramme in
   `tools/port/dotnet-ref/pdf/`
-- [ ] Validation, Hyphenation, Fassade, MCP
+- [x] Validation: `reglet-validation` (`DocumentValidator`, `ValidationReport`; OOXML mit Paketprüfung, Markup Compatibility und den
+  ECMA-376-Schemas über `javax.xml.validation`, ODF mit eigenem RELAX-NG-Validator gegen ODF 1.3/1.4, PDF-Struktur). `ValidationIssue`
+  und `ValidationSeverity` liegen in core (`com.maganati.reglet`), `IssueList` in `internal`, die PDF-Prüfung als `PdfValidator`/`PdfStructure`
+  in `reglet-pdf` (braucht dessen Parser). Gegen .NET (`3e74158`): 65 Fälle der C#-`ValidationChecks` und die Paritätsdateien von DOCX, ODT
+  und PDF ergeben dieselben Berichte; bei XSD-Funden ist nur der Wortlaut anders (Xerces). Referenz in `tools/port/dotnet-ref/validation/`
+- [ ] Hyphenation, Fassade, MCP
 
 ## Werkzeuge (`tools/port/`)
 
@@ -136,3 +141,13 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - C#-`switch` über ein `null`-Enum fällt in `default`, Java wirft NPE → `case null, default ->`.
 - C#-Records mit `double`-Feldern vergleichen mit `==`; Java-Records mit `Double.compare` (`-0.0 != 0.0`, `NaN == NaN`) → eigener Vergleich, wo es zählt (`SvgConverter.Matrix.sameAs`).
 - .NET-Bug, im Port gleich gelassen: verschachteltes `<svg preserveAspectRatio="none">` wirft in .NET `ArgumentOutOfRangeException` (`align[5..8]`).
+- `System.Xml.Schema` gibt es in Java nicht; `javax.xml.validation` (Xerces im JDK) übersetzt die ECMA-376-Schemas, braucht aber ein
+  eigenes Schema für den `xml:`-Namensraum (in .NET eingebaut; `schemas/xml.xsd`) und `Locale.ROOT` für englische Meldungen
+  (`http://apache.org/xml/properties/locale`). Gefüttert wird per SAX aus dem `XElement`-Baum (Zeile aus einem `LocatorImpl`).
+  Xerces meldet einen falschen Wert doppelt (Facette, dann Attribut/Element) und prüft den Inhalt eines unzulässigen Kindes weiter;
+  .NET meldet beides einmal → `OoxmlSchemas.Feed` fasst zusammen und schweigt im Teilbaum eines `cvc-complex-type.2.4.a/d`.
+- .NET-Klone (`XNode` an neuen Eltern) verlieren die Zeileninfo, `XElement(XElement)` im Port behält sie → `MarkupCompatibility`
+  markiert die aus `mc:Choice`/`mc:Fallback` übernommenen Kopien (`Copied`), `PackageXml.line` gibt für sie null.
+- XSD-Zeichenklassen-Subtraktion `[\i-[:]]` (ODF-Schema) kann .NET-Regex direkt, Java braucht `[…&&[^:]]` (`Datatype.pattern`).
+- `XmlParser` meldete drei Fehler anders als .NET: nicht geschlossener Attributwert („There is an unclosed literal string.“),
+  Dateiende im Namen („Unexpected end of file while parsing Name has occurred.“), nicht deklariertes Präfix an der Position des Namens.
