@@ -23,6 +23,7 @@
     <module>reglet-pdf</module>
     <module>reglet-validation</module>
     <module>reglet</module>
+    <module>reglet-mcp</module>
   </modules>
 
   <properties>

@@ -111,7 +111,13 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   `MailMergeChecks`; 21 Datenquellen mit Grenzfällen ergeben dieselben Zeilen und Meldungen wie .NET (`tools/port/dotnet-ref/facade/`).
   Offen: die rund 30 Vorlagen-Fälle von `MailMergeChecks` (Repeat-Regionen, Bedingungen, Limits) und die formatübergreifenden
   Layout-Fälle von `FacadeChecks` (Farben, Bildskalierung, Tabellenbreiten, synthetische Schrift)
-- [ ] MCP
+- [x] MCP: `reglet-mcp` (JPMS `com.maganati.reglet.mcp`), Entscheidung Maik 2026-11-28: **eigenes JSON-RPC über stdio ohne
+  Abhängigkeiten** statt MCP-Java-SDK (`Json`, `McpServer` mit initialize/ping/tools/list/tools/call), Werkzeuge wie in .NET
+  (`DocumentTools`, `PathPolicy`, `DocumentText`, `MarkdownDocument`). Start:
+  `java -p <Modulpfad> -m com.maganati.reglet.mcp/com.maganati.reglet.mcp.McpServer [--root DIR]…`. Tests: `Reglet.Mcp.Tests`
+  vollständig (die stdio-Sitzung über Pipes im Prozess, zusätzlich einmal als echter Prozess geprüft). Eingabeschemas von Hand,
+  nicht byte-gleich zum .NET-SDK; Anfragen werden der Reihe nach beantwortet, `notifications/cancelled` bricht nichts ab
+- [ ] Startskript bzw. ausführbares JAR für `reglet-mcp`
 
 ## Werkzeuge (`tools/port/`)
 
