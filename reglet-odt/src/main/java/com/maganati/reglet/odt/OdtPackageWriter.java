@@ -1,6 +1,5 @@
 package com.maganati.reglet.odt;
 
-import com.maganati.reglet.internal.ZipTimestamp;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.InvalidXmlCharacterBehavior;
 import com.maganati.reglet.internal.PackagePath;
@@ -16,8 +15,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
-import java.util.zip.CRC32;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 /** Internal ODT package writer. Encapsulates ZIP order, compression and entry names with {@code java.util.zip}. */
@@ -128,20 +125,8 @@ final class OdtPackageWriter implements AutoCloseable {
     }
 
     private void writeRaw(String partName, byte[] content, boolean compress) {
-        ZipEntry entry = new ZipEntry(partName);
-        entry.setTimeLocal(ZipTimestamp.FIXED);
-        if (!compress) {
-            CRC32 crc = new CRC32();
-            crc.update(content);
-            entry.setMethod(ZipEntry.STORED);
-            entry.setSize(content.length);
-            entry.setCompressedSize(content.length);
-            entry.setCrc(crc.getValue());
-        }
         try {
-            archive.putNextEntry(entry);
-            archive.write(content);
-            archive.closeEntry();
+            OdtZip.write(archive, partName, content, compress);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

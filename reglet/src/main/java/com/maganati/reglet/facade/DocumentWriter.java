@@ -10,6 +10,7 @@ import com.maganati.reglet.docx.DocxWriteOptions;
 import com.maganati.reglet.html.HtmlDocumentWriter;
 import com.maganati.reglet.html.HtmlWriteOptions;
 import com.maganati.reglet.internal.Cancellation;
+import com.maganati.reglet.internal.WriterOutput;
 import com.maganati.reglet.odt.OdtDocumentWriter;
 import com.maganati.reglet.odt.OdtWriteOptions;
 import com.maganati.reglet.pdf.PdfDocumentWriter;
@@ -19,7 +20,6 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -49,7 +49,7 @@ public final class DocumentWriter {
         Path temporary = fullPath.resolveSibling("." + fullPath.getFileName() + "." + UUID.randomUUID().toString().replace("-", "").substring(0, 8) + ".tmp");
         OutputStream stream;
         try {
-            stream = Files.newOutputStream(temporary, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            stream = WriterOutput.create(temporary);
         } catch (IOException | UnsupportedOperationException | SecurityException exception) {
             throw new DocumentWriteException("The file '" + path + "' could not be opened.", exception);
         }

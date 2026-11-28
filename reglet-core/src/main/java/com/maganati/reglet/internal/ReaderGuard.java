@@ -15,6 +15,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.BufferUnderflowException;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -132,6 +135,14 @@ public final class ReaderGuard {
     /** Opens a ZIP entry such that at most {@link #MAX_DECODED_BYTES} are read. */
     public static InputStream openBounded(ZipReader.Entry entry) throws IOException {
         return new BoundedInputStream(entry.open(), MAX_DECODED_BYTES, entry.fullName());
+    }
+
+    /**
+     * Opens a file to read as a {@link FileInputStream}, so that it counts as seekable ({@code Files.newInputStream}
+     * returns a channel stream, which would get the lower limit for non-seekable input).
+     */
+    public static InputStream open(Path path) throws IOException {
+        return path.getFileSystem() == FileSystems.getDefault() ? new FileInputStream(path.toFile()) : Files.newInputStream(path);
     }
 
     /**

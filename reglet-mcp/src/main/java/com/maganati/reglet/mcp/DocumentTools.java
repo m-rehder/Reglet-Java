@@ -21,6 +21,8 @@ import com.maganati.reglet.docx.DocxWriteOptions;
 import com.maganati.reglet.facade.DocumentFormat;
 import com.maganati.reglet.facade.DocumentReader;
 import com.maganati.reglet.facade.DocumentWriter;
+import com.maganati.reglet.internal.ReaderGuard;
+import com.maganati.reglet.internal.WriterOutput;
 import com.maganati.reglet.odt.OdtWriteOptions;
 import com.maganati.reglet.pdf.PdfPageOperations;
 import com.maganati.reglet.validation.DocumentValidator;
@@ -34,7 +36,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -115,7 +116,7 @@ public final class DocumentTools {
     public String validateFile(String path) {
         Path input = paths.existing(path);
         ValidationReport report = guard(() -> {
-            try (InputStream stream = Files.newInputStream(input)) {
+            try (InputStream stream = ReaderGuard.open(input)) {
                 return new DocumentValidator().validate(stream);
             }
         });
@@ -135,7 +136,7 @@ public final class DocumentTools {
     public String readWorkbook(String path, int maxRows) {
         Path input = paths.existing(path);
         Workbook workbook = guard(() -> {
-            try (InputStream stream = Files.newInputStream(input)) {
+            try (InputStream stream = ReaderGuard.open(input)) {
                 return new XlsxWorkbookReader().read(stream);
             }
         });
@@ -238,7 +239,7 @@ public final class DocumentTools {
         List<InputStream> streams = new ArrayList<>();
         try {
             for (Path input : inputs) {
-                streams.add(guard(() -> Files.newInputStream(input)));
+                streams.add(guard(() -> ReaderGuard.open(input)));
             }
             writeFile(output, destination -> {
                 PdfPageOperations.merge(streams, destination);
@@ -262,7 +263,7 @@ public final class DocumentTools {
         Path output = paths.writable(outputPath, overwrite);
         List<Integer> list = pageList(pages);
         writeFile(output, destination -> {
-            try (InputStream source = Files.newInputStream(input)) {
+            try (InputStream source = ReaderGuard.open(input)) {
                 PdfPageOperations.extract(source, list, destination);
             }
             return WriteResult.EMPTY;
@@ -334,7 +335,7 @@ public final class DocumentTools {
         Path temporary = path.resolveSibling("." + path.getFileName() + "." + UUID.randomUUID().toString().replace("-", "").substring(0, 8) + ".tmp");
         try {
             WriteResult result;
-            try (OutputStream stream = guard(() -> Files.newOutputStream(temporary, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE))) {
+            try (OutputStream stream = guard(() -> WriterOutput.create(temporary))) {
                 result = guard(() -> write.to(stream));
             } catch (IOException exception) {
                 throw new McpException(exception.getMessage(), exception);

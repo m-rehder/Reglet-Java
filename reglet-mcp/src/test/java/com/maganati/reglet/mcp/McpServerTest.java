@@ -116,6 +116,19 @@ class McpServerTest {
         throwsMcp(() -> tools.createDocument("dangling.docx", "x", null, true), "outside");
         assertFalse(Files.exists(outside.resolve("created-through-link.docx")));
 
+        // Audit 2026-11-28: a link whose target runs through another link out of the root is refused too, for reading,
+        // writing and a dangling target.
+        Files.createDirectories(root.resolve("folder"));
+        Files.createSymbolicLink(root.resolve("folder/out"), Path.of("..", "..", outside.getFileName().toString()));
+        Files.createSymbolicLink(root.resolve("chain.docx"), Path.of("folder", "out", "secret.docx"));
+        Files.createSymbolicLink(root.resolve("chain-new.docx"), Path.of("folder", "out", "chained.docx"));
+        throwsMcp(() -> tools.readDocument("chain.docx", 100), "outside");
+        throwsMcp(() -> tools.createDocument("chain-new.docx", "x", null, true), "outside");
+        assertFalse(Files.exists(outside.resolve("chained.docx")));
+        Files.createSymbolicLink(root.resolve("loop-a"), root.resolve("loop-b"));
+        Files.createSymbolicLink(root.resolve("loop-b"), root.resolve("loop-a"));
+        throwsMcp(() -> tools.createDocument("loop-a", "x", null, true), "symbolic links");
+
         String[] values = {"01234", "+4930123", "-012", "0", "0.5", "-0.5", "1e3", " 5 ", "12,5", "NaN"};
         boolean[] numbers = {false, false, false, true, true, true, true, true, false, false};
         for (int index = 0; index < values.length; index++) {

@@ -1,6 +1,5 @@
 package com.maganati.reglet.odt;
 
-import com.maganati.reglet.internal.ZipTimestamp;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.internal.ReaderGuard;
 import com.maganati.reglet.internal.ZipReader;
@@ -21,12 +20,10 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.zip.CRC32;
 import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import java.util.zip.Inflater;
 import java.util.zip.InflaterInputStream;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
@@ -199,12 +196,12 @@ final class OdtEncryption {
         try (ZipOutputStream target = new ZipOutputStream(output)) {
             ZipReader.Entry mime = archive.entry("mimetype");
             if (mime != null) {
-                writeEntry(target, "mimetype", readEntry(mime), false);
+                OdtZip.write(target, "mimetype", readEntry(mime), false);
             }
 
             ByteArrayOutputStream manifestStream = new ByteArrayOutputStream();
             manifest.save(manifestStream);
-            writeEntry(target, "META-INF/manifest.xml", manifestStream.toByteArray(), true);
+            OdtZip.write(target, "META-INF/manifest.xml", manifestStream.toByteArray(), true);
 
             long decoded = 0;
             for (ZipReader.Entry entry : archive.entries()) {
@@ -216,7 +213,7 @@ final class OdtEncryption {
                 byte[] data = info != null ? decrypt(readEntry(entry), info, password) : readEntry(entry);
                 decoded += data.length;
                 ReaderGuard.checkDecodedLength(decoded, "The decrypted ODT package");
-                writeEntry(target, entry.fullName(), data, true);
+                OdtZip.write(target, entry.fullName(), data, true);
             }
         }
 
@@ -360,21 +357,5 @@ final class OdtEncryption {
 
     private static byte[] readEntry(ZipReader.Entry entry) throws IOException {
         return ReaderGuard.readBoundedBytes(entry, ReaderGuard.MAX_DECODED_BYTES);
-    }
-
-    private static void writeEntry(ZipOutputStream archive, String name, byte[] data, boolean compress) throws IOException {
-        ZipEntry entry = new ZipEntry(name);
-        entry.setTimeLocal(ZipTimestamp.FIXED);
-        if (!compress) {
-            CRC32 crc = new CRC32();
-            crc.update(data);
-            entry.setMethod(ZipEntry.STORED);
-            entry.setSize(data.length);
-            entry.setCompressedSize(data.length);
-            entry.setCrc(crc.getValue());
-        }
-        archive.putNextEntry(entry);
-        archive.write(data);
-        archive.closeEntry();
     }
 }

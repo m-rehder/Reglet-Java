@@ -8,6 +8,10 @@ import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.List;
 
@@ -25,6 +29,18 @@ public final class WriterOutput {
     }
 
     private WriterOutput() {}
+
+    /**
+     * Creates a new file to write as a {@link FileOutputStream}, so that the writers write it directly
+     * ({@code Files.newOutputStream} returns a channel stream, which would be buffered completely in memory).
+     */
+    public static OutputStream create(Path path) throws IOException {
+        if (path.getFileSystem() != FileSystems.getDefault()) {
+            return Files.newOutputStream(path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        }
+        Files.createFile(path);
+        return new FileOutputStream(path.toFile());
+    }
 
     public static WriteResult write(OutputStream output, Build build, List<WriteWarning> warnings, WriteOptions<?> options)
         throws IOException {

@@ -202,3 +202,10 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - XSD-Zeichenklassen-Subtraktion `[\i-[:]]` (ODF-Schema) kann .NET-Regex direkt, Java braucht `[…&&[^:]]` (`Datatype.pattern`).
 - `XmlParser` meldete drei Fehler anders als .NET: nicht geschlossener Attributwert („There is an unclosed literal string.“),
   Dateiende im Namen („Unexpected end of file while parsing Name has occurred.“), nicht deklariertes Präfix an der Position des Namens.
+- `Files.newOutputStream`/`newInputStream` liefern Channel-Streams, kein `FileOutputStream`/`FileInputStream`; die Writer puffern
+  sie dann komplett, die Reader geben ihnen die 256-MiB-Grenze. Pfade deshalb über `WriterOutput.create`/`ReaderGuard.open` öffnen.
+- `ConcurrentHashMap` als Intern-Tabelle (`XNamespace`/`XName`) wächst mit jedem fremden Namen; .NET hält sie schwach →
+  `WeakInterner` (Audit 2026-11-28).
+- Audit 2026-11-28, Abweichung von .NET: `PathPolicy` (MCP) löst den vorhandenen Pfadteil mit `toRealPath()` auf und folgt einem
+  Link-Ziel als Ganzes erneut; der C#-Code folgt nur dem letzten Glied und vergleicht unter macOS ohne Groß-/Kleinschreibung,
+  so führt eine Link-Kette (`a → sub/x`, `sub → ../außen`) aus der Wurzel. Dort noch nicht behoben.

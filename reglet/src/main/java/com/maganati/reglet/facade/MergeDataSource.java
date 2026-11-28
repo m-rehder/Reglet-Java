@@ -200,7 +200,7 @@ public final class MergeDataSource {
     /** Reads the rows of an Excel workbook file (xlsx). */
     public static List<Map<String, String>> fromExcelFile(Path path) throws IOException {
         Objects.requireNonNull(path, "path");
-        try (InputStream stream = Files.newInputStream(path)) {
+        try (InputStream stream = ReaderGuard.open(path)) {
             return fromExcel(stream);
         }
     }
@@ -316,7 +316,7 @@ public final class MergeDataSource {
     /** Reads a named rectangular range from an Excel workbook file. */
     public static List<Map<String, String>> fromExcelFile(Path path, String namedRange) throws IOException {
         Objects.requireNonNull(path, "path");
-        try (InputStream stream = Files.newInputStream(path)) {
+        try (InputStream stream = ReaderGuard.open(path)) {
             return fromExcel(stream, namedRange);
         }
     }

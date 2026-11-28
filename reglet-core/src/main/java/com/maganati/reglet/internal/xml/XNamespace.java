@@ -1,11 +1,13 @@
 package com.maganati.reglet.internal.xml;
 
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
 
-/** An XML namespace (C# {@code XNamespace}); instances are interned, so {@code ==} compares. Internal API. */
+/**
+ * An XML namespace (C# {@code XNamespace}); instances are interned, so {@code ==} compares. Namespaces and names are held
+ * weakly: one nobody uses any more is freed. Internal API.
+ */
 public final class XNamespace {
-    private static final ConcurrentHashMap<String, XNamespace> CACHE = new ConcurrentHashMap<>();
+    static final WeakInterner<XNamespace> CACHE = new WeakInterner<>();
 
     /** The empty namespace. */
     public static final XNamespace NONE = get("");
@@ -15,7 +17,7 @@ public final class XNamespace {
     public static final XNamespace XMLNS = get("http://www.w3.org/2000/xmlns/");
 
     private final String uri;
-    private final ConcurrentHashMap<String, XName> names = new ConcurrentHashMap<>();
+    final WeakInterner<XName> names = new WeakInterner<>();
 
     private XNamespace(String uri) {
         this.uri = uri;
@@ -24,7 +26,7 @@ public final class XNamespace {
     /** The namespace with the URI ({@code (XNamespace)"uri"}). */
     public static XNamespace get(String uri) {
         Objects.requireNonNull(uri, "uri");
-        return CACHE.computeIfAbsent(uri, XNamespace::new);
+        return CACHE.get(uri, XNamespace::new);
     }
 
     /** The URI of the namespace ({@code NamespaceName}). */
@@ -34,7 +36,7 @@ public final class XNamespace {
 
     /** The name in this namespace ({@code ns + "local"}). */
     public XName name(String localName) {
-        return names.computeIfAbsent(localName, local -> new XName(this, local));
+        return names.get(localName, local -> new XName(this, local));
     }
 
     @Override

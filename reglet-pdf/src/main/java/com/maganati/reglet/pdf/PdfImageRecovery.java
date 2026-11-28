@@ -12,10 +12,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.zip.CRC32;
 
 /** Recovers the image XObjects of a page as PNG or JPEG image blocks (ADR-0033). */
 final class PdfImageRecovery {
-    private static final long[] CRC_TABLE = buildCrcTable();
 
     private PdfImageRecovery() {}
 
@@ -107,18 +107,6 @@ final class PdfImageRecovery {
         return null;
     }
 
-    private static long[] buildCrcTable() {
-        long[] table = new long[256];
-        for (int n = 0; n < 256; n++) {
-            long c = n;
-            for (int k = 0; k < 8; k++) {
-                c = (c & 1) != 0 ? 0xEDB88320L ^ (c >>> 1) : c >>> 1;
-            }
-            table[n] = c;
-        }
-        return table;
-    }
-
     private static void writeInt(ByteArrayOutputStream output, long value) {
         output.write((int) (value >>> 24));
         output.write((int) (value >>> 16));
@@ -132,11 +120,9 @@ final class PdfImageRecovery {
         System.arraycopy(type.getBytes(StandardCharsets.US_ASCII), 0, typed, 0, 4);
         System.arraycopy(data, 0, typed, 4, data.length);
         output.writeBytes(typed);
-        long crc = 0xFFFFFFFFL;
-        for (byte b : typed) {
-            crc = CRC_TABLE[(int) ((crc ^ b) & 0xFF)] ^ (crc >>> 8);
-        }
-        writeInt(output, crc ^ 0xFFFFFFFFL);
+        CRC32 crc = new CRC32();
+        crc.update(typed);
+        writeInt(output, crc.getValue());
     }
 
     private static byte[] pngEncode(int width, int height, int components, byte[] samples, byte[] alpha) {

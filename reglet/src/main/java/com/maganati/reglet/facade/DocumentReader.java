@@ -6,13 +6,13 @@ import com.maganati.reglet.docx.DocxDocumentReader;
 import com.maganati.reglet.docx.DocxReadOptions;
 import com.maganati.reglet.html.HtmlDocumentReader;
 import com.maganati.reglet.internal.Cancellation;
+import com.maganati.reglet.internal.ReaderGuard;
 import com.maganati.reglet.odt.OdtDocumentReader;
 import com.maganati.reglet.odt.OdtReadOptions;
 import com.maganati.reglet.pdf.PdfDocumentReader;
 import com.maganati.reglet.pdf.PdfReadOptions;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
@@ -30,7 +30,7 @@ public final class DocumentReader {
         Objects.requireNonNull(path, "path");
         DocumentFormat format = formatFromPath(path.toString());
         Cancellation.check();
-        try (InputStream stream = Files.newInputStream(path)) {
+        try (InputStream stream = ReaderGuard.open(path)) {
             return dispatch(stream, format);
         }
     }

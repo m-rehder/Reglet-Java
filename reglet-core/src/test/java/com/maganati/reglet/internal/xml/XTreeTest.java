@@ -1,7 +1,9 @@
 package com.maganati.reglet.internal.xml;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
@@ -77,5 +79,24 @@ class XTreeTest {
             XmlException exception = assertThrows(XmlException.class, () -> XmlParser.parse(rejected, true, true));
             assertEquals(true, exception.getMessage().startsWith("The XML is nested deeper than 1024 levels."), exception.getMessage());
         }
+    }
+
+    /** Audit 2026-11-28: names from parsed documents are interned weakly, so foreign names do not keep memory forever. */
+    @Test
+    void namesNobodyUsesAreFreed() throws InterruptedException {
+        XNamespace namespace = XNamespace.get("urn:reglet:test:weak");
+        StringBuilder xml = new StringBuilder("<r xmlns='urn:reglet:test:weak'>");
+        for (int i = 0; i < 20_000; i++) {
+            xml.append("<n").append(i).append("/>");
+        }
+        XDocument document = XmlParser.parse(xml.append("</r>").toString().getBytes(StandardCharsets.UTF_8), true, true);
+        assertSame(document.root().elements().get(5).name(), XName.of("urn:reglet:test:weak", "n5"), "interned while in use");
+        assertTrue(namespace.names.size() > 20_000);
+        document = null;
+        for (int round = 0; round < 50 && namespace.names.size() > 100; round++) {
+            System.gc();
+            Thread.sleep(20);
+        }
+        assertTrue(namespace.names.size() <= 100, "left: " + namespace.names.size());
     }
 }

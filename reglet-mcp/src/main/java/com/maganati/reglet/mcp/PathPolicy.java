@@ -7,7 +7,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * The directories the server may read and write (ADR-0045): the {@code --root} arguments, or the working directory. Every
@@ -15,8 +14,6 @@ import java.util.Locale;
  * links, so that neither {@code ..} nor a link leads out.
  */
 public final class PathPolicy {
-    private static final boolean IGNORE_CASE = isCaseInsensitiveOs();
-
     private final List<Path> roots;
 
     /**
@@ -92,33 +89,46 @@ public final class PathPolicy {
         return real;
     }
 
-    /** The final target of a path whose parts may be symbolic links (missing parts stay as they are). */
+    /**
+     * The real path: the existing part through {@link Path#toRealPath} (every link on the way and the true letter case,
+     * as the OS sees them); a missing part stays as written, except that a dangling link is followed to its target.
+     */
     private static Path real(Path path) {
-        Path parent = path.getParent();
-        Path current = parent == null ? path : real(parent).resolve(path.getFileName());
+        return real(path, 0);
+    }
+
+    private static Path real(Path path, int hops) {
         try {
-            for (int hops = 0; hops < 40 && Files.isSymbolicLink(current); hops++) {
-                current = current.resolveSibling(Files.readSymbolicLink(current)).normalize();
+            if (Files.exists(path)) {
+                return path.toRealPath();
             }
+            Path parent = path.getParent();
+            if (parent == null) {
+                return path;
+            }
+            Path folder = real(parent, hops);
+            String name = path.getFileName().toString();
+            if (name.equals(".")) {
+                return folder;
+            }
+            if (name.equals("..")) {
+                return folder.getParent() != null ? folder.getParent() : folder;
+            }
+            Path current = folder.resolve(name);
+            if (!Files.isSymbolicLink(current)) {
+                return current;
+            }
+            if (hops >= 40) {
+                throw new McpException("'" + path + "' has too many levels of symbolic links.");
+            }
+            // The target is resolved again as a whole, so a link inside it is followed too.
+            return real(folder.resolve(Files.readSymbolicLink(current)), hops + 1);
         } catch (IOException | UnsupportedOperationException exception) {
-            // A link that cannot be resolved is checked as written.
+            throw new McpException("'" + path + "' cannot be resolved: " + exception.getMessage());
         }
-        return current;
     }
 
     private static boolean isInside(Path path, Path root) {
-        String text = path.toString();
-        String base = root.toString();
-        if (IGNORE_CASE) {
-            text = text.toLowerCase(Locale.ROOT);
-            base = base.toLowerCase(Locale.ROOT);
-        }
-        String separator = root.getFileSystem().getSeparator();
-        return text.equals(base) || text.startsWith(base.endsWith(separator) ? base : base + separator);
-    }
-
-    private static boolean isCaseInsensitiveOs() {
-        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
-        return os.startsWith("windows") || os.startsWith("mac");
+        return path.startsWith(root);
     }
 }
