@@ -1,0 +1,148 @@
+a.csv csv:
+  {City='London', Name='Ada'}
+  {City='New\nYork', Name='Grace'}
+  {City='x', Name=''}
+  {City=null, Name='last'}
+a.csv csv;:
+  {Name,City='Ada,London'}
+  {Name,City='Grace,New\nYork'}
+  {Name,City=',x'}
+  {Name,City='last'}
+a.json json:
+  {a='dup', b='{"c":[1,"]"]}', c='[]', d='false', e='-0.5E+2'}
+  {}
+a.xlsx xlsx:
+  {H1='', true='3.5'}
+  {H1='9', true=null}
+  {H1=null, true=null}
+a.xlsx xlsx R:
+  {H1=null, true='3.5'}
+  {H1='9', true=null}
+a.xlsx xlsx r:
+  {H1=null, true='3.5'}
+  {H1='9', true=null}
+a.xlsx xlsx One:
+a.xlsx xlsx Rev:
+  error data: The Excel range is reversed.
+a.xlsx xlsx NoBang:
+  error data: The Excel name must refer to one rectangular range on a sheet.
+a.xlsx xlsx none:
+  error data: Excel named range 'none' is missing or ambiguous.
+a.xml xml:
+  {id='1', m='deept', n='Bea', x='2'}
+  {}
+a.xml xml row:
+  {id='1', m='deept', n='Bea', x='2'}
+  {}
+b.csv csv:
+  {A;B;='1;2'}
+  {A;B;='q"x;'}
+b.csv csv;:
+  {A='1', B='2'}
+  {A='q"x', B=''}
+b.json json:
+  error data: The JSON data source must be an array of objects.
+b.xlsx xlsx:
+  error data: The Excel worksheet relationship is invalid.
+b.xlsx xlsx R:
+  error data: The Excel worksheet relationship is invalid.
+b.xlsx xlsx r:
+  error data: The Excel worksheet relationship is invalid.
+b.xlsx xlsx One:
+  error data: The Excel worksheet relationship is invalid.
+b.xlsx xlsx Rev:
+  error data: The Excel range is reversed.
+b.xlsx xlsx NoBang:
+  error data: The Excel name must refer to one rectangular range on a sheet.
+b.xlsx xlsx none:
+  error data: Excel named range 'none' is missing or ambiguous.
+b.xml xml:
+  {row=''}
+  {a='2'}
+b.xml xml row:
+  {a='1'}
+  {a='2'}
+c.csv csv:
+  error data: The CSV row has 3 fields, the header has 2.
+c.csv csv;:
+  {A,B='1,2,3'}
+c.json json:
+  error data: The JSON data source is not well formed.
+c.xlsx xlsx:
+  error data: The Excel file has no sheet.
+c.xlsx xlsx R:
+  error data: Excel named range 'R' is missing or ambiguous.
+c.xlsx xlsx r:
+  error data: Excel named range 'r' is missing or ambiguous.
+c.xlsx xlsx One:
+  error data: Excel named range 'One' is missing or ambiguous.
+c.xlsx xlsx Rev:
+  error data: Excel named range 'Rev' is missing or ambiguous.
+c.xlsx xlsx NoBang:
+  error data: Excel named range 'NoBang' is missing or ambiguous.
+c.xlsx xlsx none:
+  error data: Excel named range 'none' is missing or ambiguous.
+c.xml xml:
+  error data: The XML data source is not well formed.
+c.xml xml row:
+  error data: The XML data source is not well formed.
+d.csv csv:
+  {Name='z'}
+d.csv csv;:
+  {Name,Name,name='x,y,z'}
+d.json json:
+  error data: The JSON data source is not well formed.
+d.xlsx xlsx:
+  {H1='', true='3.5'}
+  {H1='9', true=null}
+  {H1=null, true=null}
+d.xlsx xlsx R:
+  {H1=null, true='3.5'}
+  {H1='9', true=null}
+d.xlsx xlsx r:
+  {H1=null, true='3.5'}
+  {H1='9', true=null}
+d.xlsx xlsx One:
+d.xlsx xlsx Rev:
+  error data: The Excel range is reversed.
+d.xlsx xlsx NoBang:
+  error data: The Excel name must refer to one rectangular range on a sheet.
+d.xlsx xlsx none:
+  error data: Excel named range 'none' is missing or ambiguous.
+d.xml xml:
+  error data: The XML data source is not well formed.
+d.xml xml row:
+  error data: The XML data source is not well formed.
+e.csv csv:
+e.csv csv;:
+e.json json:
+  error data: The JSON data source is not well formed.
+e.xlsx xlsx:
+  error data: The Excel file contains invalid XML.
+e.xlsx xlsx R:
+  error data: The Excel file contains invalid XML.
+e.xlsx xlsx r:
+  error data: The Excel file contains invalid XML.
+e.xlsx xlsx One:
+  error data: The Excel file contains invalid XML.
+e.xlsx xlsx Rev:
+  error data: The Excel range is reversed.
+e.xlsx xlsx NoBang:
+  error data: The Excel name must refer to one rectangular range on a sheet.
+e.xlsx xlsx none:
+  error data: Excel named range 'none' is missing or ambiguous.
+f.json json:
+f.xlsx xlsx:
+  error data: Central Directory corrupt.
+f.xlsx xlsx R:
+  error data: Central Directory corrupt.
+f.xlsx xlsx r:
+  error data: Central Directory corrupt.
+f.xlsx xlsx One:
+  error data: Central Directory corrupt.
+f.xlsx xlsx Rev:
+  error data: Central Directory corrupt.
+f.xlsx xlsx NoBang:
+  error data: Central Directory corrupt.
+f.xlsx xlsx none:
+  error data: Central Directory corrupt.

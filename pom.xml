@@ -22,6 +22,7 @@
     <module>reglet-hyphenation</module>
     <module>reglet-pdf</module>
     <module>reglet-validation</module>
+    <module>reglet</module>
   </modules>
 
   <properties>

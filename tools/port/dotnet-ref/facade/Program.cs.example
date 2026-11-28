@@ -1,0 +1,27 @@
+using Reglet;
+using var o = new StreamWriter(args[1]) { NewLine = "\n" };
+foreach (var file in Directory.GetFiles(args[0]).Order(StringComparer.Ordinal))
+{
+    var name = Path.GetFileName(file);
+    var calls = new List<(string, Func<IReadOnlyList<IReadOnlyDictionary<string, string?>>>)>();
+    switch (Path.GetExtension(file))
+    {
+        case ".csv": calls.Add(("csv", () => MergeDataSource.FromCsvFile(file))); calls.Add(("csv;", () => MergeDataSource.FromCsvFile(file, ';'))); break;
+        case ".xml": calls.Add(("xml", () => MergeDataSource.FromXmlFile(file))); calls.Add(("xml row", () => MergeDataSource.FromXmlFile(file, "row"))); break;
+        case ".json": calls.Add(("json", () => MergeDataSource.FromJsonFile(file))); break;
+        default:
+            calls.Add(("xlsx", () => MergeDataSource.FromExcelFile(file)));
+            foreach (var range in new[] { "R", "r", "One", "Rev", "NoBang", "none" }) calls.Add(("xlsx " + range, () => MergeDataSource.FromExcelFile(file, range)));
+            break;
+    }
+    foreach (var (label, call) in calls)
+    {
+        o.WriteLine($"{name} {label}:");
+        try
+        {
+            foreach (var row in call())
+                o.WriteLine("  {" + string.Join(", ", row.OrderBy(p => p.Key, StringComparer.OrdinalIgnoreCase).Select(p => p.Key + "=" + (p.Value is null ? "null" : "'" + p.Value.Replace("\n", "\\n") + "'"))) + "}");
+        }
+        catch (Exception e) { o.WriteLine("  error " + (e is InvalidDataException or System.IO.InvalidDataException ? "data" : e.GetType().Name) + ": " + e.Message); }
+    }
+}

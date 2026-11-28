@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.maganati</groupId>
+    <artifactId>reglet-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>reglet</artifactId>
+  <name>Reglet</name>
+  <description>Reglet: create, read and convert DOCX, ODT, PDF and HTML documents. The facade with the builder, DocumentWriter and DocumentReader.</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.maganati</groupId>
+      <artifactId>reglet-fonts</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.maganati</groupId>
+      <artifactId>reglet-docx</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.maganati</groupId>
+      <artifactId>reglet-odt</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.maganati</groupId>
+      <artifactId>reglet-html</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.maganati</groupId>
+      <artifactId>reglet-pdf</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+  </dependencies>
+</project>

@@ -54,6 +54,8 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 | `ToString("R")`, `XmlConvert.ToString(double)` | `NetFormat.roundTrip`, `NetFormat.xmlDouble` |
 | `bool?`, `double?`, `Length?` | `Boolean`, `Double`, `Length` (`null` = nicht gesetzt) |
 | `X509Certificate2` mit privatem Schlüssel (Signatur) | `X509Certificate` + `PrivateKey` (`DocxSignatureOptions(certificate, privateKey)`) |
+| `InvalidDataException` (Fassade, Datenquellen) | `IOException` (die Methoden lesen ohnehin und werfen `IOException`) |
+| `IReadOnlyDictionary<string,string?>` mit `OrdinalIgnoreCase` (Datenzeilen) | `TreeMap(String.CASE_INSENSITIVE_ORDER)`, unveränderlich; Reihenfolge alphabetisch statt Einfügereihenfolge (shortcut) |
 | `X509RevocationMode` | `boolean checkRevocation` (`NoCheck` = false, `Online` = true) |
 | `ref int nextRelationshipIndex` | `int[] next` (ein Element) |
 | `new Guid(bytes).ToString("B")`, `Guid.Parse` | `NetGuid` im DOCX-Modul (Byte-Reihenfolge wie .NET) |
@@ -103,7 +105,13 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - [x] Hyphenation: `reglet-hyphenation` (`HyphenationLanguages` in `com.maganati.reglet.hyphenation`, 24 hyph-utf8-Muster als Ressourcen,
   `THIRD-PARTY-NOTICES.md` im Modul). Alle Sprachen gegen .NET gleich (Musterzahl, Mindestlängen, Trennstellen von 25 Wörtern;
   `tools/port/dotnet-ref/hyphenation/`). Der PDF-Fall der C#-Checks liegt als `PdfHyphenationLanguagesTest` in `reglet-pdf`
-- [ ] Fassade, MCP
+- [x] Fassade: Modul `reglet` (JPMS `com.maganati.reglet`), Paket `com.maganati.reglet.facade` (das Paket `com.maganati.reglet` gehört core):
+  `DocumentWriter`, `DocumentReader`, `DocumentFormat` (`DOCX`…), `MailMerge.merge`, `MergeDataSource` (CSV, XML, JSON, xlsx samt
+  benanntem Bereich), `MergeJsonReader`. Tests: `MergeDataSourceChecks` vollständig, die Fassaden-Fälle von `FacadeChecks` und
+  `MailMergeChecks`; 21 Datenquellen mit Grenzfällen ergeben dieselben Zeilen und Meldungen wie .NET (`tools/port/dotnet-ref/facade/`).
+  Offen: die rund 30 Vorlagen-Fälle von `MailMergeChecks` (Repeat-Regionen, Bedingungen, Limits) und die formatübergreifenden
+  Layout-Fälle von `FacadeChecks` (Farben, Bildskalierung, Tabellenbreiten, synthetische Schrift)
+- [ ] MCP
 
 ## Werkzeuge (`tools/port/`)
 
