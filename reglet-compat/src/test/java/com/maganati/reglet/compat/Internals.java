@@ -36,6 +36,17 @@ final class Internals {
         }
     }
 
+    /** Reads a static field of a class (C# internal, Java private or package-private). */
+    static Object field(String className, String name) {
+        try {
+            java.lang.reflect.Field field = Class.forName(className).getDeclaredField(name);
+            field.setAccessible(true);
+            return field.get(null);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
     static byte[] resource(String name) {
         try (InputStream input = Internals.class.getResourceAsStream("/compat/" + name)) {
             if (input == null) {

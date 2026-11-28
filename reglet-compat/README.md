@@ -5,7 +5,7 @@ Produktionscode, nicht veröffentlicht. Die Tests laufen auf dem Classpath und e
 C#-Checks mit `InternalsVisibleTo`; package-private Klassen über `Internals.call` (Reflection). Tests, die nur ein
 Modul intern brauchen, liegen in dessen Testordner (z. B. `PdfFilterTest` in `reglet-pdf`).
 
-Helfer: `Packages` (TestPackages), `Lists` (TestLists), `PdfStreams`, `TestImages`, `SyntheticFont`
+Helfer: `DocumentComparer` (Tiefenvergleich per Reflection, Pfade mit den C#-Eigenschaftsnamen; die in C# `internal` Mitglieder sind ausgenommen), `Packages` (TestPackages), `Lists` (TestLists), `PdfStreams`, `TestImages`, `SyntheticFont`
 (SyntheticTrueTypeFont, dazu `pdfA()` = PdfAChecks.Font, `subset()` = SubsetChecks.BuildFont), `PackageValidators`
 (DocxPackageValidator, OdtPackageValidator), `RenderFixtures`, `Internals` (Reflection, Testzertifikat `cert.der`/`key.der`
 statt `CertificateRequest`), `Xml`.
@@ -29,7 +29,31 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | PdfFormChecks | PdfFormTest |
 | RevisionChecks | RevisionTest |
 | TableStyleChecks | TableStyleTest |
+| CoreModelChecks, EquationChecks | CoreModelAndEquationTest |
+| DiagnosticsReportChecks, HtmlPagedChecks | DiagnosticsReportAndHtmlPagedTest |
+| FieldChecks, PdfTemplateChecks | FieldsAndPdfTemplatesTest |
+| LineNumberChecks, DocxEncryptionChecks | LineNumbersAndDocxEncryptionTest |
+| MigraDocParityChecks, FigureIndexChecks | MigraDocAndIndexTest |
+| OdtEncryptionChecks, TemplateChecks, ListFormattingChecks | OdtEncryptionTemplatesListsTest |
+| PdfSignatureValidatorChecks | PdfSignatureValidatorTest (pyHanko, siehe unten) |
+| PdfTimestampChecks, PngDecoderChecks | reglet-pdf: PdfTimestampTest, PdfPngDecoderTest |
+| RoundTripChecks, SectionStartChecks | RoundTripAndSectionStartTest (mit DocumentComparer) |
+| TableFormattingChecks, SearchChecks | TableFormattingAndSearchTest |
+| TableOfContentsChecks, BarcodeChecks | ContentsAndBarcodeTest |
 | VisualRegressionChecks | nicht portiert: prüft nur den C#-Testhelfer ImageDiff und einen optionalen externen Renderer |
 
 Schon früher in den Modulen portiert: FacadeChecks, MailMergeChecks, MergeDataSourceChecks, ValidationChecks,
 HyphenationLanguagesChecks, die Paritätsdateien der Formate.
+
+## Unabhängige Prüfer (optional, wie in C#)
+
+- `REGLET_PYHANKO=<python mit pyhanko>`: `PdfSignatureValidatorTest` lässt eine B-T-Signatur und einen Dokumentzeitstempel von
+  pyHanko prüfen (lokale TSA aus pyHanko).
+- `REGLET_MSOFFCRYPTO=<python mit msoffcrypto-tool>`: `LineNumbersAndDocxEncryptionTest` lässt eine verschlüsselte DOCX von
+  msoffcrypto-tool entschlüsseln.
+
+Einrichtung: `uv venv .venv && uv pip install -p .venv pyhanko msoffcrypto-tool`. Ohne die Variablen werden die beiden Tests
+übersprungen. Geprüft am 2026-11-28: beide bestehen.
+
+Bewusste Abweichungen in einzelnen Tests: `limitsRegexTime` nutzt `(.*a){12}x` statt `(a+)+$` (das JDK 25 kürzt das klassische
+Muster ab); C#-Standardparameter (z. B. `QrErrorCorrection.Medium`) werden in Java ausdrücklich übergeben.
