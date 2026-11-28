@@ -71,7 +71,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 3. DOCX, ODT, HTML, XLSX
 4. PDF
 5. Validation, Hyphenation, Fassade, MCP
-6. Veröffentlichung auf Maven Central: vorher Maik Schritt für Schritt erklären, wie er den Namensraum `com.maganati` bestätigt (Konto auf central.sonatype.com, Namespace anlegen, Prüfcode als TXT-Eintrag im DNS von maganati.com bei manitu.de), dazu GPG-Signatur und Publishing-Plugin
+6. Veröffentlichung auf Maven Central (Build vorbereitet, Anleitung in `RELEASING.md`): vorher Maik Schritt für Schritt erklären, wie er den Namensraum `com.maganati` bestätigt (Konto auf central.sonatype.com, Namespace anlegen, Prüfcode als TXT-Eintrag im DNS von maganati.com bei manitu.de), dazu GPG-Signatur und Publishing-Plugin
 
 ## Stand
 
@@ -109,15 +109,18 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   `DocumentWriter`, `DocumentReader`, `DocumentFormat` (`DOCX`…), `MailMerge.merge`, `MergeDataSource` (CSV, XML, JSON, xlsx samt
   benanntem Bereich), `MergeJsonReader`. Tests: `MergeDataSourceChecks` vollständig, die Fassaden-Fälle von `FacadeChecks` und
   `MailMergeChecks`; 21 Datenquellen mit Grenzfällen ergeben dieselben Zeilen und Meldungen wie .NET (`tools/port/dotnet-ref/facade/`).
-  Offen: die rund 30 Vorlagen-Fälle von `MailMergeChecks` (Repeat-Regionen, Bedingungen, Limits) und die formatübergreifenden
-  Layout-Fälle von `FacadeChecks` (Farben, Bildskalierung, Tabellenbreiten, synthetische Schrift)
+  Nachgezogen: alle Vorlagen-Fälle von `MailMergeChecks` (`MailMergeTemplatesTest`, 28) und die formatübergreifenden Fälle von
+  `FacadeChecks` (`CrossFormatTest`: Überschriften, Farben, Bildskalierung, Tabellenbreiten, Warnungen, Limits, eingebettete Schrift).
+  Dabei gefunden: `DocumentTemplate.snapshotRows`/`TemplateRegionRow` kopierten Zeilen in eine `LinkedHashMap` und verloren den
+  Vergleich ohne Groß-/Kleinschreibung (Typprüfung fand `Amount` nicht unter `amount`); jetzt `DocumentTemplate.copyRow`.
+  Abweichung bleibt: Java kopiert die Zeilen bei der Übergabe, .NET hält das Wörterbuch des Aufrufers (spätere Änderungen wirken dort)
 - [x] MCP: `reglet-mcp` (JPMS `com.maganati.reglet.mcp`), Entscheidung Maik 2026-11-28: **eigenes JSON-RPC über stdio ohne
   Abhängigkeiten** statt MCP-Java-SDK (`Json`, `McpServer` mit initialize/ping/tools/list/tools/call), Werkzeuge wie in .NET
   (`DocumentTools`, `PathPolicy`, `DocumentText`, `MarkdownDocument`). Start:
   `java -p <Modulpfad> -m com.maganati.reglet.mcp/com.maganati.reglet.mcp.McpServer [--root DIR]…`. Tests: `Reglet.Mcp.Tests`
   vollständig (die stdio-Sitzung über Pipes im Prozess, zusätzlich einmal als echter Prozess geprüft). Eingabeschemas von Hand,
   nicht byte-gleich zum .NET-SDK; Anfragen werden der Reihe nach beantwortet, `notifications/cancelled` bricht nichts ab
-- [ ] Startskript bzw. ausführbares JAR für `reglet-mcp`
+- [x] Start von `reglet-mcp`: `tools/mcp-image.sh` baut mit `jlink` ein eigenständiges Abbild (≈ 39 MB, `reglet-mcp/target/reglet-mcp/bin/reglet-mcp`, kein installiertes Java nötig); Anleitung `reglet-mcp/README.md`. Kein Shade-/Assembly-JAR, weil diese Plugins offline nicht vorliegen und das Abbild ohnehin ohne JDK läuft
 
 ## Werkzeuge (`tools/port/`)
 

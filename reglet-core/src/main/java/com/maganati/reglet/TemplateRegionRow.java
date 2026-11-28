@@ -24,7 +24,7 @@ public final class TemplateRegionRow {
      */
     public TemplateRegionRow(Map<String, String> values, Map<String, ? extends List<TemplateRegionRow>> regions) {
         Objects.requireNonNull(values, "values");
-        this.values = Collections.unmodifiableMap(new LinkedHashMap<>(values));
+        this.values = DocumentTemplate.copyRow(values);
         Map<String, List<TemplateRegionRow>> children = new LinkedHashMap<>();
         if (regions != null) {
             for (Map.Entry<String, ? extends List<TemplateRegionRow>> entry : regions.entrySet()) {

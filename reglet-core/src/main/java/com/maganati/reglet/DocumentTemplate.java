@@ -21,9 +21,9 @@ import java.util.regex.Pattern;
  * a new template.
  */
 public final class DocumentTemplate {
-    /** Opening identifier of a placeholder ({@code {{}). */
+    /** Opening identifier of a placeholder (<code>&#123;&#123;</code>). */
     public static final String OPENING_DELIMITER = "{{";
-    /** Closing identifier of a placeholder ({@code }}}). */
+    /** Closing identifier of a placeholder (<code>&#125;&#125;</code>). */
     public static final String CLOSING_DELIMITER = "}}";
 
     private static final Pattern NUMBER = Pattern.compile("[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?");
@@ -311,10 +311,21 @@ public final class DocumentTemplate {
         return rows;
     }
 
+    /**
+     * Internal API: an unmodifiable copy of a data row that keeps the row's key comparison (a .NET dictionary keeps its
+     * comparer, so a case-insensitive row still finds {@code Amount} under {@code amount}).
+     */
+    public static Map<String, String> copyRow(Map<String, String> row) {
+        Map<String, String> copy = row instanceof java.util.SortedMap<String, String> sorted && sorted.comparator() != null
+            ? new java.util.TreeMap<>(sorted.comparator()) : new LinkedHashMap<>();
+        copy.putAll(row);
+        return Collections.unmodifiableMap(copy);
+    }
+
     private static List<Map<String, String>> snapshotRows(Collection<? extends Map<String, String>> rows) {
         List<Map<String, String>> snapshot = new ArrayList<>();
         for (Map<String, String> row : rows) {
-            snapshot.add(Collections.unmodifiableMap(new LinkedHashMap<>(Objects.requireNonNull(row, "row"))));
+            snapshot.add(copyRow(Objects.requireNonNull(row, "row")));
         }
         return Collections.unmodifiableList(snapshot);
     }
