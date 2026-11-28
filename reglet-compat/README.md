@@ -51,6 +51,15 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | PdfBandChecks | PdfBandTest |
 | PdfSignatureReaderChecks, PdfLongTermSignatureChecks | reglet-pdf: PdfSignatureReaderTest, PdfLongTermSignatureTest (Zertifikate aus `TestCertificates`) |
 | SubsetChecks | reglet-pdf: TrueTypeSubsetterTest |
+| BookmarkChecks | BookmarkTest |
+| CharacterFormattingChecks | CharacterFormattingTest (undefinierte Enum-Werte gibt es in Java nicht) |
+| CommentChecks | CommentTest |
+| MigraDocParity2Checks | MigraDocParity2Test |
+| NoteChecks | NoteTest |
+| PdfAChecks | PdfATest (veraPDF über `REGLET_VERAPDF`, siehe unten) |
+| PdfRewriterChecks, PdfEncryptionChecks | reglet-pdf: PdfRewriterTest, PdfEncryptionTest (AES-256-Testdatei `encryption/aes256-r6.pdf`) |
+| TemplateFidelityChecks | TemplateFidelityTest |
+| FidelityChecks | nicht portiert: ein Bericht ohne Prüfung (gibt immer 0 zurück), vergleicht mit LibreOffice und schreibt Dateien für Word |
 | VisualRegressionChecks | nicht portiert: prüft nur den C#-Testhelfer ImageDiff und einen optionalen externen Renderer |
 
 Schon früher in den Modulen portiert: FacadeChecks, MailMergeChecks, MergeDataSourceChecks, ValidationChecks,
@@ -62,9 +71,11 @@ HyphenationLanguagesChecks, die Paritätsdateien der Formate.
   pyHanko prüfen (lokale TSA aus pyHanko).
 - `REGLET_MSOFFCRYPTO=<python mit msoffcrypto-tool>`: `LineNumbersAndDocxEncryptionTest` lässt eine verschlüsselte DOCX von
   msoffcrypto-tool entschlüsseln.
+- `REGLET_VERAPDF=<veraPDF-Starter>` (z. B. `/opt/homebrew/bin/verapdf`): `PdfATest` lässt elf PDF/A-2b/3b-Proben
+  (geschrieben, mit Anmerkungen, extrahiert, zusammengefügt, umgeschrieben) von veraPDF prüfen.
 
-Einrichtung: `uv venv .venv && uv pip install -p .venv pyhanko msoffcrypto-tool`. Ohne die Variablen werden die beiden Tests
-übersprungen. Geprüft am 2026-11-28: beide bestehen.
+Einrichtung: `uv venv .venv && uv pip install -p .venv pyhanko msoffcrypto-tool`. Ohne die Variablen werden die Tests
+übersprungen. Geprüft am 2026-11-28: alle drei bestehen.
 
 Bewusste Abweichungen in einzelnen Tests: `limitsRegexTime` nutzt `(.*a){12}x` statt `(a+)+$` (das JDK 25 kürzt das klassische
 Muster ab); C#-Standardparameter (z. B. `QrErrorCorrection.Medium`) werden in Java ausdrücklich übergeben.
