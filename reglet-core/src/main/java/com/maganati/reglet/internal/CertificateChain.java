@@ -5,6 +5,7 @@ import java.security.cert.CertPathBuilder;
 import java.security.cert.CertStore;
 import java.security.cert.CollectionCertStoreParameters;
 import java.security.cert.PKIXBuilderParameters;
+import java.security.cert.PKIXCertPathBuilderResult;
 import java.security.cert.TrustAnchor;
 import java.security.cert.X509CertSelector;
 import java.security.cert.X509Certificate;
@@ -47,7 +48,9 @@ public final class CertificateChain {
             List<X509Certificate> store = new ArrayList<>(carried);
             store.add(certificate);
             parameters.addCertStore(CertStore.getInstance("Collection", new CollectionCertStoreParameters(store)));
-            CertPathBuilder.getInstance("PKIX").build(parameters);
+            PKIXCertPathBuilderResult result = (PKIXCertPathBuilderResult) CertPathBuilder.getInstance("PKIX").build(parameters);
+            // PKIX does not check the anchor's validity (.NET's X509Chain does): an expired root must not be trusted.
+            result.getTrustAnchor().getTrustedCert().checkValidity(time != null ? Date.from(time.toInstant()) : new Date());
             return true;
         } catch (GeneralSecurityException exception) {
             // shortcut: the JDK reports one reason, not the per-status list of .NET's X509Chain.

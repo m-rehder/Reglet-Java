@@ -8,7 +8,8 @@ Modul intern brauchen, liegen in dessen Testordner (z. B. `PdfFilterTest` in `re
 Helfer: `DocumentComparer` (Tiefenvergleich per Reflection, Pfade mit den C#-Eigenschaftsnamen; die in C# `internal` Mitglieder sind ausgenommen), `Packages` (TestPackages), `Lists` (TestLists), `PdfStreams`, `TestImages`, `SyntheticFont`
 (SyntheticTrueTypeFont, dazu `pdfA()` = PdfAChecks.Font, `subset()` = SubsetChecks.BuildFont), `PackageValidators`
 (DocxPackageValidator, OdtPackageValidator), `RenderFixtures`, `Internals` (Reflection, Testzertifikat `cert.der`/`key.der`
-statt `CertificateRequest`), `Xml`.
+statt `CertificateRequest`), `Xml`. In `reglet-pdf` baut `TestCertificates` selbstsignierte RSA-Zertifikate mit
+beliebigem Namen und Gültigkeitszeitraum über `PdfDer` (das JDK hat dafür keine öffentliche API).
 
 Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in Java zu `null` und damit zu
 `NullPointerException`; .NET-Wörterbücher, die der Aufrufer nach der Übergabe ändert, sind in Java Kopien.
@@ -40,6 +41,16 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | RoundTripChecks, SectionStartChecks | RoundTripAndSectionStartTest (mit DocumentComparer) |
 | TableFormattingChecks, SearchChecks | TableFormattingAndSearchTest |
 | TableOfContentsChecks, BarcodeChecks | ContentsAndBarcodeTest |
+| ChartChecks | ChartTest; NiceScale: reglet-pdf PdfChartPainterTest |
+| CorpusChecks, RoundTripCorpus, PreservationDiff | CorpusTest (Manifest `roundtrip/corpus.txt`, ein DynamicTest je Fall) |
+| DrawingShapeChecks | DrawingShapeTest |
+| EmbeddedObjectChecks | EmbeddedObjectTest |
+| FieldCalculationChecks | FieldCalculationTest |
+| HyperlinkChecks | HyperlinkTest |
+| ListNumberFormatChecks | ListNumberFormatTest |
+| PdfBandChecks | PdfBandTest |
+| PdfSignatureReaderChecks, PdfLongTermSignatureChecks | reglet-pdf: PdfSignatureReaderTest, PdfLongTermSignatureTest (Zertifikate aus `TestCertificates`) |
+| SubsetChecks | reglet-pdf: TrueTypeSubsetterTest |
 | VisualRegressionChecks | nicht portiert: prüft nur den C#-Testhelfer ImageDiff und einen optionalen externen Renderer |
 
 Schon früher in den Modulen portiert: FacadeChecks, MailMergeChecks, MergeDataSourceChecks, ValidationChecks,
