@@ -223,6 +223,10 @@ public final class XmlParser {
                 throw error("'" + attributeName + "' is a duplicate attribute name.");
             }
             if (name == XNamespace.XML.name("space")) {
+                if (!value.equals("preserve") && !value.equals("default")) {
+                    // As XmlReader: the only values are "default" and "preserve".
+                    throw new XmlException("'" + value + "' is an invalid xml:space value.", positions.get(i)[0], positions.get(i)[1]);
+                }
                 preserve = value.equals("preserve") || (!value.equals("default") && preserve);
             }
             XAttribute attribute = new XAttribute(name, value);

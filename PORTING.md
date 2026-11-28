@@ -122,6 +122,11 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   nicht byte-gleich zum .NET-SDK; Anfragen werden der Reihe nach beantwortet, `notifications/cancelled` bricht nichts ab
 - [x] C#-Kompatibilitätstests als JUnit: Modul `reglet-compat` (nur Tests, Classpath), Zuordnung in `reglet-compat/README.md`; Stand 2026-11-28: alle 126 Dateien (ohne Program, TestRunner, GoldenPaths; FidelityChecks und VisualRegressionChecks bewusst nicht, siehe README), ohne Abweichung (Golden-Dateien zeichengleich); dabei gefunden: `CertificateChain` prüfte die Gültigkeit des Vertrauensankers nicht, `XmlParser` zählte die Tiefe um eins anders als `XmlReader.Depth` (beides behoben)
 - [x] Start von `reglet-mcp`: `tools/mcp-image.sh` baut mit `jlink` ein eigenständiges Abbild (≈ 39 MB, `reglet-mcp/target/reglet-mcp/bin/reglet-mcp`, kein installiertes Java nötig); Anleitung `reglet-mcp/README.md`. Kein Shade-/Assembly-JAR, weil diese Plugins offline nicht vorliegen und das Abbild ohnehin ohne JDK läuft
+- [x] Beispiele: Modul `reglet-examples` (nicht veröffentlicht), die 45 Beispiele von `examples/Gallery` nur gegen die öffentliche API;
+  `GalleryTest` lässt die ganze Gallery im Build laufen (jede Datei validiert und zurückgelesen). Aufruf in `reglet-examples/README.md`.
+  Dabei gefunden: der Validator lehnte `xml:space` auf dem einfach typisierten `<t>` in `sharedStrings.xml` ab (Xerces), .NET erlaubt
+  `xml:space`/`xml:lang` auf jedem Element; und `XmlParser` nahm jeden `xml:space`-Wert an, `XmlReader` nur `default`/`preserve`
+  (beides behoben, Paritätsfälle `xlsx-xmlattr-*`). `examples/LivePreview` (Blazor im Browser) nicht portiert
 
 ## Werkzeuge (`tools/port/`)
 

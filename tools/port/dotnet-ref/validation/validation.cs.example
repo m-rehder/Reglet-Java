@@ -98,6 +98,17 @@ Save("docx-override.docx", Rewrite(docx, (name, text) => name == "[Content_Types
 Save("docx-case.docx", Zip(Entries(docx).Append(("WORD/Document.xml", Encoding.UTF8.GetBytes("<x/>")))));
 Save("docx-orphan.docx", Rewrite(docx, (_, text) => text, ("word/_rels/gone.xml.rels", "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>"), ("x.rels", "<a/>")));
 Save("xlsx-celltype.xlsx", Rewrite(WorkbookBytes(false), (name, text) => name == "xl/worksheets/sheet1.xml" ? text.Replace("t=\"s\"", "t=\"zz\"", StringComparison.Ordinal) : text));
+// xml:space and xml:lang are allowed on every element, also on SpreadsheetML's simple-typed <t>; other xml:* attributes are not.
+foreach (var (name, attributes) in new[]
+{
+    ("space", "xml:space=\"preserve\""), ("space-bogus", "xml:space=\"bogus\""), ("lang", "xml:lang=\"de\""), ("foo", "xml:foo=\"x\""),
+    ("other", "other=\"x\""), ("space-lang", "xml:space=\"preserve\" xml:lang=\"de\""),
+})
+{
+    Save($"xlsx-xmlattr-{name}.xlsx", Rewrite(WorkbookBytes(false), (part, text) => part == "xl/sharedStrings.xml" ? text.Replace("<t>x</t>", $"<t {attributes}>x</t>", StringComparison.Ordinal) : text));
+}
+Save("xlsx-xmlattr-si-space.xlsx", Rewrite(WorkbookBytes(false), (part, text) => part == "xl/sharedStrings.xml" ? text.Replace("<si>", "<si xml:space=\"preserve\">", StringComparison.Ordinal) : text));
+Save("xlsx-xmlattr-si-lang.xlsx", Rewrite(WorkbookBytes(false), (part, text) => part == "xl/sharedStrings.xml" ? text.Replace("<si>", "<si xml:lang=\"de\">", StringComparison.Ordinal) : text));
 
 // Markup compatibility.
 string Root(string text, string ignorable) => text

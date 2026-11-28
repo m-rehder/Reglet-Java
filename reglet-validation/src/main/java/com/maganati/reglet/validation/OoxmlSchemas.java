@@ -201,6 +201,10 @@ final class OoxmlSchemas {
                     String prefix = name.namespace() == XNamespace.XMLNS ? name.localName() : "";
                     prefixes.add(prefix);
                     handler.startPrefixMapping(prefix, attribute.value());
+                } else if (name.namespace() == XNamespace.XML && (name.localName().equals("lang") || name.localName().equals("space"))) {
+                    // .NET's validator allows xml:lang and xml:space on every element, also where the schema has a simple
+                    // type (SpreadsheetML <t xml:space="preserve">); a wrong xml:space value the parser already rejects.
+                    continue;
                 } else {
                     attributes.addAttribute(name.namespaceName(), name.localName(), qualified(element, name), "CDATA", attribute.value());
                 }

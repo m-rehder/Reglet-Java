@@ -425,5 +425,16 @@ Error [file]: The cross-reference data cannot be read (readers have to rebuild i
 Error [package]: The file is neither a ZIP package nor a PDF.
 === xlsx-celltype.xlsx XLSX
 Error xl/worksheets/sheet1.xml:1: The 't' attribute is invalid - The value 'zz' is invalid according to its datatype 'http://schemas.openxmlformats.org/spreadsheetml/2006/main:ST_CellType' - The Enumeration constraint failed.
+=== xlsx-xmlattr-foo.xlsx XLSX
+Error xl/sharedStrings.xml:1: The 'http://www.w3.org/XML/1998/namespace:foo' attribute is not declared.
+=== xlsx-xmlattr-lang.xlsx XLSX
+=== xlsx-xmlattr-other.xlsx XLSX
+Error xl/sharedStrings.xml:1: The 'other' attribute is not declared.
+=== xlsx-xmlattr-si-lang.xlsx XLSX
+=== xlsx-xmlattr-si-space.xlsx XLSX
+=== xlsx-xmlattr-space-bogus.xlsx XLSX
+Error xl/sharedStrings.xml:1: The XML is not well-formed: 'bogus' is an invalid xml:space value. Line 1, position 143.
+=== xlsx-xmlattr-space-lang.xlsx XLSX
+=== xlsx-xmlattr-space.xlsx XLSX
 === zip.bin ZIP
 Error [package]: The ZIP container is neither an Office Open XML package ([Content_Types].xml) nor an ODF package (mimetype).

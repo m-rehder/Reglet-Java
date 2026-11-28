@@ -41,6 +41,7 @@
     <module>reglet-validation</module>
     <module>reglet</module>
     <module>reglet-mcp</module>
+    <module>reglet-examples</module>
     <module>reglet-compat</module>
   </modules>
 
