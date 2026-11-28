@@ -36,6 +36,32 @@ final class Internals {
         }
     }
 
+    /** Creates an instance of a package-private class through its constructor with this many arguments. */
+    static Object construct(String className, Object... arguments) {
+        try {
+            for (java.lang.reflect.Constructor<?> candidate : Class.forName(className).getDeclaredConstructors()) {
+                if (candidate.getParameterCount() == arguments.length) {
+                    candidate.setAccessible(true);
+                    return candidate.newInstance(arguments);
+                }
+            }
+            throw new IllegalArgumentException("No constructor " + className + " with " + arguments.length + " arguments");
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    /** Calls a parameterless method (a record accessor, for example) of an instance of a package-private class. */
+    static Object get(Object instance, String method) {
+        try {
+            Method accessor = instance.getClass().getDeclaredMethod(method);
+            accessor.setAccessible(true);
+            return accessor.invoke(instance);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
     /** Reads a static field of a class (C# internal, Java private or package-private). */
     static Object field(String className, String name) {
         try {
