@@ -149,6 +149,8 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   erzeugen (dotnet 10 ist installiert).
 - `XDocument.Load(XmlReader)` behält Leerraum, `XElement.Parse(string)` verwirft ihn (`<b> </b>` → `<b></b>`, nicht `<b />`).
   Deshalb `XmlParser.parse(…, preserveWhitespace, …)` und das Flag „leerer Inhalt“ im `XElement`.
+- `ReaderGuard.MaxXmlDepth` prüft `XmlReader.Depth`: die Wurzel hat Tiefe 0, Text, Leerraum, Kommentare, CDATA und PIs liegen eine Ebene
+  unter ihrem Element. 1025 leere Ebenen gehen, 1025 mit Text nicht (`XTreeTest.limitsDepthLikeXmlReader`, mit .NET 10 gemessen).
 - `XElement.toString()` ist immer unformatiert; .NET rückt bei `ToString()` ohne Option ein (shortcut im Code).
 - .NET-Referenzprogramme immer mit `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` laufen lassen: `$"{x:R}"` formatiert sonst in der
   Systemkultur (de-DE → `42,519…`) und die Referenz ist falsch.
