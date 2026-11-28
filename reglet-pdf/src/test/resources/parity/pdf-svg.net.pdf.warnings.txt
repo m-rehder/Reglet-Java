@@ -1,0 +1,18 @@
+SVG: the style sheet group '@media print' is not applied.
+SVG: gradients on <rect> are not supported.
+SVG: a mask that needs unsupported content is not applied.
+SVG: the color 'gold' is not supported.
+SVG: the element <foreignObject> is not drawn.
+SVG: the filter 'url(#blur)' is not applied.
+SVG: the style sheet group '@media print' is not applied.
+SVG: gradients on <rect> are not supported.
+SVG: a mask that needs unsupported content is not applied.
+SVG: the color 'gold' is not supported.
+SVG: the element <foreignObject> is not drawn.
+SVG: the filter 'url(#blur)' is not applied.
+SVG: the style sheet group '@media print' is not applied.
+SVG: gradients on <rect> are not supported.
+SVG: a mask that needs unsupported content is not applied.
+SVG: the color 'gold' is not supported.
+SVG: the element <foreignObject> is not drawn.
+SVG: the filter 'url(#blur)' is not applied.

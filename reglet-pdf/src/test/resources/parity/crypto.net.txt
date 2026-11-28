@@ -1,0 +1,4 @@
+signed-net.pdf field=Signature1 sub=adbe.pkcs7.detached ts=False valid=True trusted=True whole=True name=Maik reason=Test time= problems= chain=
+signed-pades-net.pdf field=Signature1 sub=ETSI.CAdES.detached ts=False valid=True trusted=True whole=False name=Maik reason= time=2026-11-28T12:00:00.0000000+00:00 problems= chain=
+timestamp-net.pdf field=Signature1 sub=ETSI.CAdES.detached ts=False valid=True trusted=True whole=False name=Maik reason= time=2026-11-28T12:00:00.0000000+00:00 problems= chain=
+timestamp-net.pdf field=Timestamp1 sub=ETSI.RFC3161 ts=True valid=True trusted=True whole=True name= reason= time=2026-11-28T12:00:00.0000000+00:00 problems= chain=

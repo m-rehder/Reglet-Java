@@ -1,0 +1,34 @@
+using System.Text;
+using Reglet;
+
+// args: <parity folder> ; reads pdf-sample.net.pdf, pdf-fonts.net.pdf and read-lo-sample.pdf and writes ops-*.net.pdf
+// (extract, merge, rewrite with new metadata) and ops-inspect.net.txt.
+var dir = args[0];
+byte[] Read(string name) => File.ReadAllBytes(Path.Combine(dir, name));
+void Save(string name, Action<Stream> write)
+{
+    using var output = new MemoryStream();
+    write(output);
+    File.WriteAllBytes(Path.Combine(dir, name), output.ToArray());
+}
+var sample = Read("pdf-sample.net.pdf");
+var fonts = Read("pdf-fonts.net.pdf");
+var lo = Read("read-lo-sample.pdf");
+Save("ops-extract.net.pdf", o => PdfPageOperations.Extract(new MemoryStream(sample), 2, 3, o));
+Save("ops-pick.net.pdf", o => PdfPageOperations.Extract(new MemoryStream(lo), [2, 1, 2], o));
+Save("ops-merge.net.pdf", o => PdfPageOperations.Merge([new MemoryStream(sample), new MemoryStream(fonts), new MemoryStream(lo)], o));
+Save("ops-rewrite.net.pdf", o => PdfRewriter.Rewrite(new MemoryStream(fonts), o,
+    new DocumentMetadata { Title = "Neu", Author = "Jemand", Language = "de-DE", Created = new DateTimeOffset(2026, 11, 28, 8, 0, 0, TimeSpan.Zero) }));
+Save("ops-plain.net.pdf", o => PdfRewriter.Rewrite(new MemoryStream(lo), o));
+var text = new StringBuilder();
+foreach (var name in new[] { "pdf-sample.net.pdf", "pdf-fonts.net.pdf", "pdf-svg.net.pdf", "read-lo-sample.pdf", "read-lo-word-like.pdf" })
+{
+    foreach (var page in PdfInspection.Read(new MemoryStream(Read(name))).Pages)
+    {
+        text.Append(FormattableString.Invariant($"{name} {page.Width:R} {page.Height:R}"));
+        foreach (var f in page.Fonts) text.Append($" F:{f.BaseName}/{f.Subtype}/{f.IsEmbedded}/{f.IsSubset}");
+        foreach (var i in page.Images) text.Append($" I:{i.PixelWidth}x{i.PixelHeight}");
+        text.Append('\n');
+    }
+}
+File.WriteAllText(Path.Combine(dir, "ops-inspect.net.txt"), text.ToString(), new UTF8Encoding(false));

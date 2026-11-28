@@ -46,6 +46,7 @@ import com.maganati.reglet.internal.Cancellation;
 import com.maganati.reglet.internal.DocumentLimits;
 import com.maganati.reglet.internal.ImageGuard;
 import com.maganati.reglet.internal.NetFormat;
+import com.maganati.reglet.internal.NetText;
 import com.maganati.reglet.internal.ReaderGuard;
 import com.maganati.reglet.internal.TableScan;
 import com.maganati.reglet.internal.UnsupportedFeatureHandler;
@@ -137,48 +138,8 @@ final class HtmlBuilder {
         }
     }
 
-    /**
-     * {@code WebUtility.HtmlEncode}: {@code < > & " '} as references ({@code '} as {@code &#39;}), U+00A0–U+00FF and
-     * supplementary characters as numeric references, a lone surrogate as U+FFFD.
-     */
     static String escape(String text) {
-        StringBuilder builder = null;
-        for (int index = 0; index < text.length(); index++) {
-            char c = text.charAt(index);
-            String replacement = switch (c) {
-                case '<' -> "&lt;";
-                case '>' -> "&gt;";
-                case '"' -> "&quot;";
-                case '\'' -> "&#39;";
-                case '&' -> "&amp;";
-                default -> null;
-            };
-            if (replacement == null && c >= 160 && c < 256) {
-                replacement = "&#" + (int) c + ";";
-            } else if (replacement == null && Character.isSurrogate(c)) {
-                if (Character.isHighSurrogate(c) && index + 1 < text.length() && Character.isLowSurrogate(text.charAt(index + 1))) {
-                    replacement = "&#" + Character.toCodePoint(c, text.charAt(index + 1)) + ";";
-                    if (builder == null) {
-                        builder = new StringBuilder(text.length() + 16).append(text, 0, index);
-                    }
-                    builder.append(replacement);
-                    index++;
-                    continue;
-                }
-                replacement = "�";
-            }
-            if (replacement != null && builder == null) {
-                builder = new StringBuilder(text.length() + 16).append(text, 0, index);
-            }
-            if (builder != null) {
-                if (replacement != null) {
-                    builder.append(replacement);
-                } else {
-                    builder.append(c);
-                }
-            }
-        }
-        return builder == null ? text : builder.toString();
+        return NetText.htmlEncode(text);
     }
 
     private static String css(Color color) {

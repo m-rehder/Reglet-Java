@@ -1,0 +1,63 @@
+using System.Formats.Asn1;
+using System.Security.Cryptography;
+using System.Security.Cryptography.Pkcs;
+using System.Security.Cryptography.X509Certificates;
+using Reglet;
+
+// args: <parity folder> <folder with signer.pfx> make  → signed-*.net.pdf, timestamp-net.pdf, enc-net.pdf
+//       <parity folder> <folder with signer.pfx> <folder with *-java.pdf>  → prints how .NET reads the Java files
+var dir = args[0];
+var cert = X509CertificateLoader.LoadPkcs12FromFile(Path.Combine(args[1], "signer.pfx"), "test");
+// A test time-stamp authority: TSTInfo for the request's imprint at a fixed time, signed with the test key.
+byte[] Respond(byte[] request)
+{
+    Rfc3161TimestampRequest.TryDecode(request, out var parsed, out _);
+    var info = new Rfc3161TimestampTokenInfo(new Oid("1.2.3.4"), parsed.HashAlgorithmId, parsed.GetMessageHash(), new byte[] { 7 },
+        new DateTimeOffset(2026, 11, 28, 12, 0, 0, TimeSpan.Zero));
+    var cms = new SignedCms(new ContentInfo(new Oid("1.2.840.113549.1.9.16.1.4"), info.Encode()));
+    cms.ComputeSignature(new CmsSigner(cert) { DigestAlgorithm = new Oid("2.16.840.1.101.3.4.2.1") });
+    var writer = new AsnWriter(AsnEncodingRules.DER);
+    using (writer.PushSequence())
+    {
+        using (writer.PushSequence()) writer.WriteInteger(0);
+        writer.WriteEncodedValue(cms.Encode());
+    }
+    return writer.Encode();
+}
+var doc = new PortableDocument(new DocumentMetadata { Title = "Signiert" }, new[] { new Section(new Paragraph(new TextRun("Signiertes Dokument"))) });
+byte[] Write(PdfWriteOptions options)
+{
+    using var output = new MemoryStream();
+    new PdfDocumentWriter().WriteAsync(doc, output, options).Wait();
+    return output.ToArray();
+}
+void Print(string name, byte[] pdf)
+{
+    foreach (var s in PdfSignatureReader.Read(pdf, new PdfSignatureReadOptions { TrustedRoots = [cert] }))
+        Console.WriteLine($"{name} field={s.FieldName} sub={s.SubFilter} ts={s.IsDocumentTimestamp} valid={s.IsValid} trusted={s.IsTrusted} whole={s.CoversWholeFile} "
+            + $"name={s.SignerName} reason={s.Reason} time={s.TimestampTime?.ToString("O")} problems={string.Join(" | ", s.Problems)} chain={string.Join(" | ", s.ChainProblems)}");
+}
+if (args[2] == "make")
+{
+    var signature = new PdfSignatureOptions(cert) { Name = "Maik", Reason = "Test", Location = "Berlin" };
+    File.WriteAllBytes(Path.Combine(dir, "signed-net.pdf"), Write(new PdfWriteOptions { Signature = signature }));
+    var pades = Write(new PdfWriteOptions { Signature = new PdfSignatureOptions(cert) { Name = "Maik", Pades = true,
+        Timestamp = new PdfTimestampOptions { Responder = Respond }, LongTermValidation = new PdfValidationData { Certificates = [cert] } } });
+    File.WriteAllBytes(Path.Combine(dir, "signed-pades-net.pdf"), pades);
+    using (var stamped = new MemoryStream())
+    {
+        PdfDocumentTimestamp.Add(new MemoryStream(pades), stamped, new PdfTimestampOptions { Responder = Respond });
+        File.WriteAllBytes(Path.Combine(dir, "timestamp-net.pdf"), stamped.ToArray());
+    }
+    File.WriteAllBytes(Path.Combine(dir, "enc-net.pdf"), Write(new PdfWriteOptions { Encryption = new PdfEncryptionOptions { UserPassword = "geheim" } }));
+    foreach (var name in new[] { "signed-net.pdf", "signed-pades-net.pdf", "timestamp-net.pdf" }) Print(name, File.ReadAllBytes(Path.Combine(dir, name)));
+    return;
+}
+foreach (var file in Directory.GetFiles(args[2], "*-java.pdf").OrderBy(f => f, StringComparer.Ordinal))
+{
+    var name = Path.GetFileName(file);
+    if (name.StartsWith("enc-"))
+        Console.WriteLine($"{name} text={string.Join("|", new PdfDocumentReader().ReadPageTexts(new MemoryStream(File.ReadAllBytes(file)), new PdfReadOptions { Password = "geheim" }))}");
+    else
+        Print(name, File.ReadAllBytes(file));
+}

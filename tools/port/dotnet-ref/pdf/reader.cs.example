@@ -1,0 +1,33 @@
+using System.Text;
+using Reglet;
+
+// args: <folder with the .pdf files> ; writes <name>.net.txt next to each: warnings and HTML of a plain read,
+// warnings and HTML with structure and formula recovery, the page texts and the annotations.
+var dir = args[0];
+foreach (var file in Directory.GetFiles(dir, "*.pdf").OrderBy(f => f, StringComparer.Ordinal))
+{
+    var bytes = File.ReadAllBytes(file);
+    using var dump = new StreamWriter(file + ".net.txt", false, new UTF8Encoding(false));
+    var reader = new PdfDocumentReader();
+    var plain = reader.Read(new MemoryStream(bytes));
+    foreach (var w in plain.Warnings) dump.Write("!!! " + w.Message + "\n");
+    using (var html = new MemoryStream())
+    {
+        new HtmlDocumentWriter().WriteAsync(plain.Document, html).Wait();
+        dump.Write("=== html\n" + Convert.ToBase64String(html.ToArray()) + "\n");
+    }
+    var recovered = reader.Read(new MemoryStream(bytes), new PdfReadOptions { RecoverStructure = true, RecoverFormulas = true });
+    foreach (var w in recovered.Warnings) dump.Write("??? " + w.Message + "\n");
+    using (var html = new MemoryStream())
+    {
+        new HtmlDocumentWriter().WriteAsync(recovered.Document, html).Wait();
+        dump.Write("=== recovered\n" + Convert.ToBase64String(html.ToArray()) + "\n");
+    }
+    dump.Write("=== pages\n" + Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Join("\u001E", reader.ReadPageTexts(new MemoryStream(bytes))))) + "\n");
+    foreach (var a in reader.ReadAnnotations(new MemoryStream(bytes)))
+    {
+        dump.Write(FormattableString.Invariant($"@@@ {a.Kind} {a.Page} {a.X:R} {a.Y:R} {a.Width:R} {a.Height:R} {a.Content} | {a.Author} | {a.Subject} | {a.Color} | {a.Icon}").Replace("\n", "\\n") + "\n");
+    }
+    var meta = plain.Document.Metadata;
+    dump.Write($"=== meta\n{meta.Title}|{meta.Author}|{meta.Subject}|{meta.Creator}|{string.Join(",", meta.Keywords ?? [])}|{meta.Created?.ToString("O")}|{string.Join(",", (meta.CustomProperties ?? new Dictionary<string, string>()).Select(p => p.Key + "=" + p.Value))}\n");
+}

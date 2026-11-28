@@ -1,0 +1,50 @@
+using Reglet;
+
+// Embedded TrueType fonts (Arial from macOS): subsetting, kerning, ligatures, Arabic and Hebrew shaping and bidi,
+// PDF/A-2b, annotations and viewer settings. Usage: dotnet run -- <out.pdf>
+var fonts = FontCollection.Empty
+    .Add("Arial", FontFace.LoadFile("/System/Library/Fonts/Supplemental/Arial.ttf"), false, false)
+    .Add("Arial", FontFace.LoadFile("/System/Library/Fonts/Supplemental/Arial Bold.ttf"), true, false)
+    .Add("Times", FontFace.LoadFile("/System/Library/Fonts/Supplemental/Times New Roman.ttf"), false, false)
+    .AddDefault(FontFace.LoadFile("/System/Library/Fonts/Supplemental/Arial.ttf"));
+var doc = new PortableDocument(
+    new DocumentMetadata { Title = "Schriften", Author = "Maik", Language = "de-DE", Created = new DateTimeOffset(2026, 11, 27, 12, 0, 0, TimeSpan.Zero) },
+    new[]
+    {
+        new Section(new Block[]
+        {
+            new Heading(HeadingLevel.Level1, new TextRun("Eingebettete Schrift")),
+            new Paragraph(new Inline[] { new TextRun("AVAT To Wa Ye fi fl ffi – „Anführung“ ") { FontFamily = "Arial" }, new TextRun("fett AV") { FontFamily = "Arial", Bold = true }, new TextRun(" kursiv") { FontFamily = "Arial", Italic = true } }),
+            new Paragraph(new Inline[] { new TextRun("Times fi fl office AV To") { FontFamily = "Times", FontSize = Length.FromPoints(14) } }),
+            new Paragraph(new TextRun("مرحبا بالعالم (١٢٣) سلام") { FontFamily = "Arial" }) { Style = new ParagraphStyle { RightToLeft = true } },
+            new Paragraph(new TextRun("Hebräisch: שלום עולם [1] und weiter") { FontFamily = "Arial" }),
+            new Paragraph(new TextRun("Blocksatz ist ein Absatz mit vielen Wörtern, der über mehrere Zeilen läuft und dabei die Zwischenräume gleichmäßig verteilt, bis die Zeile voll ist.") { FontFamily = "Arial" }) { Style = new ParagraphStyle { Alignment = TextAlignment.Justify } },
+            new Paragraph(new TextRun("Ohne Schriftfamilie: Standardschrift aus AddDefault.")),
+            new TableBlock(new[] { new TableRow(new TableCell("Zelle eins"), new TableCell("Zelle zwei mit längerem Text")) { IsHeader = true }, new TableRow(new TableCell("a"), new TableCell("b")) }),
+        }),
+    });
+var options = new PdfWriteOptions
+{
+    FontCollection = fonts,
+    PdfA = PdfAConformance.PdfA2b,
+    ViewerPreferences = PdfViewerPreferences.FitWindow | PdfViewerPreferences.CenterWindow,
+    PageLayout = PdfPageLayout.TwoColumnLeft,
+    PageMode = PdfPageMode.UseOutlines,
+    Annotations = new[]
+    {
+        new PdfAnnotation { Kind = PdfAnnotationKind.Text, Page = 1, X = 100, Y = 700, Content = "Notiz", Author = "Maik", Icon = "Comment" },
+        new PdfAnnotation { Kind = PdfAnnotationKind.Highlight, Page = 1, X = 72, Y = 650, Width = 200, Height = 14, Color = Color.FromHex("FFFF00") },
+        new PdfAnnotation { Kind = PdfAnnotationKind.FreeText, Page = 1, X = 300, Y = 500, Width = 150, Height = 40, Content = "Freitext\nzweite Zeile" },
+        new PdfAnnotation { Kind = PdfAnnotationKind.Stamp, Page = 2, X = 10, Y = 10, Icon = "Approved" },
+    },
+};
+using var output = new MemoryStream();
+var result = new PdfDocumentWriter().WriteAsync(doc, output, options).Result;
+File.WriteAllBytes(args[0], output.ToArray());
+File.WriteAllLines(args[0] + ".warnings.txt", result.Warnings.Select(w => w.Message));
+using (var html = new MemoryStream())
+{
+    var htmlResult = new PdfDocumentWriter().WriteHtmlAsync(doc, html, options, new PdfHtmlOptions { Output = HtmlOutput.Fragment, ClassPrefix = "x-" }).Result;
+    File.WriteAllBytes(args[0] + ".html", html.ToArray());
+    File.WriteAllLines(args[0] + ".html.warnings.txt", htmlResult.Warnings.Select(w => w.Message));
+}

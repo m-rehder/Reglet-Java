@@ -1,0 +1,20 @@
+using Reglet;
+
+// The SVG converter: reglet-pdf/src/test/resources/parity/sample.svg as a block image, inside a table cell and floating.
+// Usage: dotnet run -- <sample.svg> <out.pdf>
+var svg = File.ReadAllBytes(args[0]);
+var doc = new PortableDocument(new DocumentMetadata { Title = "SVG" }, new[]
+{
+    new Section(new Block[]
+    {
+        new Paragraph(new TextRun("SVG als Block:")),
+        new ImageBlock(svg, ImageMediaType.Svg) { AltText = "Zeichnung" },
+        new TableBlock(new[] { new TableRow(new TableCell(new ImageBlock(svg, ImageMediaType.Svg) { Width = Length.FromPoints(150), Height = Length.FromPoints(112.5) }), new TableCell("Zelle")) }),
+        new ImageBlock(svg, ImageMediaType.Svg) { Width = Length.FromPoints(100), Height = Length.FromPoints(75), Wrap = ImageWrap.Square },
+        new Paragraph(new TextRun("Text neben dem schwebenden SVG, der ein wenig länger ist, damit er umbricht und neben dem Bild fließt.")),
+    }),
+});
+using var output = new MemoryStream();
+var result = new PdfDocumentWriter().WriteAsync(doc, output).Result;
+File.WriteAllBytes(args[1], output.ToArray());
+File.WriteAllLines(args[1] + ".warnings.txt", result.Warnings.Select(w => w.Message));

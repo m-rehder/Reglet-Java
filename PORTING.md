@@ -89,7 +89,12 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   (`3e74158`, seit `3b7588f` nur PDF geändert): zwei Writer-Beispiele byte-gleich (10 und 12 Teile), vier Lese-Fälle gleich (Warnungen, HTML,
   Paket nach Text- und Metadatenänderung; zwei davon echte LibreOffice-Dateien), zwei Vorlagen gleich (Reglet und LibreOffice),
   Verschlüsselung und Signatur über Kreuz. Referenzprogramme in `tools/port/dotnet-ref/odt/`
-- [ ] PDF
+- [x] PDF: `reglet-pdf` (Layout und Writer mit Standard- und eingebetteten Schriften inkl. Shaping, SVG, Bilder, Formulare, Annotationen,
+  PDF/A-2b/3b, Verschlüsselung, PAdES-Signatur mit Zeitstempel und LTV; Reader mit Textextraktion, Struktur- und Formelerkennung;
+  seitengetreues HTML; Seitenoperationen, Rewriter, Inspektion, Dokument-Zeitstempel, Signaturprüfung). Gegen .NET (`3e74158`): drei
+  Writer-Beispiele objektgleich (65/58/43 Objekte nach Inflate), HTML gleich bis auf das Dokument-Token, fünf Lese-Fälle gleich (davon zwei
+  LibreOffice-PDFs), Seitenoperationen und Rewrite byte-gleich, Signaturen, Zeitstempel und Verschlüsselung über Kreuz. Referenzprogramme in
+  `tools/port/dotnet-ref/pdf/`
 - [ ] Validation, Hyphenation, Fassade, MCP
 
 ## Werkzeuge (`tools/port/`)
@@ -115,7 +120,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - .NET-Kulturdaten (ICU) für Referenzen nur ohne `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` erzeugen; Zahlen dann per `ToString("R", InvariantCulture)` ausgeben.
 - `FontCollection.families()` ist case-insensitiv sortiert (`TreeMap(CASE_INSENSITIVE_ORDER)`), .NET gibt die Einfügereihenfolge des Dictionarys zurück; intern liest niemand die Reihenfolge.
 - Qualifizierte `exports … to` auf ein Modul, das es (noch) nicht gibt, sind eine javac-Warnung (Lint `module`); deshalb `-Xlint:…,-module`. Jedes neue Format-Modul in die `exports … to`-Listen von `reglet-core` (und bei Bedarf `reglet-fonts`) eintragen.
-- `WebUtility.HtmlEncode` kodiert mehr als nötig: `'` als `&#39;`, U+00A0–U+00FF und Zeichen außerhalb der BMP als numerische Referenz, ein einzelnes Surrogat wird U+FFFD → `HtmlBuilder.escape`.
+- `WebUtility.HtmlEncode` kodiert mehr als nötig: `'` als `&#39;`, U+00A0–U+00FF und Zeichen außerhalb der BMP als numerische Referenz, ein einzelnes Surrogat wird U+FFFD → `NetText.htmlEncode` (HTML-Writer und seitengetreues HTML).
 - Im .NET-HTML-Reader fängt `catch (ArgumentException)` um Tabelle und Bild auch die `DocumentValidationException` des Blocklimits (sie erbt von `ArgumentException`); das Limit wird dort zur Warnung. Im Port bewusst gleich gelassen (Parität), Kommentar im Code.
 - Ein Modultest, der ein Geschwistermodul nur im Test braucht (DOCX-Test rendert mit dem HTML-Writer), läuft auf dem Klassenpfad: Surefire-`argLine` mit `--add-exports com.maganati.reglet.core/com.maganati.reglet.internal=ALL-UNNAMED`. `mvn -pl <modul>` ohne `-am` findet die Geschwister offline nicht.
 - .NET-Regex mit wiederholter benannter Gruppe (`(?:…(?<format>…)…)*`, ausgewertet über `Groups["format"].Captures`) gibt es in Java nicht; doppelte Gruppennamen auch nicht. Lösung: Kopf matchen, dann die Schalter einzeln mit `\G`-verankertem Muster ab `matcher.find(position)` einsammeln (`DocxTemplateBinder.parseMergeField`).
@@ -127,3 +132,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - In ODT-Text steht jedes Leerzeichen als `<text:s/>`; ein Textersatz über zwei Wörter (Manipulationstest der Signatur) findet daher nichts.
 - C#-`record` mit `with` kopiert auch private Felder (Budgets, Listen) per Referenz → im Port `ReadContext.copy()` über `clone()`, die veränderlichen Teile bleiben geteilt.
 - Hilfsklassen, die aus einer anderen Datei benutzt werden, brauchen in Java eine eigene Datei (Lint `auxiliaryclass`).
+- `Deflater` (Java) und zlib (.NET) erzeugen verschiedene Bytes; PDF-Vergleiche deshalb nach Inflate (`PdfDump`), und alles, was über die PDF-Bytes hasht (Token im seitengetreuen HTML), weicht ab.
+- C#-`switch` über ein `null`-Enum fällt in `default`, Java wirft NPE → `case null, default ->`.
+- C#-Records mit `double`-Feldern vergleichen mit `==`; Java-Records mit `Double.compare` (`-0.0 != 0.0`, `NaN == NaN`) → eigener Vergleich, wo es zählt (`SvgConverter.Matrix.sameAs`).
+- .NET-Bug, im Port gleich gelassen: verschachteltes `<svg preserveAspectRatio="none">` wirft in .NET `ArgumentOutOfRangeException` (`align[5..8]`).

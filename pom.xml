@@ -19,6 +19,7 @@
     <module>reglet-html</module>
     <module>reglet-docx</module>
     <module>reglet-odt</module>
+    <module>reglet-pdf</module>
   </modules>
 
   <properties>
