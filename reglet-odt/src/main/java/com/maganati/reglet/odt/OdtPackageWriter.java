@@ -1,5 +1,6 @@
 package com.maganati.reglet.odt;
 
+import com.maganati.reglet.internal.ZipTimestamp;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.InvalidXmlCharacterBehavior;
 import com.maganati.reglet.internal.PackagePath;
@@ -11,7 +12,6 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -22,7 +22,6 @@ import java.util.zip.ZipOutputStream;
 
 /** Internal ODT package writer. Encapsulates ZIP order, compression and entry names with {@code java.util.zip}. */
 final class OdtPackageWriter implements AutoCloseable {
-    private static final LocalDateTime FIXED_TIMESTAMP = LocalDateTime.of(1980, 1, 1, 0, 0);
 
     /** A written part with its media type (for the manifest). */
     record Part(String partName, String mediaType, long size, OdtEncryption.Info encryption) {}
@@ -130,7 +129,7 @@ final class OdtPackageWriter implements AutoCloseable {
 
     private void writeRaw(String partName, byte[] content, boolean compress) {
         ZipEntry entry = new ZipEntry(partName);
-        entry.setTimeLocal(FIXED_TIMESTAMP);
+        entry.setTimeLocal(ZipTimestamp.FIXED);
         if (!compress) {
             CRC32 crc = new CRC32();
             crc.update(content);

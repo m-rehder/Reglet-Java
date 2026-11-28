@@ -1,5 +1,6 @@
 package com.maganati.reglet.odt;
 
+import com.maganati.reglet.internal.ZipTimestamp;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.internal.ReaderGuard;
 import com.maganati.reglet.internal.ZipReader;
@@ -16,7 +17,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
-import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
@@ -364,7 +364,7 @@ final class OdtEncryption {
 
     private static void writeEntry(ZipOutputStream archive, String name, byte[] data, boolean compress) throws IOException {
         ZipEntry entry = new ZipEntry(name);
-        entry.setTimeLocal(LocalDateTime.of(1980, 1, 1, 0, 0));
+        entry.setTimeLocal(ZipTimestamp.FIXED);
         if (!compress) {
             CRC32 crc = new CRC32();
             crc.update(data);

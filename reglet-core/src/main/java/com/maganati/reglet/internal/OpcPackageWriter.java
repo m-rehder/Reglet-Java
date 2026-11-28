@@ -8,7 +8,6 @@ import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -25,7 +24,6 @@ import java.util.zip.ZipOutputStream;
  * using only {@code java.util.zip} and the XML writer. Internal API.
  */
 public final class OpcPackageWriter implements AutoCloseable {
-    private static final LocalDateTime FIXED_TIMESTAMP = LocalDateTime.of(1980, 1, 1, 0, 0);
 
     private record ContentType(String key, String contentType) {}
 
@@ -209,7 +207,7 @@ public final class OpcPackageWriter implements AutoCloseable {
         PackagePath.validate(partName);
         writtenParts.add(partName);
         ZipEntry entry = new ZipEntry(partName);
-        entry.setTimeLocal(FIXED_TIMESTAMP);
+        entry.setTimeLocal(ZipTimestamp.FIXED);
         try {
             archive.putNextEntry(entry);
         } catch (IOException e) {

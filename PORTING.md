@@ -130,6 +130,15 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 
 ## Stolperfallen
 
+- `ZipEntry.setTimeLocal(1980-01-01T00:00)` trifft die JDK-Marke „vor 1980“ und schreibt dann ein UT-Extrafeld in jeden Eintrag
+  (ODF verbietet das beim `mimetype`; .NET schreibt keins). Alle Writer nehmen `internal.ZipTimestamp.FIXED` (00:00:02).
+  Die Paritätstests vergleichen entpackte Teile und sahen das nicht; `DocumentWriterTest.writesZipEntriesWithoutExtraFields` prüft es.
+- Die .NET-Referenzdateien sind in Berlin entstanden; ein Datum ohne Offset liest .NET wie Java als Ortszeit. Surefire setzt
+  deshalb `TZ=Europe/Berlin` (sonst schlägt `OdtReaderTest` auf einem UTC-Rechner fehl).
+- Linux-Build geprüft auf ava (Ubuntu 26.04, x86_64): JDK 25 und Maven 3.9.16 unter `~/opt`, Repo per `rsync` nach
+  `~/Reglet_Java`; `JAVA_HOME=~/opt/jdk-25 MAVEN_OPTS=-Xmx512m ~/opt/maven/bin/mvn -B test -DargLine=-Xmx1536m` (wenig freier
+  RAM wegen Strata).
+
 - Testabhängigkeiten liegen im Classpath (unbenanntes Modul) und dürfen nicht auf `exports … to`-Pakete zugreifen: ein Test, der
   `reglet-pdf` aus einem anderen Modul aufruft, scheitert mit `IllegalAccessError`. Solche Tests ins benutzende Modul legen
   (z. B. `PdfHyphenationLanguagesTest` in `reglet-pdf` mit `reglet-hyphenation` als Testabhängigkeit).

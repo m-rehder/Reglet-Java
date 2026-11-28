@@ -256,6 +256,19 @@ class DocumentWriterTest {
         assertEquals(List.of("Hello"), DocumentReader.readPdfPages(new ByteArrayInputStream(pdf.toByteArray())));
     }
 
+    /** Every entry carries no extra field: ODF forbids one on mimetype, and .NET writes none (the JDK adds one for 1980-01-01 00:00:00). */
+    @Test
+    void writesZipEntriesWithoutExtraFields() throws IOException {
+        for (DocumentFormat format : List.of(DocumentFormat.DOCX, DocumentFormat.ODT)) {
+            byte[] zip = bytes(HELLO, format);
+            try (ZipInputStream input = new ZipInputStream(new ByteArrayInputStream(zip))) {
+                for (var entry = input.getNextEntry(); entry != null; entry = input.getNextEntry()) {
+                    assertNull(entry.getExtra(), format + " " + entry.getName());
+                }
+            }
+        }
+    }
+
     private static Block nestedTables(int depth) {
         Block block = new Paragraph(new TextRun("x"));
         for (int level = 0; level < depth; level++) {

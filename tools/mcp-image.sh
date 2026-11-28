@@ -4,7 +4,7 @@
 #   reglet-mcp/target/reglet-mcp/bin/reglet-mcp --root <Ordner>
 set -eu
 cd "$(dirname "$0")/.."
-mvn -o -q package -DskipTests -pl reglet-mcp -am
+mvn -q package -DskipTests -pl reglet-mcp -am
 modules=""
 for module in reglet-core reglet-fonts reglet-xlsx reglet-html reglet-docx reglet-odt reglet-pdf reglet-validation reglet reglet-mcp; do
   modules="$modules${modules:+:}$module/target/classes"

@@ -90,6 +90,12 @@
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-surefire-plugin</artifactId>
           <version>3.5.3</version>
+          <configuration>
+            <environmentVariables>
+              <!-- The .NET reference files were made in Berlin; a date without an offset is read as local time there too. -->
+              <TZ>Europe/Berlin</TZ>
+            </environmentVariables>
+          </configuration>
         </plugin>
       </plugins>
     </pluginManagement>

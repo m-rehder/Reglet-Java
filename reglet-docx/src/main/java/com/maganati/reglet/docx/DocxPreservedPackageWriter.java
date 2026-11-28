@@ -1,5 +1,6 @@
 package com.maganati.reglet.docx;
 
+import com.maganati.reglet.internal.ZipTimestamp;
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.internal.Cancellation;
 import com.maganati.reglet.internal.ReaderGuard;
@@ -12,7 +13,6 @@ import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -25,7 +25,6 @@ import java.util.zip.ZipOutputStream;
  * elements in {@code word/settings.xml}). Everything else is copied byte-identically.
  */
 final class DocxPreservedPackageWriter {
-    private static final LocalDateTime FIXED_TIMESTAMP = LocalDateTime.of(1980, 1, 1, 0, 0);
 
     private DocxPreservedPackageWriter() {}
 
@@ -69,7 +68,7 @@ final class DocxPreservedPackageWriter {
             }
 
             ZipEntry created = new ZipEntry(name);
-            created.setTimeLocal(FIXED_TIMESTAMP);
+            created.setTimeLocal(ZipTimestamp.FIXED);
             target.putNextEntry(created);
 
             if (name.equals(DocxConstants.CORE_PROPERTIES_PART)) {

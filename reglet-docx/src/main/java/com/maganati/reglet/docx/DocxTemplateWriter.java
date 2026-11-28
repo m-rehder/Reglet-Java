@@ -1,5 +1,6 @@
 package com.maganati.reglet.docx;
 
+import com.maganati.reglet.internal.ZipTimestamp;
 import com.maganati.reglet.Block;
 import com.maganati.reglet.DocumentTemplate;
 import com.maganati.reglet.DocumentValidationException;
@@ -39,7 +40,6 @@ import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -66,7 +66,6 @@ final class DocxTemplateWriter {
     private static final XNamespace WP = XNamespace.get(DocxConstants.DRAWING_WORDPROCESSING_NAMESPACE);
     private static final XNamespace CT = XNamespace.get("http://schemas.openxmlformats.org/package/2006/content-types");
     private static final XNamespace PR = XNamespace.get("http://schemas.openxmlformats.org/package/2006/relationships");
-    private static final LocalDateTime FIXED_TIMESTAMP = LocalDateTime.of(1980, 1, 1, 0, 0);
 
     private static final String CONTENT_TYPES_PART = "[Content_Types].xml";
     private static final String DOCUMENT_RELS_PART = "word/_rels/document.xml.rels";
@@ -1141,7 +1140,7 @@ final class DocxTemplateWriter {
     private static void writeEntry(ZipOutputStream archive, String name, byte[] data) {
         try {
             ZipEntry entry = new ZipEntry(name);
-            entry.setTimeLocal(FIXED_TIMESTAMP);
+            entry.setTimeLocal(ZipTimestamp.FIXED);
             archive.putNextEntry(entry);
             archive.write(data);
             archive.closeEntry();
