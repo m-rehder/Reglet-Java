@@ -208,4 +208,4 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   `WeakInterner` (Audit 2026-11-28).
 - Audit 2026-11-28, Abweichung von .NET: `PathPolicy` (MCP) löst den vorhandenen Pfadteil mit `toRealPath()` auf und folgt einem
   Link-Ziel als Ganzes erneut; der C#-Code folgt nur dem letzten Glied und vergleicht unter macOS ohne Groß-/Kleinschreibung,
-  so führt eine Link-Kette (`a → sub/x`, `sub → ../außen`) aus der Wurzel. Dort noch nicht behoben.
+  so führte eine Link-Kette (`a → sub/x`, `sub → ../außen`) aus der Wurzel. In C# behoben mit `adbb064`.
