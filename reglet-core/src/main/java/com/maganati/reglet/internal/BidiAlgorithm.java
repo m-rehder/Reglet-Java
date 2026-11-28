@@ -404,7 +404,8 @@ public final class BidiAlgorithm {
         List<int[]> pairs = new ArrayList<>();
         for (int i = 0; i < work.length; i++) {
             BidiData.Bracket bracket = BidiData.bracket(codePoints[sequence.get(i)]);
-            if (bracket == null) {
+            // BD14/BD15: only a bracket whose current type is ON counts (an override LRO/RLO turns it into L/R).
+            if (bracket == null || work[i] != BidiClass.ON) {
                 continue;
             }
             if (bracket.isOpen()) {
