@@ -79,6 +79,7 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | ReaderChecks | ReaderTest |
 | NamedStyleChecks | NamedStyleTest |
 | RegressionChecks | RegressionTest (PDF-interne Typen über `Internals.call`/`construct`/`get`) |
+| SvgChecks | SvgTest (`SvgConverter.tryConvert` über `Internals.call`, optionale Registrare `null` wie die C#-Standardwerte) |
 | VisualRegressionChecks | nicht portiert: prüft nur den C#-Testhelfer ImageDiff und einen optionalen externen Renderer |
 
 Schon früher in den Modulen portiert: FacadeChecks, MailMergeChecks, MergeDataSourceChecks, ValidationChecks,
