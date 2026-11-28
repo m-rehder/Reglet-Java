@@ -52,7 +52,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
-/** Ports of the short check files: ReadmeExample, CustomXml, ListSuffix, DocumentBookmarks, PdfViewer and Builder. */
+/** Ports of the short check files: ReadmeExample, CustomXml, ListSuffix, DocumentBookmarks, PdfViewer and Builder, and the facade conversion of HtmlChecks. */
 class SmallChecksTest {
     // --- ReadmeExampleChecks -------------------------------------------------------------------------------------
 
@@ -208,4 +208,14 @@ class SmallChecksTest {
         assertThrows(IllegalArgumentException.class, () -> Color.fromHex("no-hex"));
     }
 
+    // --- HtmlChecks (the rest is in reglet-html HtmlTest) ---------------------------------------------------------
+
+    @Test
+    void htmlConvertsToOtherFormats() {
+        byte[] html = "<h1>Hello</h1><p>World <b>bold</b></p><ul><li>one</li></ul>".getBytes(StandardCharsets.UTF_8);
+        for (DocumentFormat format : List.of(DocumentFormat.DOCX, DocumentFormat.ODT, DocumentFormat.PDF)) {
+            assertTrue(Packages.write(Packages.read(html, DocumentFormat.HTML), format).length > 200, "convert " + format);
+        }
+        assertEquals(3, Packages.read(html, DocumentFormat.HTML).sections().get(0).blocks().size());
+    }
 }

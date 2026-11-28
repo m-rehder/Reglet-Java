@@ -47,7 +47,7 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 import org.junit.jupiter.api.Test;
 
-/** Ported from WorkbookChecks (the XLSX parts; the number formats are covered by CellFormatterTest in core). */
+/** Ported from WorkbookChecks (the number formats are covered by CellFormatterTest in core). */
 class XlsxTest {
     private static final byte[] PNG = Base64.getDecoder().decode(
             "iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwHwQZGBgAJPIF+08CpZgAAAAASUVORK5CYII=");
@@ -340,5 +340,94 @@ class XlsxTest {
         String styles = parts(write(workbook, null)).get("xl/styles.xml");
         assertTrue(styles.contains("<alignment horizontal=\"left\" indent=\"2\" />"));
         assertTrue(styles.contains("<alignment horizontal=\"right\" indent=\"1\" />"));
+    }
+
+    @Test
+    void checksSheetNames() {
+        Workbook workbook = new Workbook();
+        for (String name : List.of("", "x".repeat(32), "a[b", "a]b", "a:b", "a*b", "a?b", "a/b", "a\\b", "'quoted", "quoted'")) {
+            assertFalse(Workbook.isValidSheetName(name), name);
+            assertThrows(IllegalArgumentException.class, () -> workbook.addWorksheet(name), name);
+        }
+        assertTrue(Workbook.isValidSheetName("x".repeat(31)) && Workbook.isValidSheetName("Room 1.02 (East)"));
+        workbook.addWorksheet("Costs");
+        assertThrows(IllegalArgumentException.class, () -> workbook.addWorksheet("COSTS"));
+        assertEquals("Costs", workbook.worksheet("costs").name());
+    }
+
+    @Test
+    void evaluatesFormulas() throws IOException {
+        Workbook workbook = new Workbook();
+        Worksheet sheet = workbook.addWorksheet("Calc");
+        Worksheet other = workbook.addWorksheet("Other sheet");
+        other.cell("A1").setValue(10);
+        sheet.cell("B2").setValue(4);
+        sheet.cell("C2").setValue(89.9);
+        sheet.cell("D2").setFormula("PRODUCT(B2,C2)");
+        sheet.cell("B3").setValue(2);
+        sheet.cell("C3").setValue("5");
+        sheet.cell("D3").setFormula("B3*C3");
+        sheet.cell("D4").setValue("a note");
+        sheet.cell("D5").setFormula("SUM(D2:D4)");
+        sheet.cell("D6").setFormula("=D5*(1-10%)+'Other sheet'!$A$1");
+        sheet.cell("D7").setFormula("SUM(D2, D3, Calc!D4, 1.5e1) - PRODUCT(B2:B3)");
+        sheet.cell("A1").setValue(java.time.LocalDate.of(2026, 11, 24));
+        sheet.cell("A2").setFormula("A1+7");
+
+        double d6 = (((4 * 89.9) + 10) * 0.9) + 10;
+        assertEquals(4 * 89.9, sheet.cell("D2").evaluate(), 1e-9);
+        assertEquals(10, sheet.cell("D3").evaluate(), 1e-9);
+        assertEquals((4 * 89.9) + 10, sheet.cell("D5").evaluate(), 1e-9);
+        assertEquals(d6, sheet.cell("D6").evaluate(), 1e-9);
+        assertEquals((4 * 89.9) + 10 + 15 - 8, sheet.cell("D7").evaluate(), 1e-9);
+        assertEquals(89.9, sheet.cell("C2").evaluate(), 1e-9);
+        assertEquals(0, sheet.cell("Z99").evaluate(), 1e-9);
+        assertEquals(java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.of(1899, 12, 30), java.time.LocalDate.of(2026, 12, 1)),
+                sheet.cell("A2").evaluate(), 1e-9);
+
+        var cell = sheet.cell("H1");
+        Map<String, Double> values = new LinkedHashMap<>();
+        values.put("2+3*4", 14.0); values.put("(2+3)*4", 20.0); values.put("-2^2", 4.0); values.put("2^3^2", 64.0);
+        values.put("10/4", 2.5); values.put("+5", 5.0); values.put("50%", 0.5); values.put("SUM()", 0.0);
+        values.put("PRODUCT(Z1:Z9)", 0.0); values.put("sum(B2:B3)", 6.0); values.put("SUM(D4)", 0.0);
+        values.forEach((formula, expected) -> {
+            cell.setFormula(formula);
+            assertEquals(expected, cell.evaluate(), 1e-9, formula);
+        });
+
+        sheet.cell("E1").setFormula("E2+1");
+        sheet.cell("E2").setFormula("E1+1");
+        Map<String, String> errors = new LinkedHashMap<>();
+        errors.put("1/0", "#DIV/0!"); errors.put("D4*2", "#VALUE!"); errors.put("AVERAGE(B2:B3)", "AVERAGE is not supported");
+        errors.put("A:A", "not a cell reference"); errors.put("B2:B3", "outside SUM"); errors.put("E1", "circular");
+        errors.put("\"x\"", "text in a formula"); errors.put("(1+2", "not closed"); errors.put("1+", "ends too early");
+        errors.put("Nope!A1", "no sheet 'Nope'"); errors.put("1 2", "unexpected"); errors.put("(".repeat(300) + "1" + ")".repeat(300), "nested deeper");
+        errors.forEach((formula, expected) -> {
+            cell.setFormula(formula);
+            String message = assertThrows(com.maganati.reglet.FormulaException.class, cell::evaluate, formula).getMessage();
+            assertTrue(message.contains(expected), formula + ": " + message);
+        });
+
+        // A chain of formula cells deeper than the limit stops with a message instead of exhausting the stack.
+        Worksheet chain = workbook.addWorksheet("Chain");
+        chain.cell(1, 1).setValue(1);
+        for (int row = 2; row <= 600; row++) {
+            chain.cell(row, 1).setFormula("A" + (row - 1) + "+1");
+        }
+        assertThrows(com.maganati.reglet.FormulaException.class, () -> chain.cell(600, 1).evaluate());
+        assertEquals(400, chain.cell(400, 1).evaluate());
+
+        // Cells that share their inputs are calculated once each: 60 doubling rows would be 2^60 steps otherwise.
+        Worksheet diamond = workbook.addWorksheet("Diamond");
+        diamond.cell(1, 1).setValue(1);
+        for (int row = 2; row <= 60; row++) {
+            diamond.cell(row, 1).setFormula("A" + (row - 1) + "+A" + (row - 1));
+        }
+        long start = System.nanoTime();
+        assertEquals(Math.pow(2, 59), diamond.cell(60, 1).evaluate());
+        assertTrue(System.nanoTime() - start < 1_000_000_000L);
+
+        Workbook read = new XlsxWorkbookReader().read(new ByteArrayInputStream(write(workbook, new WriteResult[1])));
+        assertEquals(d6, read.worksheet("Calc").cell("D6").evaluate(), 1e-9);
     }
 }
