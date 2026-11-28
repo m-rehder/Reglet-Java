@@ -5,7 +5,7 @@ Produktionscode, nicht veröffentlicht. Die Tests laufen auf dem Classpath und e
 C#-Checks mit `InternalsVisibleTo`; package-private Klassen über `Internals.call` (Reflection). Tests, die nur ein
 Modul intern brauchen, liegen in dessen Testordner (z. B. `PdfFilterTest` in `reglet-pdf`).
 
-Helfer: `DocumentComparer` (Tiefenvergleich per Reflection, Pfade mit den C#-Eigenschaftsnamen; die in C# `internal` Mitglieder sind ausgenommen), `Packages` (TestPackages), `Lists` (TestLists), `PdfStreams`, `TestImages` (dazu `headerOnlyPng` = CreatePng der Writer-Checks), `SyntheticFont`
+Helfer: `PreservationDiff` (Teilevergleich zweier Pakete), `DocumentComparer` (Tiefenvergleich per Reflection, Pfade mit den C#-Eigenschaftsnamen; die in C# `internal` Mitglieder sind ausgenommen), `Packages` (TestPackages), `Lists` (TestLists), `PdfStreams`, `TestImages` (dazu `headerOnlyPng` = CreatePng der Writer-Checks), `SyntheticFont`
 (SyntheticTrueTypeFont, dazu `pdfA()` = PdfAChecks.Font, `subset()` = SubsetChecks.BuildFont), `PackageValidators`
 (DocxPackageValidator, OdtPackageValidator), `RenderFixtures`, `Internals` (Reflection, Testzertifikat `cert.der`/`key.der`
 statt `CertificateRequest`), `Xml`. In `reglet-pdf` baut `TestCertificates` selbstsignierte RSA-Zertifikate mit
@@ -42,7 +42,7 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | TableFormattingChecks, SearchChecks | TableFormattingAndSearchTest |
 | TableOfContentsChecks, BarcodeChecks | ContentsAndBarcodeTest |
 | ChartChecks | ChartTest; NiceScale: reglet-pdf PdfChartPainterTest |
-| CorpusChecks, RoundTripCorpus, PreservationDiff | CorpusTest (Manifest `roundtrip/corpus.txt`, ein DynamicTest je Fall) |
+| CorpusChecks, RoundTripCorpus | CorpusTest (Manifest `roundtrip/corpus.txt`, ein DynamicTest je Fall) |
 | DrawingShapeChecks | DrawingShapeTest |
 | EmbeddedObjectChecks | EmbeddedObjectTest |
 | FieldCalculationChecks | FieldCalculationTest |
@@ -81,6 +81,7 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | RegressionChecks | RegressionTest (PDF-interne Typen über `Internals.call`/`construct`/`get`) |
 | SvgChecks | SvgTest (`SvgConverter.tryConvert` über `Internals.call`, optionale Registrare `null` wie die C#-Standardwerte) |
 | PdfWriterChecks | reglet-pdf: PdfWriterCompatTest (40, package-private Writer); die zwei formatübergreifenden Fälle: PdfWriterFormatsTest |
+| PreservationChecks | PreservationTest (mit dem gemeinsamen Helfer `PreservationDiff`) |
 | VisualRegressionChecks | nicht portiert: prüft nur den C#-Testhelfer ImageDiff und einen optionalen externen Renderer |
 
 Schon früher in den Modulen portiert: FacadeChecks, MailMergeChecks, MergeDataSourceChecks, ValidationChecks,

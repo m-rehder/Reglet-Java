@@ -32,15 +32,11 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.TreeSet;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.TestFactory;
@@ -157,24 +153,9 @@ class CorpusTest {
 
     /** PreservationDiff.Losses: the parts present in the original and absent after the rewrite. */
     private static Set<String> losses(byte[] original, byte[] rewritten) {
-        Map<String, String> before = hashes(original);
-        Map<String, String> after = hashes(rewritten);
-        Set<String> lost = new TreeSet<>(before.keySet());
-        lost.removeAll(after.keySet());
+        Set<String> lost = new TreeSet<>();
+        PreservationDiff.losses(PreservationDiff.compare(original, rewritten)).forEach(part -> lost.add(part.name()));
         return lost;
-    }
-
-    private static Map<String, String> hashes(byte[] zip) {
-        Map<String, String> parts = new TreeMap<>();
-        try {
-            MessageDigest sha = MessageDigest.getInstance("SHA-256");
-            for (Packages.Entry entry : Packages.entries(zip)) {
-                parts.put(entry.name(), HexFormat.of().formatHex(sha.digest(entry.data())));
-            }
-        } catch (NoSuchAlgorithmException exception) {
-            throw new IllegalStateException(exception);
-        }
-        return parts;
     }
 
     // --- RoundTripCorpus generators ------------------------------------------------------------------------------

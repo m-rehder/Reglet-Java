@@ -35,7 +35,7 @@ final class DocumentComparer {
      * API" in Java), which the C# comparer does not see.
      */
     private static final Set<String> SKIPPED = Set.of("hashCode", "toString", "getClass", "statistics", "copy", "isEmpty", "depth", "nodeCount", "sheet", "workbook",
-            "sourceBlockOrigins", "sourceCharacterStyles", "sourceHasUnmodelledContent", "sourceId", "sourcePackage", "sourceStyleBase", "sourceStyles",
+            "sourceBlockOrigins", "sourceCharacterStyles", "sourceHasUnmodelledContent", "sourceId", "sourcePackage", "sourceStyleBase", "sourceStyles", "sourceSections", "sourceMetadata", "sourceDefaults",
             "sourceUnmodelledWarnings");
 
     record Difference(String path, String expected, String actual) {
