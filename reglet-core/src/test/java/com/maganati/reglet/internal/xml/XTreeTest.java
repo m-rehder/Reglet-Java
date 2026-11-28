@@ -64,4 +64,18 @@ class XTreeTest {
         assertThrows(XmlException.class, () -> XmlParser.parse(deep, false, true));
         assertEquals(1100, XmlParser.parse(deep, false, false).root().descendantsAndSelf().size());
     }
+
+    /** The depth counts like XmlReader.Depth: the root is 0 and a text, comment, CDATA or PI child one below its element (measured with .NET 10). */
+    @Test
+    void limitsDepthLikeXmlReader() {
+        java.util.function.BiFunction<Integer, String, String> nest = (count, inner) -> "<a>".repeat(count) + inner + "</a>".repeat(count);
+        for (String allowed : new String[] {nest.apply(1025, ""), nest.apply(1024, "x"), nest.apply(1024, "<b/>")}) {
+            XmlParser.parse(allowed, true, true);
+        }
+        for (String rejected : new String[] {nest.apply(1026, ""), nest.apply(1025, "x"), nest.apply(1025, " "), nest.apply(1025, "<!--c-->"),
+                nest.apply(1025, "<![CDATA[c]]>"), nest.apply(1025, "<?p x?>"), nest.apply(1025, "<b/>")}) {
+            XmlException exception = assertThrows(XmlException.class, () -> XmlParser.parse(rejected, true, true));
+            assertEquals(true, exception.getMessage().startsWith("The XML is nested deeper than 1024 levels."), exception.getMessage());
+        }
+    }
 }

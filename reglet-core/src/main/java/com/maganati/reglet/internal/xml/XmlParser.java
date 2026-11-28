@@ -40,7 +40,7 @@ public final class XmlParser {
      *
      * @param preserveWhitespace keep whitespace-only text ({@code LoadOptions.PreserveWhitespace}, and
      *     what {@code XDocument.Load(XmlReader)} does); otherwise it is dropped outside {@code xml:space="preserve"}
-     * @param limitDepth fail beyond 1024 nested elements ({@code ReaderGuard.MaxXmlDepth})
+     * @param limitDepth fail beyond depth 1024 counted like {@code XmlReader.Depth} ({@code ReaderGuard.MaxXmlDepth})
      * @throws XmlException the XML is malformed or has a DTD
      */
     public static XDocument parse(String xml, boolean preserveWhitespace, boolean limitDepth) {
@@ -114,7 +114,8 @@ public final class XmlParser {
                     throw error("There are multiple root elements.");
                 }
                 rootSeen = true;
-                document.add(element(new HashMap<>(Map.of("xml", XNamespace.XML.uri(), "", "")), false, 1));
+                // The root has depth 0, like XmlReader.Depth.
+                document.add(element(new HashMap<>(Map.of("xml", XNamespace.XML.uri(), "", "")), false, 0));
             } else if (isSpace(text.charAt(pos))) {
                 // XDocument.Load(XmlReader) keeps the white space around the root as text nodes of the document.
                 int start = pos;
@@ -156,9 +157,7 @@ public final class XmlParser {
     }
 
     private XElement element(Map<String, String> outer, boolean preserveScope, int depth) {
-        if (depth > maxDepth) {
-            throw error("The XML is nested deeper than " + maxDepth + " elements.");
-        }
+        checkDepth(depth);
         int elementLine = line;
         int elementColumn = pos - lineStart + 2;
         expect('<');
@@ -261,6 +260,10 @@ public final class XmlParser {
                 }
                 continue;
             }
+            if (pending.length() > 0) {
+                // XmlReader also counts text, white space included, one level below its element.
+                checkDepth(depth + 1);
+            }
             flushText(element, pending, pendingHasContent || preserve || preserveWhitespace);
             pending.setLength(0);
             pendingHasContent = false;
@@ -274,8 +277,10 @@ public final class XmlParser {
                 expect('>');
                 return element;
             } else if (text.startsWith("<!--", pos)) {
+                checkDepth(depth + 1);
                 element.add(comment());
             } else if (text.startsWith("<![CDATA[", pos)) {
+                checkDepth(depth + 1);
                 pos += 9;
                 int end = text.indexOf("]]>", pos);
                 if (end < 0) {
@@ -287,12 +292,20 @@ public final class XmlParser {
                 pos = end + 3;
                 element.add(new XCData(data));
             } else if (text.startsWith("<?", pos)) {
+                checkDepth(depth + 1);
                 element.add(processingInstruction());
             } else if (text.startsWith("<!", pos)) {
                 throw error("Unexpected markup.");
             } else {
                 element.add(element(scope, preserve, depth + 1));
             }
+        }
+    }
+
+    /** Fails beyond the depth limit; {@code depth} counts like XmlReader.Depth (root = 0, its text = 1). */
+    private void checkDepth(int depth) {
+        if (depth > maxDepth) {
+            throw error("The XML is nested deeper than " + maxDepth + " levels.");
         }
     }
 
