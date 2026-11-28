@@ -100,7 +100,10 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   und `ValidationSeverity` liegen in core (`com.maganati.reglet`), `IssueList` in `internal`, die PDF-Prüfung als `PdfValidator`/`PdfStructure`
   in `reglet-pdf` (braucht dessen Parser). Gegen .NET (`3e74158`): 65 Fälle der C#-`ValidationChecks` und die Paritätsdateien von DOCX, ODT
   und PDF ergeben dieselben Berichte; bei XSD-Funden ist nur der Wortlaut anders (Xerces). Referenz in `tools/port/dotnet-ref/validation/`
-- [ ] Hyphenation, Fassade, MCP
+- [x] Hyphenation: `reglet-hyphenation` (`HyphenationLanguages` in `com.maganati.reglet.hyphenation`, 24 hyph-utf8-Muster als Ressourcen,
+  `THIRD-PARTY-NOTICES.md` im Modul). Alle Sprachen gegen .NET gleich (Musterzahl, Mindestlängen, Trennstellen von 25 Wörtern;
+  `tools/port/dotnet-ref/hyphenation/`). Der PDF-Fall der C#-Checks liegt als `PdfHyphenationLanguagesTest` in `reglet-pdf`
+- [ ] Fassade, MCP
 
 ## Werkzeuge (`tools/port/`)
 
@@ -109,6 +112,10 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - `dotnet-ref/`: `ref.csproj` mit `ProjectReference` auf `~/Projects/Reglet/src/Reglet.Core`; `Program.cs.example` zeigt Reflection auf interne Typen und `ReadOnlySpan`-Delegates. Ins Scratchpad kopieren, `Program.cs` anpassen, `dotnet run -- out.txt`.
 
 ## Stolperfallen
+
+- Testabhängigkeiten liegen im Classpath (unbenanntes Modul) und dürfen nicht auf `exports … to`-Pakete zugreifen: ein Test, der
+  `reglet-pdf` aus einem anderen Modul aufruft, scheitert mit `IllegalAccessError`. Solche Tests ins benutzende Modul legen
+  (z. B. `PdfHyphenationLanguagesTest` in `reglet-pdf` mit `reglet-hyphenation` als Testabhängigkeit).
 
 - .NET rundet `double` bei benutzerdefinierten Formaten erst auf 15 signifikante Stellen (`1.0005` → `"1.001"`,
   `2.675` → `"2.68"`); `DecimalFormat` rundet den exakten Wert. Deshalb `NetFormat`. Referenzwerte mit `dotnet run`

@@ -1,0 +1,8 @@
+using Reglet;
+var words = File.ReadAllText(args[0]).Split((char[])[' ', '\n'], StringSplitOptions.RemoveEmptyEntries);
+using var o = new StreamWriter(args[1]) { NewLine = "\n" };
+foreach (var l in HyphenationLanguages.Available) {
+  var p = HyphenationLanguages.Load(l);
+  o.WriteLine($"{l} {p.Count} {p.LeftMinimum} {p.RightMinimum}");
+  foreach (var w in words) o.WriteLine($"  {w}: {string.Join(",", p.BreakPositions(w))}");
+}

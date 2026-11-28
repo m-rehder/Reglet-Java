@@ -1,0 +1,600 @@
+de-1996 36709 2 2
+  hyphenation: 2,7,9
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,10,16,22,24,28,35,37,39
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 5,11,14,19,21,24,26,31,33,37,40,45,49,52,57,60,63
+  informatique: 2,5,7
+  nemocnica: 2,5,7
+  kalbotyra: 3,5,7
+  raamatukogu: 2,3,5,7,9
+  бібліотека: 
+  knjižnica: 5,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 4,6,8
+  biblioteca: 2,6,8
+  библиотека: 
+  liburutegia: 2,4,6
+  internationalisation: 2,5,7,10,12,14,16,18
+  Rechtsschutzversicherungsgesellschaften: 6,12,15,17,20,25,27,31,36
+  extraordinariamente: 2,5,7,9,11,14,17
+  bibliotheekmedewerker: 2,6,11,13,15,18
+  konstantynopolitańczykowianeczka: 3,7,9,10,11,13,15,19,21,23,27,30
+  uafhængighedserklæring: 3,6,9,13,15
+  universitetsbibliotek: 3,6,8,12,14,18
+  responsabilidade: 2,8,11,14
+de-1901 36397 2 2
+  hyphenation: 2,7,9
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,10,16,22,24,28,35,37,39
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 5,11,14,19,21,24,26,31,33,37,40,45,49,52,57,60,63
+  informatique: 2,5,7
+  nemocnica: 2,5,7
+  kalbotyra: 3,5,7
+  raamatukogu: 2,3,5,7,9
+  бібліотека: 
+  knjižnica: 5,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 4,6,8
+  biblioteca: 2,6,8
+  библиотека: 
+  liburutegia: 2,4,6
+  internationalisation: 2,5,7,10,12,14,16,18
+  Rechtsschutzversicherungsgesellschaften: 6,12,15,17,20,25,27,31,36
+  extraordinariamente: 2,5,7,9,11,14,17
+  bibliotheekmedewerker: 2,6,11,13,15,18
+  konstantynopolitańczykowianeczka: 3,7,9,10,11,13,15,19,21,23,27,30
+  uafhængighedserklæring: 3,6,9,13,15
+  universitetsbibliotek: 3,6,8,12,14,18
+  responsabilidade: 2,8,11,14
+de-CH-1901 35840 2 2
+  hyphenation: 2,7,9
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,10,16,22,24,28,35,37,39
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 5,11,14,19,21,24,26,31,33,37,40,45,49,52,57,60,63
+  informatique: 2,5,7
+  nemocnica: 2,5,7
+  kalbotyra: 3,5,7
+  raamatukogu: 2,3,5,7,9
+  бібліотека: 
+  knjižnica: 5,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 4,6,8
+  biblioteca: 2,6,8
+  библиотека: 
+  liburutegia: 2,4,6
+  internationalisation: 2,5,7,10,12,14,16,18
+  Rechtsschutzversicherungsgesellschaften: 6,12,15,17,20,25,27,31,36
+  extraordinariamente: 2,5,7,9,11,14,17
+  bibliotheekmedewerker: 2,6,11,13,15,18
+  konstantynopolitańczykowianeczka: 3,7,9,10,11,13,15,19,21,23,27,30
+  uafhængighedserklæring: 3,6,9,13,15
+  universitetsbibliotek: 3,6,8,12,14,18
+  responsabilidade: 2,8,11,14
+en-US 4938 2 3
+  hyphenation: 2,6
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 5,10,16,22,24,34
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 5,19,26,44,49,52,63
+  informatique: 2,5,7
+  nemocnica: 5
+  kalbotyra: 5
+  raamatukogu: 3
+  бібліотека: 
+  knjižnica: 2
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 3,6
+  biblioteca: 3
+  библиотека: 
+  liburutegia: 4,8
+  internationalisation: 2,5,7,11,13,14,16
+  Rechtsschutzversicherungsgesellschaften: 7,15,25,27
+  extraordinariamente: 2,5,7,9,12,13,14
+  bibliotheekmedewerker: 3,6,16
+  konstantynopolitańczykowianeczka: 3,7,9,12,13,15
+  uafhængighedserklæring: 12,16
+  universitetsbibliotek: 3,6,12,15
+  responsabilidade: 2,6,7,11,12
+en-GB 8527 2 3
+  hyphenation: 2,6,7
+  Silbentrennung: 3,6
+  Donaudampfschifffahrtsgesellschaftskapitän: 10,16,22,28,34
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 11,19,26,30,44,49,52,57,60,62,63
+  informatique: 2,6
+  nemocnica: 5
+  kalbotyra: 3
+  raamatukogu: 4
+  бібліотека: 
+  knjižnica: 6
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 3,6
+  biblioteca: 3,5
+  библиотека: 
+  liburutegia: 5
+  internationalisation: 2,5,7,11,13,16
+  Rechtsschutzversicherungsgesellschaften: 7,15,21,25,31
+  extraordinariamente: 2,10,13,14
+  bibliotheekmedewerker: 3,6,13,16
+  konstantynopolitańczykowianeczka: 3,10,11,14,16
+  uafhængighedserklæring: 3,12
+  universitetsbibliotek: 3,12,15,17
+  responsabilidade: 2,9,11,13
+fr 1216 2 2
+  hyphenation: 2,5,7
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,10,16,22,24,28,35,37
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 5,11,14,19,21,24,26,30,37,40,46,49,52,56,59,63
+  informatique: 2,5,7
+  nemocnica: 2,5,7
+  kalbotyra: 3,5,7
+  raamatukogu: 3,5,7,9
+  бібліотека: 
+  knjižnica: 2,5,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 4,6,8
+  biblioteca: 2,6,8
+  библиотека: 
+  liburutegia: 2,4,6,8
+  internationalisation: 2,5,7,10,12,14,16
+  Rechtsschutzversicherungsgesellschaften: 6,12,15,17,20,24,27,31,36
+  extraordinariamente: 2,5,7,9,11,14
+  bibliotheekmedewerker: 2,6,11,13,15,18
+  konstantynopolitańczykowianeczka: 4,7,9,11,13,15,19,21,23,26,30
+  uafhængighedserklæring: 6,8,12,18
+  universitetsbibliotek: 3,6,8,12,14,18
+  responsabilidade: 3,6,8,10,12
+es 4694 2 2
+  hyphenation: 5,7
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,11,16,20,22,24,29,35,37,39
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 6,11,14,19,21,24,26,31,34,37,40,46,49,52,57,59,63
+  informatique: 2,5,7,9
+  nemocnica: 2,5,7
+  kalbotyra: 3,7
+  raamatukogu: 3,5,7,9
+  бібліотека: 
+  knjižnica: 2,5,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 4,8
+  biblioteca: 2,6,8
+  библиотека: 
+  liburutegia: 2,4,6,8
+  internationalisation: 2,5,7,10,12,14,16
+  Rechtsschutzversicherungsgesellschaften: 7,12,15,17,20,25,27,32,36
+  extraordinariamente: 2,5,7,9,11,14,17
+  bibliotheekmedewerker: 2,11,13,15,18
+  konstantynopolitańczykowianeczka: 4,9,11,13,15,21,23,26,30
+  uafhængighedserklæring: 6,12,15,18
+  universitetsbibliotek: 3,6,8,12,14,18
+  responsabilidade: 3,6,8,10,12,14
+it 384 2 2
+  hyphenation: 2,5,7
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,8,10,16,22,24,28,33,37,39
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 5,10,14,18,21,24,26,33,37,39,40,43,46,49,52,56,59,63
+  informatique: 2,5,7,9
+  nemocnica: 2,5,7
+  kalbotyra: 3,5,7
+  raamatukogu: 3,5,7,9
+  бібліотека: 
+  knjižnica: 2,5,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 3,4,6,8
+  biblioteca: 2,6,8
+  библиотека: 
+  liburutegia: 2,4,6,8
+  internationalisation: 2,5,7,10,12,14,16
+  Rechtsschutzversicherungsgesellschaften: 2,4,6,10,12,15,17,20,24,27,31,36
+  extraordinariamente: 2,7,9,11,14,17
+  bibliotheekmedewerker: 2,6,11,13,18
+  konstantynopolitańczykowianeczka: 3,7,9,11,13,15,19,21,23,26,29,30
+  uafhængighedserklæring: 2,3,6,8,12,15,18
+  universitetsbibliotek: 3,6,8,10,14,18
+  responsabilidade: 2,6,8,10,12,14
+nl 12724 2 2
+  hyphenation: 2,5,7,9
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,6,10,16,19,22,24,28,35,37
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 11,14,19,21,26,27,31,34,37,40,43,45,49,52,57,60,62,63
+  informatique: 2,5,7,9
+  nemocnica: 2,5,7
+  kalbotyra: 3,5,7
+  raamatukogu: 4,8,9
+  бібліотека: 
+  knjižnica: 5,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 3,4,6,8
+  biblioteca: 2,5,6,8
+  библиотека: 
+  liburutegia: 2,6,8
+  internationalisation: 2,5,7,9,10,12,14,16,18
+  Rechtsschutzversicherungsgesellschaften: 6,12,15,17,20,25,27,31,36
+  extraordinariamente: 2,5,7,9,11,14,17
+  bibliotheekmedewerker: 2,5,6,11,13,15,18
+  konstantynopolitańczykowianeczka: 3,7,9,11,13,15,19,21,23,25,26,27,30
+  uafhængighedserklæring: 3,6,9,12,15
+  universitetsbibliotek: 3,6,8,12,14,17,18
+  responsabilidade: 3,6,8,10,12,14
+pt 427 2 3
+  hyphenation: 5,7
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,11,16,22,24,29,35,37
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 11,14,19,21,24,26,31,37,40,46,49,52,57,59,63
+  informatique: 2,5,7,9
+  nemocnica: 2,5
+  kalbotyra: 3
+  raamatukogu: 2,3,5,7
+  бібліотека: 
+  knjižnica: 2,5
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 4,6
+  biblioteca: 2,5,6
+  библиотека: 
+  liburutegia: 2,4,6,8
+  internationalisation: 2,5,7,9,10,12,14,16
+  Rechtsschutzversicherungsgesellschaften: 2,6,7,12,15,17,20,25,27,32,36
+  extraordinariamente: 2,5,7,9,11,13,14
+  bibliotheekmedewerker: 2,5,9,11,13,18
+  konstantynopolitańczykowianeczka: 4,9,11,13,15,21,25,26
+  uafhængighedserklæring: 6,12,15,18
+  universitetsbibliotek: 3,6,8,12,14,17,18
+  responsabilidade: 3,6,8,10,12
+pl 4053 2 2
+  hyphenation: 2,5,7
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,9,16,22,24,27,28,32,34,37,39
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 5,10,14,19,21,24,26,30,33,37,40,42,44,49,52,56,59,63
+  informatique: 2,5,7,9
+  nemocnica: 2,5,7
+  kalbotyra: 3,5,7
+  raamatukogu: 2,5,7,9
+  бібліотека: 
+  knjižnica: 4,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 3,6,8
+  biblioteca: 2,6,8
+  библиотека: 
+  liburutegia: 2,4,6,8
+  internationalisation: 2,5,7,10,12,14,16
+  Rechtsschutzversicherungsgesellschaften: 6,11,15,17,20,25,27,30,31,35
+  extraordinariamente: 5,7,9,11,14,17
+  bibliotheekmedewerker: 2,6,9,11,13,15,18
+  konstantynopolitańczykowianeczka: 3,7,9,11,13,15,18,21,23,26,30
+  uafhængighedserklæring: 6,8,12,15
+  universitetsbibliotek: 3,6,8,12,14,18
+  responsabilidade: 2,6,8,10,12,14
+da 1144 2 2
+  hyphenation: 3,5,7
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,9,10,15,16,18,22,24,29,35,37
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 10,11,14,16,19,21,23,24,26,29,37,40,46,49,55,57,60,63
+  informatique: 2,5,7
+  nemocnica: 2,4,5,7
+  kalbotyra: 3,5
+  raamatukogu: 3,5
+  бібліотека: 
+  knjižnica: 5,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 6,8
+  biblioteca: 2,5,6
+  библиотека: 
+  liburutegia: 2,4,6,8
+  internationalisation: 2,5,7,10,12,14,16
+  Rechtsschutzversicherungsgesellschaften: 2,6,15,17,21,25,27,32,36
+  extraordinariamente: 5,7,9,11,13,14,17
+  bibliotheekmedewerker: 2,5,6,7,9,11,13,18
+  konstantynopolitańczykowianeczka: 3,7,9,13,15,21,25,26
+  uafhængighedserklæring: 3,6,9,12,15,18
+  universitetsbibliotek: 3,6,8,12,14,17,18
+  responsabilidade: 2,8,11,12,14
+nb 27448 2 2
+  hyphenation: 3,5,7
+  Silbentrennung: 3,7
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,10,22,24,28,37
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 5,10,11,16,19,24,26,27,37,40,46,49,52,57,60,63,64
+  informatique: 2,5,7,9
+  nemocnica: 2,5,7
+  kalbotyra: 3,5,7
+  raamatukogu: 5,8
+  бібліотека: 
+  knjižnica: 5,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 3,6,8
+  biblioteca: 2,6
+  библиотека: 
+  liburutegia: 2,4,6,8
+  internationalisation: 2,5,7,10,12,14,16
+  Rechtsschutzversicherungsgesellschaften: 6,12,15,21,25,27,31,36
+  extraordinariamente: 2,5,7,9,11,14,17
+  bibliotheekmedewerker: 2,7,9,11,13,18
+  konstantynopolitańczykowianeczka: 3,7,9,11,13,15,21,26,30
+  uafhængighedserklæring: 3,6,9,12,13,15,18
+  universitetsbibliotek: 3,6,8,12,14,18
+  responsabilidade: 2,6,8,12,14
+sk 2467 2 3
+  hyphenation: 3,5,7
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,11,16,18,20,22,24,29,34,37,39
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 5,11,14,19,21,24,26,31,34,37,40,42,44,49,52,57,59,63
+  informatique: 2,5,7,9
+  nemocnica: 2,5
+  kalbotyra: 3,5
+  raamatukogu: 2,3,5,7
+  бібліотека: 
+  knjižnica: 2,5
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 4,6
+  biblioteca: 3,5
+  библиотека: 
+  liburutegia: 2,4,6,8
+  internationalisation: 2,5,7,9,12,14,16
+  Rechtsschutzversicherungsgesellschaften: 7,12,15,17,20,25,27,32,36
+  extraordinariamente: 2,5,7,9,11,14
+  bibliotheekmedewerker: 3,5,7,9,11,13,15,18
+  konstantynopolitańczykowianeczka: 4,7,9,11,13,15,17,19,21,23,26
+  uafhængighedserklæring: 3,6,9,12,16
+  universitetsbibliotek: 3,6,8,12,15,17
+  responsabilidade: 3,6,8,10,12
+lt 1546 2 2
+  hyphenation: 3,5,7
+  Silbentrennung: 3,7,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,11,16,21,24,29,34,37,39
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 6,14,19,21,24,26,31,34,37,40,44,49,52,59,63
+  informatique: 2,5,7
+  nemocnica: 2,5,7
+  kalbotyra: 3,5,7
+  raamatukogu: 2,5,7,9
+  бібліотека: 
+  knjižnica: 2,4,5,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 3,4,6,8
+  biblioteca: 2,3,6,8
+  библиотека: 
+  liburutegia: 2,4,6,8
+  internationalisation: 2,5,7,10,12,14,16
+  Rechtsschutzversicherungsgesellschaften: 5,7,10,12,15,17,25,27,32,36
+  extraordinariamente: 3,7,9,11,14,17
+  bibliotheekmedewerker: 2,3,6,9,11,13,15,18
+  konstantynopolitańczykowianeczka: 4,7,9,11,13,15,19,21,23,26,30
+  uafhængighedserklæring: 3,6,9,11,16
+  universitetsbibliotek: 3,6,8,11,14,15,18
+  responsabilidade: 2,3,6,8,10,12,14
+et 3691 2 3
+  hyphenation: 3,5,7
+  Silbentrennung: 3,7,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,12,22,24,28,30,35,37,39
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 11,14,21,24,26,30,34,37,44,46,52,63
+  informatique: 2,5,7
+  nemocnica: 2,5
+  kalbotyra: 3
+  raamatukogu: 3,5,7
+  бібліотека: 
+  knjižnica: 2,5
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 4,6
+  biblioteca: 3,6
+  библиотека: 
+  liburutegia: 2,4,6,8
+  internationalisation: 2,5,7,10,12,14,16
+  Rechtsschutzversicherungsgesellschaften: 5,8,10,12,15,18,20,27,31,33,36
+  extraordinariamente: 3,7,9,11,13
+  bibliotheekmedewerker: 3,7,11,13,18
+  konstantynopolitańczykowianeczka: 4,9,11,13,15,21
+  uafhængighedserklæring: 2,6,9,12,16,18
+  universitetsbibliotek: 3,6,8,12,15,18
+  responsabilidade: 3,6,8,10,12
+uk 4565 2 2
+  hyphenation: 
+  Silbentrennung: 
+  Donaudampfschifffahrtsgesellschaftskapitän: 
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 
+  informatique: 
+  nemocnica: 
+  kalbotyra: 
+  raamatukogu: 
+  бібліотека: 2,6,8
+  knjižnica: 
+  βιβλιοθήκη: 
+  бібліятэка: 2,5,6
+  kompjuteri: 
+  biblioteca: 
+  библиотека: 2,5,6,8
+  liburutegia: 
+  internationalisation: 
+  Rechtsschutzversicherungsgesellschaften: 
+  extraordinariamente: 
+  bibliotheekmedewerker: 
+  konstantynopolitańczykowianeczka: 
+  uafhængighedserklæring: 
+  universitetsbibliotek: 
+  responsabilidade: 
+sl 1068 2 2
+  hyphenation: 5,7,9
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,4,5,8,10,14,16,18,21,24,28,34,37,39
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 4,10,14,16,18,21,23,26,29,31,33,37,39,42,44,49,52,55,59,62
+  informatique: 2,5,7
+  nemocnica: 2,5,7
+  kalbotyra: 3,5
+  raamatukogu: 2,3,5,7,9
+  бібліотека: 
+  knjižnica: 4,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 3,6,8
+  biblioteca: 2,5,6,8
+  библиотека: 
+  liburutegia: 2,6,8
+  internationalisation: 2,5,7,9,10,12,14,16,18
+  Rechtsschutzversicherungsgesellschaften: 6,8,10,12,15,17,20,23,27,31,36
+  extraordinariamente: 5,7,9,11,13,14,17
+  bibliotheekmedewerker: 2,5,6,9,11,13,18
+  konstantynopolitańczykowianeczka: 3,7,11,13,15,23,25,26,28,30
+  uafhængighedserklæring: 2,6,8,12,15
+  universitetsbibliotek: 3,6,8,12,14,17,18
+  responsabilidade: 2,6,8,10,12,14
+el-monoton 573 1 1
+  hyphenation: 
+  Silbentrennung: 
+  Donaudampfschifffahrtsgesellschaftskapitän: 
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 
+  informatique: 
+  nemocnica: 
+  kalbotyra: 
+  raamatukogu: 
+  бібліотека: 
+  knjižnica: 
+  βιβλιοθήκη: 2,6,8
+  бібліятэка: 
+  kompjuteri: 
+  biblioteca: 
+  библиотека: 
+  liburutegia: 
+  internationalisation: 
+  Rechtsschutzversicherungsgesellschaften: 
+  extraordinariamente: 
+  bibliotheekmedewerker: 
+  konstantynopolitańczykowianeczka: 
+  uafhængighedserklæring: 
+  universitetsbibliotek: 
+  responsabilidade: 
+be 3298 2 2
+  hyphenation: 
+  Silbentrennung: 
+  Donaudampfschifffahrtsgesellschaftskapitän: 
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 
+  informatique: 
+  nemocnica: 
+  kalbotyra: 
+  raamatukogu: 
+  бібліотека: 2,3,5,6,8
+  knjižnica: 
+  βιβλιοθήκη: 
+  бібліятэка: 2,3,5,6,8
+  kompjuteri: 
+  biblioteca: 
+  библиотека: 3,6,8
+  liburutegia: 
+  internationalisation: 
+  Rechtsschutzversicherungsgesellschaften: 
+  extraordinariamente: 
+  bibliotheekmedewerker: 
+  konstantynopolitańczykowianeczka: 
+  uafhængighedserklæring: 
+  universitetsbibliotek: 
+  responsabilidade: 
+sq 304 2 2
+  hyphenation: 2,3,5,7
+  Silbentrennung: 3,6,9,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,7,8,11,12,14,15,16,18,20,22,24,26,28,29,30,33,35,37,39
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 4,6,8,10,11,14,16,19,21,24,26,29,30,31,34,37,39,40,43,44,46,49,52,55,56,57,59,63
+  informatique: 2,5,7,9
+  nemocnica: 2,5,7
+  kalbotyra: 3,5,7
+  raamatukogu: 2,3,5,7,9
+  бібліотека: 
+  knjižnica: 5,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 2,3,6,8
+  biblioteca: 2,6,8
+  библиотека: 
+  liburutegia: 2,4,6,8
+  internationalisation: 2,5,7,10,12,14,16
+  Rechtsschutzversicherungsgesellschaften: 2,4,5,7,8,10,12,15,17,18,20,23,25,27,29,31,32,33,36
+  extraordinariamente: 2,7,9,11,13,14,17
+  bibliotheekmedewerker: 2,6,11,13,18
+  konstantynopolitańczykowianeczka: 2,4,7,9,11,13,15,18,19,21,25,26,28,29,30
+  uafhængighedserklæring: 2,3,6,8,9,11,12,16,18
+  universitetsbibliotek: 3,6,8,10,12,14,18
+  responsabilidade: 3,5,6,8,10,12,14
+gl 2321 2 2
+  hyphenation: 3,5,7
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,11,16,20,22,24,26,29,35,37
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 11,14,19,21,24,26,31,37,40,46,49,52,57,59,63
+  informatique: 2,5,7,9
+  nemocnica: 2,5,7
+  kalbotyra: 3,7
+  raamatukogu: 2,3,5,7,9
+  бібліотека: 
+  knjižnica: 5,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 6,8
+  biblioteca: 2,6,8
+  библиотека: 
+  liburutegia: 2,4,6,8
+  internationalisation: 2,5,7,10,12,14,16
+  Rechtsschutzversicherungsgesellschaften: 2,7,12,15,17,20,25,27,29,32,36
+  extraordinariamente: 2,5,7,9,11,14,17
+  bibliotheekmedewerker: 2,7,9,11,13,18
+  konstantynopolitańczykowianeczka: 4,9,11,13,15,21,26,30
+  uafhængighedserklæring: 6,8,12,15,18
+  universitetsbibliotek: 3,6,8,12,14,18
+  responsabilidade: 3,6,8,10,12,14
+bg 6886 2 2
+  hyphenation: 
+  Silbentrennung: 
+  Donaudampfschifffahrtsgesellschaftskapitän: 
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 
+  informatique: 
+  nemocnica: 
+  kalbotyra: 
+  raamatukogu: 
+  бібліотека: 3,6,8
+  knjižnica: 
+  βιβλιοθήκη: 
+  бібліятэка: 3,6
+  kompjuteri: 
+  biblioteca: 
+  библиотека: 3,5,6,8
+  liburutegia: 
+  internationalisation: 
+  Rechtsschutzversicherungsgesellschaften: 
+  extraordinariamente: 
+  bibliotheekmedewerker: 
+  konstantynopolitańczykowianeczka: 
+  uafhængighedserklæring: 
+  universitetsbibliotek: 
+  responsabilidade: 
+eu 192 2 2
+  hyphenation: 5,7
+  Silbentrennung: 3,6,10
+  Donaudampfschifffahrtsgesellschaftskapitän: 2,5,16,22,24,35,37
+  Grundstücksverkehrsgenehmigungszuständigkeitsübertragungsverordnung: 11,14,19,21,24,26,31,37,40,46,49,52,57,59,63
+  informatique: 2,5,7,9
+  nemocnica: 2,5,7
+  kalbotyra: 3,7
+  raamatukogu: 3,5,7,9
+  бібліотека: 
+  knjižnica: 2,5,7
+  βιβλιοθήκη: 
+  бібліятэка: 
+  kompjuteri: 4,6,8
+  biblioteca: 2,6,8
+  библиотека: 
+  liburutegia: 2,4,6,8
+  internationalisation: 2,5,7,10,12,14,16
+  Rechtsschutzversicherungsgesellschaften: 12,15,20,25,27,36
+  extraordinariamente: 2,7,9,11,14,17
+  bibliotheekmedewerker: 2,11,13,15,18
+  konstantynopolitańczykowianeczka: 4,9,11,13,15,21,23,26,30
+  uafhængighedserklæring: 6,12,18
+  universitetsbibliotek: 3,6,8,12,14,18
+  responsabilidade: 3,6,8,10,12,14
