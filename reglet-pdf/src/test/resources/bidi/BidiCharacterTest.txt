@@ -1,4 +1,4 @@
-# Auszug aus BidiCharacterTest.txt (Unicode 16.0.0): Faelle ohne die Einbettungscodes LRE/RLE/LRO/RLO/PDF;
+# Auszug aus BidiCharacterTest.txt (Unicode 16.0.0): Faelle ohne die Einbettungscodes LRE/RLE/LRO/RLO/PDF (bis auf die Override-Klammern am Ende);
 # enthalten sind Isolates (LRI/RLI/FSI/PDI) und vom Algorithmus entfernte Zeichen (ZWJ, ZWNJ u. a.).
 # Erzeugt aus der UCD-Datei; dient der Pruefung der UAX-#9-Umsetzung (Phase P, P04).
 05D0 05D1 0028 05D2 05D3 005B 0026 0065 0066 005D 002E 0029 0067 0068;0;0;1 1 0 1 1 0 0 0 0 0 0 0 0 0;1 0 2 4 3 5 6 7 8 9 10 11 12 13
