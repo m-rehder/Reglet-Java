@@ -76,6 +76,7 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | LayoutFidelityChecks | LayoutFidelityTest |
 | ShapingChecks | reglet-pdf: ShapingTest (eigene GSUB/GPOS/GDEF-Tabellen, BidiCharacterTest-Auszug unter `bidi/`) |
 | OdtTemplateChecks | OdtTemplateTest |
+| ReaderChecks | ReaderTest |
 | VisualRegressionChecks | nicht portiert: prüft nur den C#-Testhelfer ImageDiff und einen optionalen externen Renderer |
 
 Schon früher in den Modulen portiert: FacadeChecks, MailMergeChecks, MergeDataSourceChecks, ValidationChecks,
