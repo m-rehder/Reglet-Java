@@ -16,7 +16,10 @@ import java.util.zip.Deflater;
 import java.util.zip.DeflaterOutputStream;
 import org.junit.jupiter.api.Test;
 
-/** The checks of MalformedInputChecks on package-private PDF types (the rest is in reglet-compat MalformedInputTest). */
+/**
+ * The checks of MalformedInputChecks and ReviewFindingChecks on package-private PDF types (the rest is in reglet-compat
+ * MalformedInputTest and ReviewFindingTest).
+ */
 class PdfMalformedInputTest {
     private static byte[] zlib(byte[] data, int repeat) {
         ByteArrayOutputStream compressed = new ByteArrayOutputStream();
@@ -82,6 +85,16 @@ class PdfMalformedInputTest {
         der[der.length - 1] = 0x41;
         DocumentValidationException exception = assertThrows(DocumentValidationException.class, () -> DerNode.parse(der, 0, der.length).octetValue());
         assertTrue(exception.getMessage().contains("nested too deeply"), exception.getMessage());
+    }
+
+    @Test
+    void pngChunkLengthIsValidated() {
+        // ReviewFindingChecks: a chunk length of Int32.MaxValue fails cleanly instead of overflowing.
+        byte[] png = new byte[20];
+        System.arraycopy(new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}, 0, png, 0, 8);
+        ByteBuffer.wrap(png).putInt(8, Integer.MAX_VALUE);
+        System.arraycopy("IHDR".getBytes(StandardCharsets.US_ASCII), 0, png, 12, 4);
+        assertThrows(ImageException.class, () -> PdfPngDecoder.decode(png));
     }
 
     /** A PDF with a classic xref table from the given objects (number = index + 1). */

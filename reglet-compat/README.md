@@ -86,6 +86,7 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | WorkbookChecks | reglet-xlsx: XlsxTest (Zahlenformate: reglet-core CellFormatterTest) |
 | FontChecks, EastAsianFontChecks | reglet-fonts: FontsTest; die PDF-, DOCX- und ODT-Fälle: FontsInPdfTest |
 | MalformedInputChecks | MalformedInputTest; interne Typen: reglet-pdf PdfMalformedInputTest, reglet-docx DocxMalformedInputTest, reglet-odt OdtMalformedInputTest; HTML: reglet-html HtmlTest. Ohne NonSeekableOutputIsWrittenAsynchronously (Java-Writer haben keinen asynchronen Pfad); der Abbruch per Thread-Interrupt statt CancellationToken |
+| ReviewFindingChecks | ReviewFindingTest; JsonRejectsInvalidLiteral: reglet MergeDataSourceTest; PngChunkLengthIsValidated: reglet-pdf PdfMalformedInputTest |
 | VisualRegressionChecks | nicht portiert: prüft nur den C#-Testhelfer ImageDiff und einen optionalen externen Renderer |
 
 Schon früher in den Modulen portiert: FacadeChecks, MailMergeChecks, MergeDataSourceChecks, ValidationChecks,
