@@ -73,6 +73,7 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | FieldAndTableFixChecks | FieldAndTableFixTest |
 | OdtWriterChecks | OdtWriterTest |
 | ImageLayoutChecks | ImageLayoutTest (ImageContour über `Internals.call`) |
+| LayoutFidelityChecks | LayoutFidelityTest |
 | VisualRegressionChecks | nicht portiert: prüft nur den C#-Testhelfer ImageDiff und einen optionalen externen Renderer |
 
 Schon früher in den Modulen portiert: FacadeChecks, MailMergeChecks, MergeDataSourceChecks, ValidationChecks,
