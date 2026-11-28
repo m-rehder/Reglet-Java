@@ -119,6 +119,8 @@ java -cp "$CP" com.maganati.reglet.examples.Gallery --out ./out
 
 - [Example gallery](docs/examples.md) — what each example shows and where its code is.
 - [Guide](docs/guide.md) — writer options per format, templates, workbooks and validation in detail.
+- [API reference](docs/api-reference.md) — every public type and member on one line each, generated; made for
+  search and for coding agents.
 - [Feature matrix](docs/feature-matrix.md) — what each format supports, known limits.
 - [Fields](docs/fields.md), [units](docs/units.md), [hardening](docs/hardening.md).
 - [PORTING.md](PORTING.md) — how the port maps C# to Java, decisions and pitfalls.

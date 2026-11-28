@@ -15,6 +15,7 @@
 
 ## Docs
 
+- [API reference](docs/api-reference.md): every public type and member, one line each with signature and summary; search it instead of reading it whole
 - [README](README.md): overview, install, quick start
 - [Guide](docs/guide.md): writer options per format, fonts, templates
 - [Example gallery](docs/examples.md): 45 runnable examples (module `reglet-examples`), from Hello World to invoice, report, workbook and validation, with paths to their code
