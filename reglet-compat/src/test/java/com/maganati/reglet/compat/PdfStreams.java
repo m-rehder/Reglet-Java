@@ -17,7 +17,8 @@ final class PdfStreams {
 
     private PdfStreams() {}
 
-    private static List<String> streams(byte[] pdf) {
+    /** All /Filter /FlateDecode streams, decompressed, as Latin-1 text. */
+    static List<String> streams(byte[] pdf) {
         String latin = new String(pdf, StandardCharsets.ISO_8859_1);
         List<String> result = new ArrayList<>();
         int index = 0;
