@@ -7,7 +7,7 @@ sources, used under the terms reproduced here.
 
 `reglet-core/src/main/java/com/maganati/reglet/internal/BidiData.java` is generated from the Unicode Character Database (bidirectional classes, paired brackets and mirrored glyphs of Unicode 18.0.0; `DerivedBidiClass.txt`,
 `BidiBrackets.txt`, `BidiMirroring.txt`) by `tools/generate-bidi-data.py`; the test suite uses an extract of
-`BidiCharacterTest.txt` (Unicode 16.0.0).
+`BidiCharacterTest.txt` (Unicode 16.0.0; `reglet-pdf/src/test/resources/bidi/`).
 
 ```
 UNICODE LICENSE V3
