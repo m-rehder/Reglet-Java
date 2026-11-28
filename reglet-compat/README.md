@@ -80,6 +80,7 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | NamedStyleChecks | NamedStyleTest |
 | RegressionChecks | RegressionTest (PDF-interne Typen über `Internals.call`/`construct`/`get`) |
 | SvgChecks | SvgTest (`SvgConverter.tryConvert` über `Internals.call`, optionale Registrare `null` wie die C#-Standardwerte) |
+| PdfWriterChecks | reglet-pdf: PdfWriterCompatTest (40, package-private Writer); die zwei formatübergreifenden Fälle: PdfWriterFormatsTest |
 | VisualRegressionChecks | nicht portiert: prüft nur den C#-Testhelfer ImageDiff und einen optionalen externen Renderer |
 
 Schon früher in den Modulen portiert: FacadeChecks, MailMergeChecks, MergeDataSourceChecks, ValidationChecks,
