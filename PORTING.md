@@ -120,7 +120,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   `java -p <Modulpfad> -m com.maganati.reglet.mcp/com.maganati.reglet.mcp.McpServer [--root DIR]…`. Tests: `Reglet.Mcp.Tests`
   vollständig (die stdio-Sitzung über Pipes im Prozess, zusätzlich einmal als echter Prozess geprüft). Eingabeschemas von Hand,
   nicht byte-gleich zum .NET-SDK; Anfragen werden der Reihe nach beantwortet, `notifications/cancelled` bricht nichts ab
-- [ ] C#-Kompatibilitätstests als JUnit: Modul `reglet-compat` (nur Tests, Classpath), Zuordnung in `reglet-compat/README.md`; Stand 2026-11-28: 86 von ~100 Dateien (dazu unvollständig: EastAsianFont-, Font-, Html-, MalformedInput-, Workbook-, ReviewFindingChecks), ohne Abweichung (Golden-Dateien zeichengleich); dabei gefunden: `CertificateChain` prüfte die Gültigkeit des Vertrauensankers nicht (behoben)
+- [ ] C#-Kompatibilitätstests als JUnit: Modul `reglet-compat` (nur Tests, Classpath), Zuordnung in `reglet-compat/README.md`; Stand 2026-11-28: 89 von ~100 Dateien (dazu unvollständig: EastAsianFont-, Font-, Html-, MalformedInput-, Workbook-, ReviewFindingChecks), ohne Abweichung (Golden-Dateien zeichengleich); dabei gefunden: `CertificateChain` prüfte die Gültigkeit des Vertrauensankers nicht (behoben)
 - [x] Start von `reglet-mcp`: `tools/mcp-image.sh` baut mit `jlink` ein eigenständiges Abbild (≈ 39 MB, `reglet-mcp/target/reglet-mcp/bin/reglet-mcp`, kein installiertes Java nötig); Anleitung `reglet-mcp/README.md`. Kein Shade-/Assembly-JAR, weil diese Plugins offline nicht vorliegen und das Abbild ohnehin ohne JDK läuft
 
 ## Werkzeuge (`tools/port/`)

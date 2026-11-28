@@ -65,6 +65,9 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | OfficeSmokeChecks | OfficeSmokeTest (LibreOffice über `REGLET_SOFFICE`, siehe unten) |
 | ParagraphFormattingChecks | ParagraphFormattingTest |
 | PdfSignatureChecks | reglet-pdf: PdfSignatureTest (Zertifikatskette über `TestCertificates`) |
+| PdfStructureChecks | PdfStructureTest (Formel-PDF als `pdf/own-formula.pdf`) |
+| RunFormatChecks | RunFormatTest |
+| TableImportChecks | TableImportTest |
 | VisualRegressionChecks | nicht portiert: prüft nur den C#-Testhelfer ImageDiff und einen optionalen externen Renderer |
 
 Schon früher in den Modulen portiert: FacadeChecks, MailMergeChecks, MergeDataSourceChecks, ValidationChecks,
