@@ -30,7 +30,6 @@ import com.maganati.reglet.facade.DocumentFormat;
 import com.maganati.reglet.internal.ListScan;
 import com.maganati.reglet.internal.xml.XDocument;
 import java.io.ByteArrayOutputStream;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -201,7 +200,7 @@ class DocxWriterTest {
 
     @Test
     void writesImages() {
-        byte[] png = createPng(96, 48);
+        byte[] png = TestImages.headerOnlyPng(96, 48);
         byte[] zip = write(PortableDocument.create().image(png, ImageMediaType.PNG, "Png image", null, null, com.maganati.reglet.ImageScaleMode.ORIGINAL)
                 .image(createJpeg(96, 48), ImageMediaType.JPEG).build());
         List<String> names = Packages.names(zip);
@@ -217,7 +216,7 @@ class DocxWriterTest {
 
     @Test
     void writesImageExtents() {
-        String body = body(PortableDocument.create().image(createPng(96, 48), ImageMediaType.PNG).build());
+        String body = body(PortableDocument.create().image(TestImages.headerOnlyPng(96, 48), ImageMediaType.PNG).build());
         assertTrue(body.contains("cx=\"914400\"") && body.contains("cy=\"457200\""), "1 in x 0.5 in in EMU");
     }
 
@@ -246,16 +245,6 @@ class DocxWriterTest {
         assertTrue(rels.contains("header1.xml") && rels.contains("footer1.xml"));
     }
 
-    /** A PNG with only IHDR and IEND (zero CRCs), enough for the image header reader. */
-    private static byte[] createPng(int width, int height) {
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-        bytes.writeBytes(new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A});
-        byte[] ihdr = ByteBuffer.allocate(13).putInt(width).putInt(height).put((byte) 8).put((byte) 2).array();
-        appendChunk(bytes, "IHDR", ihdr);
-        appendChunk(bytes, "IEND", new byte[0]);
-        return bytes.toByteArray();
-    }
-
     private static byte[] createJpeg(int width, int height) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         bytes.writeBytes(new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0x00, 0x10});
@@ -264,12 +253,5 @@ class DocxWriterTest {
         bytes.writeBytes(new byte[] {(byte) 0xFF, (byte) 0xC0, 0x00, 0x11, 0x08, (byte) (height >> 8), (byte) height, (byte) (width >> 8), (byte) width, 0x03});
         bytes.writeBytes(new byte[] {0x01, 0x11, 0x00, 0x02, 0x11, 0x00, 0x03, 0x11, 0x00, (byte) 0xFF, (byte) 0xD9});
         return bytes.toByteArray();
-    }
-
-    private static void appendChunk(ByteArrayOutputStream target, String type, byte[] data) {
-        target.writeBytes(ByteBuffer.allocate(4).putInt(data.length).array());
-        target.writeBytes(type.getBytes(StandardCharsets.US_ASCII));
-        target.writeBytes(data);
-        target.writeBytes(new byte[4]);
     }
 }

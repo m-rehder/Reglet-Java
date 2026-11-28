@@ -102,4 +102,18 @@ final class TestImages {
         crc.update(data);
         png.write(ByteBuffer.allocate(4).putInt((int) crc.getValue()).array());
     }
+
+    /** A PNG with only IHDR and IEND (zero CRCs), enough for the image header reader (CreatePng of the writer checks). */
+    static byte[] headerOnlyPng(int width, int height) {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        bytes.writeBytes(new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A});
+        for (Object[] chunk : new Object[][] {{"IHDR", ByteBuffer.allocate(13).putInt(width).putInt(height).put((byte) 8).put((byte) 2).array()}, {"IEND", new byte[0]}}) {
+            byte[] data = (byte[]) chunk[1];
+            bytes.writeBytes(ByteBuffer.allocate(4).putInt(data.length).array());
+            bytes.writeBytes(((String) chunk[0]).getBytes(StandardCharsets.US_ASCII));
+            bytes.writeBytes(data);
+            bytes.writeBytes(new byte[4]);
+        }
+        return bytes.toByteArray();
+    }
 }

@@ -5,7 +5,7 @@ Produktionscode, nicht veröffentlicht. Die Tests laufen auf dem Classpath und e
 C#-Checks mit `InternalsVisibleTo`; package-private Klassen über `Internals.call` (Reflection). Tests, die nur ein
 Modul intern brauchen, liegen in dessen Testordner (z. B. `PdfFilterTest` in `reglet-pdf`).
 
-Helfer: `DocumentComparer` (Tiefenvergleich per Reflection, Pfade mit den C#-Eigenschaftsnamen; die in C# `internal` Mitglieder sind ausgenommen), `Packages` (TestPackages), `Lists` (TestLists), `PdfStreams`, `TestImages`, `SyntheticFont`
+Helfer: `DocumentComparer` (Tiefenvergleich per Reflection, Pfade mit den C#-Eigenschaftsnamen; die in C# `internal` Mitglieder sind ausgenommen), `Packages` (TestPackages), `Lists` (TestLists), `PdfStreams`, `TestImages` (dazu `headerOnlyPng` = CreatePng der Writer-Checks), `SyntheticFont`
 (SyntheticTrueTypeFont, dazu `pdfA()` = PdfAChecks.Font, `subset()` = SubsetChecks.BuildFont), `PackageValidators`
 (DocxPackageValidator, OdtPackageValidator), `RenderFixtures`, `Internals` (Reflection, Testzertifikat `cert.der`/`key.der`
 statt `CertificateRequest`), `Xml`. In `reglet-pdf` baut `TestCertificates` selbstsignierte RSA-Zertifikate mit
@@ -70,6 +70,9 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | TableImportChecks | TableImportTest |
 | DocxWriterChecks | DocxWriterTest |
 | DocxSignatureChecks | DocxSignatureTest (weitere Zertifikate in `docx-signers.p12`; ohne die Stream-Hälfte von RejectsOversizedPackageEntries, ein Java-Stream hat keine Länge) |
+| FieldAndTableFixChecks | FieldAndTableFixTest |
+| OdtWriterChecks | OdtWriterTest |
+| ImageLayoutChecks | ImageLayoutTest (ImageContour über `Internals.call`) |
 | VisualRegressionChecks | nicht portiert: prüft nur den C#-Testhelfer ImageDiff und einen optionalen externen Renderer |
 
 Schon früher in den Modulen portiert: FacadeChecks, MailMergeChecks, MergeDataSourceChecks, ValidationChecks,
