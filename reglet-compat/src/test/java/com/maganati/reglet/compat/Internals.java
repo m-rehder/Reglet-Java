@@ -1,0 +1,66 @@
+package com.maganati.reglet.compat;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.io.ByteArrayInputStream;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.security.KeyFactory;
+import java.security.PrivateKey;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
+import java.security.spec.PKCS8EncodedKeySpec;
+
+/** Package-private types of the format modules (C# InternalsVisibleTo) and the shared test certificate. */
+final class Internals {
+    private Internals() {}
+
+    /** Calls a static method of a package-private class; an exception of the method is thrown as it is. */
+    static Object call(String className, String method, Object... arguments) {
+        try {
+            for (Method candidate : Class.forName(className).getDeclaredMethods()) {
+                if (candidate.getName().equals(method) && candidate.getParameterCount() == arguments.length) {
+                    candidate.setAccessible(true);
+                    return candidate.invoke(null, arguments);
+                }
+            }
+            throw new IllegalArgumentException("No method " + className + "." + method);
+        } catch (InvocationTargetException exception) {
+            if (exception.getCause() instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new IllegalStateException(exception.getCause());
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    static byte[] resource(String name) {
+        try (InputStream input = Internals.class.getResourceAsStream("/compat/" + name)) {
+            if (input == null) {
+                throw new IllegalStateException("Missing test resource " + name);
+            }
+            return input.readAllBytes();
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    /** The self-signed RSA test certificate (CN=Reglet Test) the C# checks create with CertificateRequest. */
+    static X509Certificate certificate() {
+        try {
+            return (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(resource("cert.der")));
+        } catch (java.security.GeneralSecurityException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+
+    static PrivateKey key() {
+        try {
+            return KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(resource("key.der")));
+        } catch (java.security.GeneralSecurityException exception) {
+            throw new IllegalStateException(exception);
+        }
+    }
+}
