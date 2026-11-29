@@ -530,16 +530,19 @@ class MalformedInputTest {
     @Test
     void repeatedBandIsLaidOutOnce() throws IOException {
         // A header was laid out again on every page and in every layout pass: 10,000 words on 400 pages took 7 s.
-        HeaderFooter header = new HeaderFooter(new Paragraph(new TextRun("HEAD " + "ab ".repeat(10_000))));
-        List<Block> blocks = new ArrayList<>();
-        for (int index = 0; index < 400; index++) {
-            blocks.add(new Paragraph(new TextRun("page " + index)));
-            blocks.add(new PageBreak());
+        // Measured against one page with the same header (C# uses a fixed 4 s, which slow CI machines miss): laid out
+        // once, 400 pages cost about 70 times one page (drawing the header on each page); laid out per page, over 400.
+        long onePage = Long.MAX_VALUE;
+        for (int round = 0; round < 3; round++) {
+            long start = System.nanoTime();
+            write(bandDocument(1), DocumentFormat.PDF);
+            onePage = Math.min(onePage, System.nanoTime() - start);
         }
-        PortableDocument document = new PortableDocument(new DocumentMetadata(), new Section(blocks).withHeader(header));
         long start = System.nanoTime();
-        byte[] pdf = write(document, DocumentFormat.PDF);
-        assertTrue(System.nanoTime() - start < 4_000_000_000L, "PDF: a repeated header is laid out once.");
+        byte[] pdf = write(bandDocument(400), DocumentFormat.PDF);
+        long elapsed = System.nanoTime() - start;
+        assertTrue(elapsed < 200 * onePage, "PDF: a repeated header is laid out once (" + elapsed / 1_000_000 + " ms for 400 pages, "
+                + onePage / 1_000_000 + " ms for one).");
         List<String> pages = new PdfDocumentReader().readPageTexts(new ByteArrayInputStream(pdf));
         assertTrue(pages.size() >= 400 && pages.stream().allMatch(page -> page.contains("HEAD")), "PDF: every one of the " + pages.size() + " pages has the header.");
     }
@@ -632,6 +635,16 @@ class MalformedInputTest {
 
     private static ReadResult readPdf(byte[] pdf) throws IOException {
         return read(pdf, DocumentFormat.PDF);
+    }
+
+    private static PortableDocument bandDocument(int pages) {
+        HeaderFooter header = new HeaderFooter(new Paragraph(new TextRun("HEAD " + "ab ".repeat(10_000))));
+        List<Block> blocks = new ArrayList<>();
+        for (int index = 0; index < pages; index++) {
+            blocks.add(new Paragraph(new TextRun("page " + index)));
+            blocks.add(new PageBreak());
+        }
+        return new PortableDocument(new DocumentMetadata(), new Section(blocks).withHeader(header));
     }
 
     private static byte[] write(PortableDocument document, DocumentFormat format) throws IOException {

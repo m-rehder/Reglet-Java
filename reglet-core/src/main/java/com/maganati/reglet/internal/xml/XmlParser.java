@@ -6,7 +6,9 @@ import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -156,7 +158,113 @@ public final class XmlParser {
         return new XDeclaration(values.get("version"), values.get("encoding"), values.get("standalone"));
     }
 
+    /** An element whose start tag is read and whose content is still being parsed. */
+    private static final class Open {
+        final XElement element;
+        final String qualifiedName;
+        final Map<String, String> scope;
+        final boolean preserve;
+        final int depth;
+        final boolean selfClosing;
+        final StringBuilder pending = new StringBuilder();
+        boolean pendingHasContent;
+
+        Open(XElement element, String qualifiedName, Map<String, String> scope, boolean preserve, int depth, boolean selfClosing) {
+            this.element = element;
+            this.qualifiedName = qualifiedName;
+            this.scope = scope;
+            this.preserve = preserve;
+            this.depth = depth;
+            this.selfClosing = selfClosing;
+        }
+    }
+
+    /** Parses an element with a stack of open elements instead of recursion, so 1024 levels fit any thread stack. */
     private XElement element(Map<String, String> outer, boolean preserveScope, int depth) {
+        Open root = startTag(outer, preserveScope, depth);
+        if (root.selfClosing) {
+            return root.element;
+        }
+        Deque<Open> open = new ArrayDeque<>();
+        open.push(root);
+        while (true) {
+            Open current = open.peek();
+            XElement element = current.element;
+            StringBuilder pending = current.pending;
+            if (pos >= text.length()) {
+                throw error("Unexpected end of file has occurred. The following elements are not closed: " + current.qualifiedName + ".");
+            }
+            char c = text.charAt(pos);
+            if (c != '<') {
+                if (c == '&') {
+                    pending.append(reference());
+                    current.pendingHasContent = true;
+                } else {
+                    int start = pos;
+                    while (pos < text.length() && text.charAt(pos) != '<' && text.charAt(pos) != '&') {
+                        advance();
+                    }
+                    String chunk = normalizeLines(text.substring(start, pos));
+                    checkChars(chunk);
+                    if (chunk.contains("]]>")) {
+                        throw error("']]>' is not allowed in character data.");
+                    }
+                    pending.append(chunk);
+                    current.pendingHasContent |= !isAllSpace(chunk);
+                }
+                continue;
+            }
+            if (pending.length() > 0) {
+                // XmlReader also counts text, white space included, one level below its element.
+                checkDepth(current.depth + 1);
+            }
+            flushText(element, pending, current.pendingHasContent || current.preserve || preserveWhitespace);
+            pending.setLength(0);
+            current.pendingHasContent = false;
+            if (text.startsWith("</", pos)) {
+                pos += 2;
+                String end = name();
+                if (!end.equals(current.qualifiedName)) {
+                    throw error("The '" + current.qualifiedName + "' start tag does not match the end tag of '" + end + "'.");
+                }
+                skipSpace();
+                expect('>');
+                open.pop();
+                if (open.isEmpty()) {
+                    return element;
+                }
+            } else if (text.startsWith("<!--", pos)) {
+                checkDepth(current.depth + 1);
+                element.add(comment());
+            } else if (text.startsWith("<![CDATA[", pos)) {
+                checkDepth(current.depth + 1);
+                pos += 9;
+                int end = text.indexOf("]]>", pos);
+                if (end < 0) {
+                    throw error("Unexpected end of file while parsing CDATA.");
+                }
+                String data = normalizeLines(text.substring(pos, end));
+                checkChars(data);
+                countLines(pos, end);
+                pos = end + 3;
+                element.add(new XCData(data));
+            } else if (text.startsWith("<?", pos)) {
+                checkDepth(current.depth + 1);
+                element.add(processingInstruction());
+            } else if (text.startsWith("<!", pos)) {
+                throw error("Unexpected markup.");
+            } else {
+                Open child = startTag(current.scope, current.preserve, current.depth + 1);
+                element.add(child.element);
+                if (!child.selfClosing) {
+                    open.push(child);
+                }
+            }
+        }
+    }
+
+    /** Reads a start tag with its attributes; the element is marked non-empty unless the tag closes itself. */
+    private Open startTag(Map<String, String> outer, boolean preserveScope, int depth) {
         checkDepth(depth);
         int elementLine = line;
         int elementColumn = pos - lineStart + 2;
@@ -234,76 +342,10 @@ public final class XmlParser {
             attribute.column = positions.get(i)[1];
             element.addAttribute(attribute);
         }
-        if (selfClosing) {
-            return element;
+        if (!selfClosing) {
+            element.markNonEmpty();
         }
-        element.markNonEmpty();
-        StringBuilder pending = new StringBuilder();
-        boolean pendingHasContent = false;
-        while (true) {
-            if (pos >= text.length()) {
-                throw error("Unexpected end of file has occurred. The following elements are not closed: " + qualifiedName + ".");
-            }
-            char c = text.charAt(pos);
-            if (c != '<') {
-                if (c == '&') {
-                    pending.append(reference());
-                    pendingHasContent = true;
-                } else {
-                    int start = pos;
-                    while (pos < text.length() && text.charAt(pos) != '<' && text.charAt(pos) != '&') {
-                        advance();
-                    }
-                    String chunk = normalizeLines(text.substring(start, pos));
-                    checkChars(chunk);
-                    if (chunk.contains("]]>")) {
-                        throw error("']]>' is not allowed in character data.");
-                    }
-                    pending.append(chunk);
-                    pendingHasContent |= !isAllSpace(chunk);
-                }
-                continue;
-            }
-            if (pending.length() > 0) {
-                // XmlReader also counts text, white space included, one level below its element.
-                checkDepth(depth + 1);
-            }
-            flushText(element, pending, pendingHasContent || preserve || preserveWhitespace);
-            pending.setLength(0);
-            pendingHasContent = false;
-            if (text.startsWith("</", pos)) {
-                pos += 2;
-                String end = name();
-                if (!end.equals(qualifiedName)) {
-                    throw error("The '" + qualifiedName + "' start tag does not match the end tag of '" + end + "'.");
-                }
-                skipSpace();
-                expect('>');
-                return element;
-            } else if (text.startsWith("<!--", pos)) {
-                checkDepth(depth + 1);
-                element.add(comment());
-            } else if (text.startsWith("<![CDATA[", pos)) {
-                checkDepth(depth + 1);
-                pos += 9;
-                int end = text.indexOf("]]>", pos);
-                if (end < 0) {
-                    throw error("Unexpected end of file while parsing CDATA.");
-                }
-                String data = normalizeLines(text.substring(pos, end));
-                checkChars(data);
-                countLines(pos, end);
-                pos = end + 3;
-                element.add(new XCData(data));
-            } else if (text.startsWith("<?", pos)) {
-                checkDepth(depth + 1);
-                element.add(processingInstruction());
-            } else if (text.startsWith("<!", pos)) {
-                throw error("Unexpected markup.");
-            } else {
-                element.add(element(scope, preserve, depth + 1));
-            }
-        }
+        return new Open(element, qualifiedName, scope, preserve, depth, selfClosing);
     }
 
     /** Fails beyond the depth limit; {@code depth} counts like XmlReader.Depth (root = 0, its text = 1). */

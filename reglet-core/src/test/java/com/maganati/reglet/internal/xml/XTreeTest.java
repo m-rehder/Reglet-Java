@@ -81,6 +81,25 @@ class XTreeTest {
         }
     }
 
+    /** The parser keeps its own stack: 1024 levels failed with a StackOverflowError on Linux with Java 21 (1 MB thread stack). */
+    @Test
+    void parsesDeepXmlOnASmallStack() throws InterruptedException {
+        String allowed = "<a>".repeat(1025) + "</a>".repeat(1025);
+        String unlimited = "<a>".repeat(100_000) + "</a>".repeat(100_000);
+        Throwable[] failure = new Throwable[1];
+        Thread thread = new Thread(null, () -> {
+            try {
+                XmlParser.parse(allowed, true, true);
+                XmlParser.parse(unlimited, false, false);
+            } catch (Throwable throwable) {
+                failure[0] = throwable;
+            }
+        }, "small-stack", 128 * 1024);
+        thread.start();
+        thread.join();
+        assertEquals(null, failure[0]);
+    }
+
     /** Audit 2026-11-28: names from parsed documents are interned weakly, so foreign names do not keep memory forever. */
     @Test
     void namesNobodyUsesAreFreed() throws InterruptedException {

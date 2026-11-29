@@ -42,6 +42,8 @@ import java.lang.reflect.Type;
 import java.lang.reflect.WildcardType;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -62,7 +64,9 @@ class LayoutAndApiTest {
         for (Class<?> anchor : List.of(PortableDocument.class, DocumentFormat.class)) {
             Path root = Path.of(anchor.getProtectionDomain().getCodeSource().getLocation().toURI());
             String packagePath = anchor.getPackageName().replace('.', '/');
-            try (Stream<Path> files = Files.list(root.resolve(packagePath))) {
+            // target/classes under `mvn test`, the module JAR under `mvn verify`.
+            try (FileSystem jar = Files.isDirectory(root) ? null : FileSystems.newFileSystem(root);
+                    Stream<Path> files = Files.list(jar == null ? root.resolve(packagePath) : jar.getPath(packagePath))) {
                 for (Path file : files.filter(path -> path.toString().endsWith(".class")).toList()) {
                     Class<?> type;
                     try {
