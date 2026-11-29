@@ -90,8 +90,3 @@ Der Build signiert alles und lädt das Bündel hoch. Weil `autoPublish` aus ist,
 Suche auf <https://central.sonatype.com> zeigt es oft erst später.
 
 Danach die Version wieder auf den nächsten Stand setzen (`0.2.0-SNAPSHOT`).
-
-## Offen vor der ersten Veröffentlichung
-
-- **SCM-Angabe:** Central verlangt im POM ein `<scm>` mit der öffentlichen Adresse des Quellcodes (im Parent-POM als
-  Kommentar `SCM_URL` markiert). Das Repo hat noch keinen öffentlichen Ort.

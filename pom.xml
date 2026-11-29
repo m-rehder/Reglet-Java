@@ -27,7 +27,11 @@
     </developer>
   </developers>
 
-  <!-- SCM_URL: Maven Central requires the public location of the source (decision pending). -->
+  <scm>
+    <url>https://github.com/m-rehder/Reglet-Java</url>
+    <connection>scm:git:https://github.com/m-rehder/Reglet-Java.git</connection>
+    <developerConnection>scm:git:git@github.com:m-rehder/Reglet-Java.git</developerConnection>
+  </scm>
 
   <modules>
     <module>reglet-core</module>
