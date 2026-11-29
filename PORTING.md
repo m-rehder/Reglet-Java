@@ -142,7 +142,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   und Methode mit Signatur und erstem Absatz der Doku; Record-Komponenten stehen in der Deklaration
 - `gen.py SPEC.py`: erzeugt Wither-Klassen aus einer kompakten Spezifikation (`SPECS = [dict(name=…, fields=[(Typ, name, Doku, Default, Check, Assign, nonnull)], …)]`, Beispiele in der Git-Historie der generierten Klassen). Pfad `BASE` zeigt auf `reglet-core`; für andere Module anpassen.
 - `permits.py`: schreibt die `permits`-Listen von `Block` und `Inline` neu; nach jedem neuen Block-/Inline-Typ ausführen.
-- `dotnet-ref/`: `ref.csproj` mit `ProjectReference` auf `~/Projects/Reglet/src/Reglet.Core`; `Program.cs.example` zeigt Reflection auf interne Typen und `ReadOnlySpan`-Delegates. Ins Scratchpad kopieren, `Program.cs` anpassen, `dotnet run -- out.txt`.
+- `dotnet-ref/`: `ref.csproj` mit `ProjectReference` auf `$(REGLET_REFERENCE)/src/Reglet.Core` (Umgebungsvariable auf das .NET-Checkout setzen, z. B. `export REGLET_REFERENCE=~/Projects/Reglet`); `Program.cs.example` zeigt Reflection auf interne Typen und `ReadOnlySpan`-Delegates. Ins Scratchpad kopieren, `Program.cs` anpassen, `dotnet run -- out.txt`.
 
 ## Stolperfallen
 
