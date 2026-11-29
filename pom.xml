@@ -171,6 +171,11 @@
               <publishingServerId>central</publishingServerId>
               <!-- Uploaded bundles wait in the portal until "Publish" is pressed there. -->
               <autoPublish>false</autoPublish>
+              <!-- The plugin ignores maven.deploy.skip: the test-only and example modules are left out here. -->
+              <excludeArtifacts>
+                <artifact>reglet-compat</artifact>
+                <artifact>reglet-examples</artifact>
+              </excludeArtifacts>
             </configuration>
           </plugin>
         </plugins>
