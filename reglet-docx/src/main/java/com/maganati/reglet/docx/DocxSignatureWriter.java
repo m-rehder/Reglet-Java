@@ -7,6 +7,7 @@ import com.maganati.reglet.internal.XmlCanonicalizer;
 import com.maganati.reglet.internal.ZipReader;
 import com.maganati.reglet.internal.xml.XAttribute;
 import com.maganati.reglet.internal.xml.XDocument;
+import com.maganati.reglet.internal.xml.XmlParser;
 import com.maganati.reglet.internal.xml.XElement;
 import com.maganati.reglet.internal.xml.XName;
 import com.maganati.reglet.internal.xml.XNamespace;
@@ -289,8 +290,9 @@ final class DocxSignatureWriter {
         zip.closeEntry();
     }
 
+    /** Parts of a read package are foreign XML: parsed within the depth limit, since signing walks them recursively. */
     private static XDocument parse(byte[] data) {
-        return XDocument.parse(new String(data, StandardCharsets.UTF_8));
+        return XmlParser.parse(new String(data, StandardCharsets.UTF_8), false, true);
     }
 
     private static byte[] serialize(XDocument document) {

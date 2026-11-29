@@ -77,6 +77,51 @@ class OdtCryptoTest {
         Files.write(Path.of("target", "enc-java.odt"), encrypted.toByteArray());
     }
 
+    /** A read document keeps its foreign parts; signing it parses them within the depth limit (a part nested 100,000 deep was parsed without one). */
+    @Test
+    void signsAReadDocumentWithADeeplyNestedPart() throws Exception {
+        X509Certificate certificate = (X509Certificate) CertificateFactory.getInstance("X.509")
+                .generateCertificate(new ByteArrayInputStream(OdtReaderTest.resource("cert.der")));
+        PrivateKey key = KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(OdtReaderTest.resource("key.der")));
+        ByteArrayOutputStream plain = new ByteArrayOutputStream();
+        new OdtDocumentWriter().write(sample(), plain);
+        ByteArrayOutputStream withDeepPart = new ByteArrayOutputStream();
+        try (java.util.zip.ZipInputStream in = new java.util.zip.ZipInputStream(new ByteArrayInputStream(plain.toByteArray()));
+                java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(withDeepPart)) {
+            for (java.util.zip.ZipEntry entry; (entry = in.getNextEntry()) != null; ) {
+                java.util.zip.ZipEntry copy = new java.util.zip.ZipEntry(entry.getName());
+                if (entry.getMethod() == java.util.zip.ZipEntry.STORED) {
+                    byte[] data = in.readAllBytes();
+                    copy.setMethod(java.util.zip.ZipEntry.STORED);
+                    copy.setSize(data.length);
+                    java.util.zip.CRC32 crc = new java.util.zip.CRC32();
+                    crc.update(data);
+                    copy.setCrc(crc.getValue());
+                    out.putNextEntry(copy);
+                    out.write(data);
+                } else {
+                    out.putNextEntry(copy);
+                    in.transferTo(out);
+                }
+                out.closeEntry();
+            }
+            out.putNextEntry(new java.util.zip.ZipEntry("deep.xml"));
+            out.write(("<a>".repeat(100_000) + "</a>".repeat(100_000)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.closeEntry();
+            // At the limit the part is still canonicalized.
+            out.putNextEntry(new java.util.zip.ZipEntry("edge.xml"));
+            out.write(("<a>".repeat(1025) + "</a>".repeat(1025)).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            out.closeEntry();
+        }
+        PortableDocument read = new OdtDocumentReader().read(new ByteArrayInputStream(withDeepPart.toByteArray())).document();
+        ByteArrayOutputStream signed = new ByteArrayOutputStream();
+        new OdtDocumentWriter().write(read, signed, OdtWriteOptions.DEFAULT.withSignature(new OdtSignatureOptions(certificate, key)));
+        List<OdtSignatureInfo> signatures = OdtSignatureReader.read(signed.toByteArray());
+        assertEquals(1, signatures.size());
+        assertTrue(signatures.get(0).signedParts().containsAll(List.of("deep.xml", "edge.xml")), signatures.get(0).signedParts().toString());
+        assertTrue(signatures.get(0).isValid(), signatures.get(0).problems().toString());
+    }
+
     @Test
     void signaturesVerifyAcrossDotNet() throws Exception {
         X509Certificate certificate = (X509Certificate) CertificateFactory.getInstance("X.509")

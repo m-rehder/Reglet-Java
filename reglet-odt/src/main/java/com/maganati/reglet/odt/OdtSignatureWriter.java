@@ -10,6 +10,7 @@ import com.maganati.reglet.internal.xml.XElement;
 import com.maganati.reglet.internal.xml.XName;
 import com.maganati.reglet.internal.xml.XNamespace;
 import com.maganati.reglet.internal.xml.XmlException;
+import com.maganati.reglet.internal.xml.XmlParser;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -66,7 +67,7 @@ final class OdtSignatureWriter {
         if (existingSignature == null) {
             signatures = new XElement(DSIG.name("document-signatures"), new XAttribute(DSIG.name("version"), "1.2"));
         } else {
-            signatures = XDocument.parse(new String(existingSignature.data(), StandardCharsets.UTF_8)).root();
+            signatures = XmlParser.parse(new String(existingSignature.data(), StandardCharsets.UTF_8), false, true).root();
             if (signatures == null) {
                 throw new DocumentValidationException("The ODF signature part has no root element.");
             }
@@ -183,7 +184,7 @@ final class OdtSignatureWriter {
             return result;
         }
         try {
-            XDocument document = XDocument.parse(new String(manifest.data(), StandardCharsets.UTF_8));
+            XDocument document = XmlParser.parse(new String(manifest.data(), StandardCharsets.UTF_8), false, true);
             for (XElement entry : document.descendants(MANIFEST.name("file-entry"))) {
                 String name = entry.attributeValue(MANIFEST.name("full-path"));
                 if (name != null && entry.element(MANIFEST.name("encryption-data")) != null) {
@@ -198,7 +199,7 @@ final class OdtSignatureWriter {
 
     private static byte[] tryCanonicalize(byte[] data) {
         try {
-            XElement root = XDocument.parse(new String(data, StandardCharsets.UTF_8)).root();
+            XElement root = XmlParser.parse(new String(data, StandardCharsets.UTF_8), false, true).root();
             return root == null ? null : XmlCanonicalizer.canonicalize(root);
         } catch (XmlException exception) {
             return null;
