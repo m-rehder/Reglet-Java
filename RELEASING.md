@@ -70,7 +70,7 @@ Maven Central verlangt zu jeder Datei eine Signatur. `gpg` ist installiert (`/op
 
 ## 5. Version setzen
 
-Central nimmt keine `-SNAPSHOT`-Versionen als Release. In allen zwölf `pom.xml` (Parent und elf Module) die Version ändern:
+Central nimmt keine `-SNAPSHOT`-Versionen als Release. In allen 14 `pom.xml` (Parent und 13 Module; `reglet-compat` und `reglet-examples` werden nicht hochgeladen) die Version ändern:
 
 ```
 mvn versions:set -DnewVersion=0.1.0 -DgenerateBackupPoms=false

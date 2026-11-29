@@ -6,7 +6,7 @@
   <parent>
     <groupId>com.maganati</groupId>
     <artifactId>reglet-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.0</version>
   </parent>
   <artifactId>reglet</artifactId>
   <name>Reglet</name>

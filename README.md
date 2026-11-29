@@ -14,14 +14,13 @@ the same files (deviations are listed in [PORTING.md](PORTING.md)).
 
 ## Install
 
-Reglet needs Java 21 or later and runs on Windows, macOS and Linux. It is not on Maven Central yet; until then build
-and install it locally with `mvn install -DskipTests` and use:
+Reglet needs Java 21 or later and runs on Windows, macOS and Linux. It is on Maven Central:
 
 ```xml
 <dependency>
   <groupId>com.maganati</groupId>
   <artifactId>reglet</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
