@@ -20,7 +20,7 @@ Reglet needs Java 21 or later and runs on Windows, macOS and Linux. It is on Mav
 <dependency>
   <groupId>com.maganati</groupId>
   <artifactId>reglet</artifactId>
-  <version>0.1.0</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 
