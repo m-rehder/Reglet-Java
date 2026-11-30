@@ -882,7 +882,17 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         BlockCollector currentBlocks = new BlockCollector();
         SectionProps pendingSectionProps = null;
 
-        for (XElement child : body.elements()) {
+        // Only the last element before the body's sectPr can be the closing paragraph; checking every child was quadratic.
+        List<XElement> elements = body.elements();
+        XElement last = null;
+        for (XElement element : elements) {
+            if (!element.name().equals(w("sectPr"))) {
+                last = element;
+            }
+        }
+        XElement closing = last != null && isBodyClosingParagraph(last) ? last : null;
+
+        for (XElement child : elements) {
             Cancellation.check();
 
             if (child.name().equals(w("sectPr"))) {
@@ -899,7 +909,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                 continue;
             }
 
-            if (!isBodyClosingParagraph(child)) {
+            if (child != closing) {
                 parseBodyElement(child, currentBlocks, numbering, resources, warnings);
             }
         }
