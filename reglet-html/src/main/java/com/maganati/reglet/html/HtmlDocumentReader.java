@@ -28,6 +28,8 @@ import com.maganati.reglet.ListItem;
 import com.maganati.reglet.ListKind;
 import com.maganati.reglet.NumberingDefinition;
 import com.maganati.reglet.NumberingLevel;
+import com.maganati.reglet.PageCountField;
+import com.maganati.reglet.PageNumberField;
 import com.maganati.reglet.Paragraph;
 import com.maganati.reglet.ParagraphBorder;
 import com.maganati.reglet.ParagraphStyle;
@@ -42,6 +44,7 @@ import com.maganati.reglet.TableRow;
 import com.maganati.reglet.TextAlignment;
 import com.maganati.reglet.TextRun;
 import com.maganati.reglet.TextStrikethrough;
+import com.maganati.reglet.Typography;
 import com.maganati.reglet.internal.Cancellation;
 import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.ReaderGuard;
@@ -224,6 +227,8 @@ final class HtmlConverter {
         HtmlFormat runFormat;
         final StringBuilder run = new StringBuilder();
         boolean pendingSpace;
+        /** The format around the first page field; fields have no format of their own and take the paragraph's. */
+        HtmlFormat fieldFormat;
         /** How often the inlines were flushed into a paragraph (a block inside a link does that). */
         int flushes;
 
@@ -340,13 +345,25 @@ final class HtmlConverter {
 
         if (!builder.inlines.isEmpty()) {
             count();
-            output.add(new Paragraph(List.copyOf(builder.inlines)).withStyle(builder.style != null ? builder.style : ParagraphStyle.DEFAULT));
+            ParagraphStyle style = builder.style != null ? builder.style : ParagraphStyle.DEFAULT;
+            HtmlFormat field = builder.fieldFormat;
+            if (field != null && style.fontSize() == null && style.fontFamily() == null) {
+                style = style.withFontSize(field.size() != null ? Length.fromPoints(field.size()) : null).withFontFamily(field.family());
+            }
+
+            // A browser puts a paragraph's top margin after a table; the model only has the space after paragraphs.
+            if (!output.isEmpty() && output.get(output.size() - 1) instanceof TableBlock && style.spaceBefore() == null) {
+                style = style.withSpaceBefore(Typography.PARAGRAPH_SPACE_AFTER);
+            }
+
+            output.add(new Paragraph(List.copyOf(builder.inlines)).withStyle(style));
         }
 
         output.addAll(builder.images);
         builder.inlines.clear();
         builder.images.clear();
         builder.pendingSpace = false;
+        builder.fieldFormat = null;
         builder.flushes++;
     }
 
@@ -405,6 +422,18 @@ final class HtmlConverter {
             }
 
             HtmlFormat inner = HtmlStyles.apply(format, child, BASE_SIZE);
+            Inline pageField = child.attribute("data-field") != null ? pageField(child.attribute("data-field")) : null;
+            if (pageField != null) {
+                // <span data-field="page"> and "pages": the content is only a placeholder for the browser.
+                closeRun(builder);
+                builder.inlines.add(pageField);
+                if (builder.fieldFormat == null) {
+                    builder.fieldFormat = inner;
+                }
+                builder.pendingSpace = false;
+                continue;
+            }
+
             String href = child.attribute("href");
             if (name.equals("a") && href != null && !href.isEmpty()) {
                 closeRun(builder);
@@ -431,6 +460,14 @@ final class HtmlConverter {
 
             flow(child, inner, builder, output, depth + 1, listDepth);
         }
+    }
+
+    private static Inline pageField(String name) {
+        return switch (name.trim().toLowerCase(Locale.ROOT)) {
+            case "page" -> new PageNumberField();
+            case "pages" -> new PageCountField();
+            default -> null;
+        };
     }
 
     private void block(HtmlNode element, HtmlFormat format, List<Block> output, int depth, int listDepth, ParagraphStyle outerStyle) {
@@ -574,8 +611,15 @@ final class HtmlConverter {
         try {
             count();
             Integer width = HtmlStyles.digits(table.attribute("border"));
-            ParagraphBorder border = width != null && width > 0 ? new ParagraphBorder() : null;
-            output.add(new TableBlock(tableRows).withBorder(border));
+            // As in a browser: no grid without a border attribute, columns sized by their content unless widths are given.
+            ParagraphBorder border = width != null && width > 0 ? new ParagraphBorder() : ParagraphBorder.NONE;
+            List<Double> percents = columnPercents(table, rows, tableRows);
+            Double tableWidth = percent(table);
+            output.add(new TableBlock(tableRows)
+                    .withBorder(border)
+                    .withColumnWidthPercents(percents)
+                    .withAutoFit(percents == null)
+                    .withWidthPercent(tableWidth != null && tableWidth <= TableBlock.MAX_WIDTH_PERCENT ? tableWidth : null));
         } catch (IllegalArgumentException exception) {
             // As in .NET, where DocumentValidationException is an ArgumentException: the block limit lands here too.
             warn("HTML: a table with inconsistent rows is read as text.");
@@ -585,6 +629,81 @@ final class HtmlConverter {
                 }
             }
         }
+    }
+
+    /**
+     * Column widths in percent from {@code col} elements or, without them, from the cells of the first row; columns
+     * without a width share the rest. Null when no column has a percent width or the widths do not fit the table.
+     */
+    // shortcut: only percent widths are read (pixel widths are ignored); add pixels when templates need fixed widths.
+    private List<Double> columnPercents(HtmlNode table, List<Row> rows, List<TableRow> tableRows) {
+        List<HtmlNode> cols = new ArrayList<>();
+        for (HtmlNode child : table.children) {
+            for (HtmlNode col : "colgroup".equals(child.name) ? child.children : List.of(child)) {
+                if ("col".equals(col.name)) {
+                    cols.add(col);
+                }
+            }
+        }
+
+        // The width of a col applies to each column it spans; the width of a cell to all its columns together.
+        List<HtmlNode> sources = new ArrayList<>(cols);
+        boolean fromCells = cols.isEmpty();
+        if (fromCells && !rows.isEmpty()) {
+            for (HtmlNode cell : rows.get(0).row().children) {
+                if ("td".equals(cell.name) || "th".equals(cell.name)) {
+                    sources.add(cell);
+                }
+            }
+        }
+
+        int columns = 0;
+        for (TableRow row : tableRows) {
+            columns = Math.max(columns, row.cells().stream().mapToInt(TableCell::columnSpan).sum());
+        }
+
+        List<Double> declared = new ArrayList<>();
+        for (HtmlNode node : sources) {
+            // More declared columns than the table has cannot fit; stop before many col spans grow the list.
+            if (declared.size() > columns) {
+                break;
+            }
+
+            int span = span(node.attribute(fromCells ? "colspan" : "span"));
+            Double percent = percent(node);
+            Double each = percent != null ? percent / (fromCells ? span : 1) : null;
+            for (int i = 0; i < span; i++) {
+                declared.add(each);
+            }
+        }
+
+        if (declared.stream().allMatch(Objects::isNull)) {
+            return null;
+        }
+
+        double known = declared.stream().filter(Objects::nonNull).mapToDouble(Double::doubleValue).sum();
+        long missing = declared.stream().filter(Objects::isNull).count();
+        if (declared.size() != columns || known > 100 + 1e-9 || (missing > 0 && known >= 100)) {
+            warn("HTML: column widths that do not fit the table are ignored.");
+            return null;
+        }
+
+        return declared.stream().map(percent -> percent != null ? percent : (100 - known) / missing).toList();
+    }
+
+    /** A width in percent from the {@code style} or the {@code width} attribute; null for other units. */
+    private static Double percent(HtmlNode element) {
+        String value = HtmlStyles.declarations(element.attribute("style")).get("width");
+        if (value == null) {
+            value = element.attribute("width");
+        }
+
+        if (value == null || !(value = value.trim()).endsWith("%")) {
+            return null;
+        }
+
+        Double percent = NetFormat.tryParseDouble(value.substring(0, value.length() - 1));
+        return percent != null && Double.isFinite(percent) && percent > 0 ? percent : null;
     }
 
     private static int span(String value) {

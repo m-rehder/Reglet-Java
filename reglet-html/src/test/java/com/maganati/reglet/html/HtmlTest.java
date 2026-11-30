@@ -18,6 +18,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import com.maganati.reglet.Block;
 import com.maganati.reglet.Bookmark;
+import com.maganati.reglet.BorderStyle;
 import com.maganati.reglet.BookmarkEnd;
 import com.maganati.reglet.Color;
 import com.maganati.reglet.ColumnBreak;
@@ -37,6 +38,8 @@ import com.maganati.reglet.Length;
 import com.maganati.reglet.ListBlock;
 import com.maganati.reglet.MathText;
 import com.maganati.reglet.PageBreak;
+import com.maganati.reglet.PageCountField;
+import com.maganati.reglet.PageNumberField;
 import com.maganati.reglet.Paragraph;
 import com.maganati.reglet.ParagraphStyle;
 import com.maganati.reglet.PortableDocument;
@@ -51,6 +54,7 @@ import com.maganati.reglet.TextAlignment;
 import com.maganati.reglet.TextBaseline;
 import com.maganati.reglet.TextRun;
 import com.maganati.reglet.TextStrikethrough;
+import com.maganati.reglet.Typography;
 import com.maganati.reglet.WriteResult;
 import com.maganati.reglet.WriteWarning;
 
@@ -220,6 +224,35 @@ class HtmlTest {
     void readsTables() throws IOException {
         TableBlock table = assertInstanceOf(TableBlock.class, blocks(read("<table border=1><tr><th>A<th>B<tr><td colspan=2>x</table>")).get(0));
         assertTrue(table.rows().size() == 2 && table.rows().get(0).isHeader() && table.rows().get(1).cells().get(0).columnSpan() == 2);
+        assertTrue(table.border().style() != BorderStyle.NONE && table.autoFit() && table.columnWidthPercents() == null, "border=1 draws a grid, columns by content");
+
+        // As in a browser: no border attribute, no grid; percent widths from the first row, the rest shared.
+        List<Block> plain = blocks(read("<table width=\"100%\"><tr><td style=\"width:50%\">a<td>b<td>c</table><p>after</p>"));
+        TableBlock widths = (TableBlock) plain.get(0);
+        assertTrue(widths.border().style() == BorderStyle.NONE && !widths.autoFit() && widths.widthPercent() == 100.0);
+        assertEquals(List.of(50.0, 25.0, 25.0), widths.columnWidthPercents());
+        assertEquals(Typography.PARAGRAPH_SPACE_AFTER, ((Paragraph) plain.get(1)).style().spaceBefore(), "a paragraph after a table gets space before");
+
+        // col elements win over the cells; a col span repeats its width, a colspan shares it; widths that do not fit are reported and ignored.
+        TableBlock cols = (TableBlock) blocks(read("<table><colgroup><col width=\"20%\"><col span=\"2\" width=\"40%\"></colgroup><tr><td width=\"90%\">a<td>b<td>c</table>")).get(0);
+        assertEquals(List.of(20.0, 40.0, 40.0), cols.columnWidthPercents());
+        TableBlock shared = (TableBlock) blocks(read("<table><tr><td colspan=\"2\" width=\"60%\">a<td>b<tr><td>c<td>d<td>e</table>")).get(0);
+        assertEquals(List.of(30.0, 30.0, 40.0), shared.columnWidthPercents());
+        ReadResult tooWide = read("<table><tr><td width=\"80%\">a<td width=\"40%\">b<tr><td colspan=\"2\" width=\"10%\">c</table>");
+        assertTrue(((TableBlock) blocks(tooWide).get(0)).columnWidthPercents() == null && tooWide.warnings().size() == 1, "widths over 100 % are ignored and reported");
+    }
+
+    @Test
+    void readsPageFields() throws IOException {
+        // <span data-field="page|pages"> become page fields; the paragraph takes the font around the first field.
+        String html = "<p><span style=\"font-size:8pt\">Seite <span data-field=\"page\">9</span> von <span data-field=\"pages\">9</span></span></p>";
+        Paragraph paragraph = (Paragraph) blocks(read(html)).get(0);
+        List<Inline> inlines = paragraph.inlines();
+        assertTrue(inlines.size() == 4 && ((TextRun) inlines.get(0)).text().equals("Seite ") && inlines.get(1) instanceof PageNumberField
+                && ((TextRun) inlines.get(2)).text().equals(" von ") && inlines.get(3) instanceof PageCountField, "page fields: " + inlines);
+        assertEquals(Length.fromPoints(8), paragraph.style().fontSize(), "the field's font size reaches the paragraph");
+        Paragraph other = (Paragraph) blocks(read("<p><span data-field=\"other\">x</span></p>")).get(0);
+        assertTrue(other.inlines().size() == 1 && ((TextRun) other.inlines().get(0)).text().equals("x"), "an unknown field stays text");
     }
 
     @Test

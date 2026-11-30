@@ -38,7 +38,9 @@ import com.maganati.reglet.TableRow;
 import com.maganati.reglet.TextEffects;
 import com.maganati.reglet.TextRun;
 import com.maganati.reglet.facade.DocumentFormat;
+import com.maganati.reglet.facade.DocumentReader;
 import com.maganati.reglet.pdf.PdfPageLayout;
+import java.io.ByteArrayInputStream;
 import com.maganati.reglet.pdf.PdfPageMode;
 import com.maganati.reglet.pdf.PdfViewerPreferences;
 import com.maganati.reglet.pdf.PdfWriteOptions;
@@ -217,5 +219,21 @@ class SmallChecksTest {
             assertTrue(Packages.write(Packages.read(html, DocumentFormat.HTML), format).length > 200, "convert " + format);
         }
         assertEquals(3, Packages.read(html, DocumentFormat.HTML).sections().get(0).blocks().size());
+    }
+
+    @Test
+    void htmlTableAndPageFieldsInPdf() throws java.io.IOException {
+        // A column sized to its longest word keeps the word whole (it was split by rounding: "Pos" | ".").
+        PortableDocument table = Packages.read("<table><tr><th>Pos.<th>B</table>".getBytes(StandardCharsets.UTF_8), DocumentFormat.HTML);
+        String text = DocumentReader.readPdfPages(new ByteArrayInputStream(Packages.write(table, DocumentFormat.PDF))).get(0);
+        assertTrue(text.startsWith("Pos. B"), "an AutoFit column keeps its longest word: " + text);
+
+        String html = "<p><span style=\"font-size:8pt\">Seite <span data-field=\"page\">9</span> von <span data-field=\"pages\">9</span></span></p>";
+        Block footer = Packages.read(html.getBytes(StandardCharsets.UTF_8), DocumentFormat.HTML).sections().get(0).blocks().get(0);
+        PortableDocument document = new PortableDocument(new DocumentMetadata(), new Section(List.of(
+                new Paragraph(new TextRun("a")), new com.maganati.reglet.PageBreak(), new Paragraph(new TextRun("b"))))
+                .withFooter(new com.maganati.reglet.HeaderFooter(footer)));
+        List<String> pages = DocumentReader.readPdfPages(new ByteArrayInputStream(Packages.write(document, DocumentFormat.PDF)));
+        assertTrue(pages.size() == 2 && pages.get(1).contains("Seite 2 von 2"), "footer fields in the PDF: " + pages);
     }
 }

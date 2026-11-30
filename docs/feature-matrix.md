@@ -729,6 +729,8 @@ ADR-0032: `DocumentFormat.HTML` with a tolerant subset reader and a self-contain
 
 - [x] Module `reglet-html`, `DocumentFormat.HTML`, facade (`DocumentReader`, `DocumentWriter`, extensions `.html`/`.htm`, `MailMerge`)
 - [x] Reader: tokenizer and tree builder (implied end tags, void elements, character references, encodings), mapping of blocks, inline formatting, lists, tables, images from `data:` URIs, links, `title`
+- [x] Reader: tables as a browser shows them (2026-11-30): no grid without `border`, columns by content (AutoFit), percent column widths from `<col>` or the first row (the rest shared, widths that do not fit reported), table width in percent; a paragraph after a table gets space before. Not read: pixel widths, `cellpadding`, CSS borders, `margin-top`/`margin-bottom`
+- [x] Reader: page fields (2026-11-30): `<span data-field="page">`/`"pages"` become `PageNumberField`/`PageCountField`; the paragraph takes the font around its first field. The writer still omits page fields and reports them
 - [x] Reader: security (nothing fetched, scripts and styles dropped, link targets checked, limits) and reports
 - [x] Writer: document, paragraphs, headings, lists, tables, images, links, formatting; reports for what is omitted
 - [x] Tests (`HtmlTest`), HTML→PDF/DOCX/ODT through the model; a real page from Word or LibreOffice as input and a visual PDF check still open
@@ -767,7 +769,11 @@ ADR-0024: `FormField` (text, check box, drop-down, radio button) is a block in t
 - [x] PDF: AcroForm widgets with appearance streams (new fields only; also in PDF/A-2b, checked with veraPDF; read back with Apple PDFKit: types, values, options and the radio group, 2026-11-17, by hand); coexists with a signature field; reported: duplicate name, radio without or with a repeated export value, characters the font cannot show. Not yet: tagging in the structure tree (PDF/UA), fields in headers and footers
 - [x] DOCX content controls (`w:sdt`: text, multi-line, drop-down, check box; radio button as check box with a tag, reported; read back as `FormField`, round trip stable; LibreOffice shows the values, Word opens the file and shows the text, 2026-11-17, by hand; the click behaviour in Word is not checked). Not stored: size; reported: `required`, `maxLength`. Not modelled: date control (stays text), controls outside a paragraph
 - [x] ODT form controls (`form:text`, `form:textarea`, `form:checkbox`, `form:listbox`, `form:radio` with a `draw:control` per field; real radio groups; LibreOffice loads, saves and reloads all of them and the reader reads LibreOffice's own file, 2026-11-17; not written: `form:control-implementation` (LibreOffice then drops the control), fields in headers and footers, `required`, `fontSize`; the multi-line text area shows a dark background in a headless LibreOffice PDF export, window not checked)
-- [ ] Later, own decision: read and fill existing AcroForms, flatten
+- [ ] Planned, own ADR (2026-11-30, not started): existing AcroForms in third-party PDFs
+  - [ ] Read: field tree (`/Fields`, `/Kids`, inherited `/FT`, `/Ff`, `/V`, `/Opt`, `/DA`) into names, kinds, values and options
+  - [ ] Fill: set values by fully qualified name, regenerate the appearance streams, write as an incremental update so an existing signature stays valid
+  - [ ] Flatten: draw the appearances into the page content and remove widgets and `/AcroForm` (all fields or selected ones)
+  - [ ] Report instead of silent loss: XFA forms, JavaScript or calculation order, characters the font from `/DA` cannot show
 - [x] Swift port (2026-11-17; DOCX, ODT, PDF; cross-parity `forms`)
 
 ## Charts

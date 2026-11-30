@@ -3519,8 +3519,9 @@ final class PdfBlockRenderer {
                             longestLine = Math.max(longestLine, lineWidth(line));
                         }
                     }
-                    minimum[column] = Math.max(minimum[column], longestWord + padding);
-                    maximum[column] = Math.max(maximum[column], Math.max(longestWord, longestLine) + padding);
+                    // 0.01 pt of slack: a column exactly as wide as its longest word lost it to rounding and split it ("Pos" | ".").
+                    minimum[column] = Math.max(minimum[column], longestWord + padding + 0.01);
+                    maximum[column] = Math.max(maximum[column], Math.max(longestWord, longestLine) + padding + 0.01);
                 }
                 column += span;
             }
