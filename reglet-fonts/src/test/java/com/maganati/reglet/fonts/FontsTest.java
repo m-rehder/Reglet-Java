@@ -157,6 +157,15 @@ class FontsTest {
         assertEquals(2, collection.count());
         assertEquals(List.of("Dir"), List.copyOf(collection.families()));
         assertEquals(List.of("Regular", "Bold"), collection.faces("Dir").stream().map(FontFace::styleName).toList());
+
+        // Light, Condensed and Regular all claim "normal" (as in a macOS .ttc): the directory still loads, and the
+        // weight closest to 400 with a plain style name wins, not the first file. The same for bold.
+        Files.write(directory.resolve("0-light.ttf"), font("Dir", "Light", 300, 0x40, 0, true, 78));
+        Files.write(directory.resolve("1-condensed.ttf"), font("Dir", "Condensed", 400, 0x40, 0, true, 78));
+        Files.write(directory.resolve("2-semibold.ttf"), font("Dir", "Semibold", 600, 0x20, 0, true, 78));
+        assertEquals(List.of("Regular", "Bold"), FontCollection.fromDirectory(directory).faces("Dir").stream().map(FontFace::styleName).toList());
+        assertEquals(List.of("Regular", "Bold"), FontCollection.fromDirectories(List.of(directory.toString())).faces("Dir").stream().map(FontFace::styleName).toList(),
+                "fromSystem chooses the same way");
     }
 
     @Test

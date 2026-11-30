@@ -11,6 +11,7 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -83,9 +84,11 @@ public final class FontCollection {
 
     /**
      * Loads all {@code .ttf} files and every font of the {@code .ttc} collections of a directory (non-recursive) under
-     * their family name.
+     * their family name. When several fonts claim the same family and style (Light, Condensed and Regular of one
+     * family are all "normal"), one is chosen as described at {@link #fromSystem()}.
      *
-     * @throws FontException a file is corrupted, or two files use the same style
+     * @throws FontException a file is corrupted
+     * @throws UnsupportedFeatureException a font has outlines Reglet does not read (CFF)
      */
     public static FontCollection fromDirectory(Path directory) {
         Objects.requireNonNull(directory, "directory");
@@ -97,20 +100,19 @@ public final class FontCollection {
             throw new FontException("The font directory could not be read.", exception);
         }
 
-        FontCollection collection = EMPTY;
+        List<FontFace> faces = new ArrayList<>();
         for (Path file : files) {
-            for (FontFace face : FontFace.loadCollectionFile(file)) {
-                collection = collection.add(face);
-            }
+            faces.addAll(FontFace.loadCollectionFile(file));
         }
 
-        return collection;
+        return choose(faces);
     }
 
     /**
      * Loads the installed TrueType fonts from the standard font directories of the platform. Files that are not
-     * TrueType outlines, are corrupted or repeat an existing family/style are skipped; directories that cannot be read
-     * are ignored.
+     * TrueType outlines or are corrupted are skipped; directories that cannot be read are ignored. When several fonts
+     * claim the same family and style, the one whose weight is closest to 400 (700 for bold) wins, then the one with a
+     * plain style name (Regular, Bold, Italic, …), then the first in file order.
      */
     public static FontCollection fromSystem() {
         return fromDirectories(systemFontDirectories());
@@ -128,7 +130,7 @@ public final class FontCollection {
         }
         Collections.sort(paths);
 
-        FontCollection collection = EMPTY;
+        List<FontFace> faces = new ArrayList<>();
         for (String directory : paths) {
             List<Path> files;
             try {
@@ -147,16 +149,45 @@ public final class FontCollection {
 
                 for (byte[] member : members) {
                     try {
-                        collection = collection.add(FontFace.load(member));
+                        faces.add(FontFace.load(member));
                     } catch (FontException | UnsupportedFeatureException | DocumentValidationException exception) {
-                        // A system directory may contain CFF outlines, broken files or a second file for an already
-                        // loaded family/style: that font is skipped, the others stay.
+                        // A system directory may contain CFF outlines or broken files: that font is skipped, the others stay.
                     }
                 }
             }
         }
 
+        return choose(faces);
+    }
+
+    private static final Set<String> PLAIN_STYLES = Set.of(
+            "regular", "normal", "plain", "roman", "book", "bold", "italic", "oblique", "bold italic", "bold oblique");
+
+    /**
+     * One font per family and style from fonts in file order: the weight closest to 400 (700 for bold), then a plain
+     * style name, then the first. A family's Light, Condensed and Regular all claim "normal"; the first was taken
+     * before, so Chalkboard SE came out as Light.
+     */
+    private static FontCollection choose(List<FontFace> faces) {
+        Map<String, Integer> best = new HashMap<>();
+        for (int i = 0; i < faces.size(); i++) {
+            FontFace face = faces.get(i);
+            String key = face.familyName().toUpperCase(Locale.ROOT) + "\0" + face.isBold() + face.isItalic();
+            best.merge(key, i, (kept, next) -> rank(faces.get(next)) < rank(faces.get(kept)) ? next : kept);
+        }
+
+        FontCollection collection = EMPTY;
+        for (int i : new TreeSet<>(best.values())) {
+            collection = collection.add(faces.get(i));
+        }
+
         return collection;
+    }
+
+    /** Lower is better: the distance from the normal weight, then 1 for a style name that is not plain. */
+    private static int rank(FontFace face) {
+        int plain = PLAIN_STYLES.contains(face.styleName().trim().toLowerCase(Locale.ROOT)) ? 0 : 1;
+        return Math.abs(face.weight() - (face.isBold() ? 700 : 400)) * 2 + plain;
     }
 
     /** The {@code .ttf} and {@code .ttc} files of a directory, sorted so the result does not depend on the file system order. */
