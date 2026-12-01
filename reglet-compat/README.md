@@ -84,6 +84,7 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | PreservationChecks | PreservationTest (mit dem gemeinsamen Helfer `PreservationDiff`) |
 | HtmlChecks | reglet-html: HtmlTest; die Fassaden-Umwandlung: SmallChecksTest |
 | WorkbookChecks | reglet-xlsx: XlsxTest (Zahlenformate: reglet-core CellFormatterTest) |
+| OdsChecks | reglet-ods: OdsTest (mit Validator und XLSX als Testabhängigkeiten; die LibreOffice-Fälle über `REGLET_SOFFICE`) |
 | FontChecks, EastAsianFontChecks | reglet-fonts: FontsTest; die PDF-, DOCX- und ODT-Fälle: FontsInPdfTest |
 | MalformedInputChecks | MalformedInputTest; interne Typen: reglet-pdf PdfMalformedInputTest, reglet-docx DocxMalformedInputTest, reglet-odt OdtMalformedInputTest; HTML: reglet-html HtmlTest. Ohne NonSeekableOutputIsWrittenAsynchronously (Java-Writer haben keinen asynchronen Pfad); der Abbruch per Thread-Interrupt statt CancellationToken |
 | ReviewFindingChecks | ReviewFindingTest; JsonRejectsInvalidLiteral: reglet MergeDataSourceTest; PngChunkLengthIsValidated: reglet-pdf PdfMalformedInputTest |
