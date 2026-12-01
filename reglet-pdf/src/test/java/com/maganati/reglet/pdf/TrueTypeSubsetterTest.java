@@ -106,4 +106,20 @@ class TrueTypeSubsetterTest {
         assertTrue(text.contains("<0003> <0041>"), "ToUnicode maps glyph 3 to 'A'");
         assertTrue(Pattern.compile("/BaseFont /[A-Z]{6}\\+SubsetTest ").matcher(text).find(), "the subset name carries a six-letter tag");
     }
+
+    /** Paged HTML (ADR-0039) embeds a collection font reduced to the glyphs of the written characters, with the cmap a browser needs. */
+    @Test
+    void embedsSubsetFontInPagedHtml() throws IOException {
+        byte[] font = SyntheticFont.subset(false);
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        new PdfDocumentWriter().writeHtml(PortableDocument.create().paragraph(p -> p.span("AA", false, false, false, null, null, "F")).build(), buffer,
+                PdfWriteOptions.DEFAULT.withFonts(Map.of("F", font)), PdfHtmlOptions.DEFAULT);
+        Matcher match = Pattern.compile("data:font/ttf;base64,([^)]+)\\)").matcher(buffer.toString(StandardCharsets.UTF_8));
+        assertTrue(match.find());
+        byte[] embedded = java.util.Base64.getDecoder().decode(match.group(1));
+        TrueTypeFont subset = TrueTypeFont.load(embedded);
+        assertTrue(embedded.length < font.length, "the HTML embeds the reduced font (" + embedded.length + " of " + font.length + " bytes)");
+        assertTrue(subset.glyphId('A') == 3 && subset.glyphId('B') == 0 && subset.glyphId(0x1F600) == 0, "the cmap keeps the written 'A' only");
+        assertTrue(glyphLength(embedded, 3) > 0 && glyphLength(embedded, 5) == 0, "only the written glyph keeps its outline");
+    }
 }

@@ -735,7 +735,7 @@ ADR-0032: `DocumentFormat.HTML` with a tolerant subset reader and a self-contain
 - [x] Writer: document, paragraphs, headings, lists, tables, images, links, formatting; reports for what is omitted
 - [x] Tests (`HtmlTest`), HTML→PDF/DOCX/ODT through the model; a real page from Word or LibreOffice as input and a visual PDF check still open
 - [x] Swift port (`html` parity)
-- [x] Paged HTML (ADR-0039): `PdfDocumentWriter.writeHtml` and `PdfCanvas.writeHtml` write the PDF writer's pages as SVG pages with real text in reading order, fonts of the collection as `@font-face`, images once; document or scoped fragment (`PdfHtmlOptions`). Tests (`DiagnosticsReportAndHtmlPagedTest`): page count, page text and order equal to the PDF, canvas positions; checked by eye in Chrome. Not yet: font subsetting, gradients, form fields and comment annotations, links.
+- [x] Paged HTML (ADR-0039): `PdfDocumentWriter.writeHtml` and `PdfCanvas.writeHtml` write the PDF writer's pages as SVG pages with real text in reading order, fonts of the collection as `@font-face` reduced to the glyphs used, images once; document or scoped fragment (`PdfHtmlOptions`). One `text` per run of a line in one style, styles as classes (HTML of plain paragraphs about the size of the PDF). Tests (`DiagnosticsReportAndHtmlPagedTest`): page count, page text and order equal to the PDF, canvas positions, widths, size; fonts as the subset of the written characters (`TrueTypeSubsetterTest`); checked by eye in Chrome. Not yet: gradients, form fields and comment annotations, links.
 
 ## DOCX↔PDF conversion
 

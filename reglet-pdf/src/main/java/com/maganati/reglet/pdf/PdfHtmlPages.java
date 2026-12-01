@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.IdentityHashMap;
@@ -81,11 +82,16 @@ final class PdfHtmlPages {
     private static final class HtmlPagePainter {
         private static final int MAX_FORM_DEPTH = 16;
 
-        private record FontInfo(PdfFontDecoder decoder, String css) {}
+        /** A PDF font: its decoder, its CSS, and the PostScript name of its face in the collection when that face is embedded. */
+        private record FontInfo(PdfFontDecoder decoder, String css, String face) {}
 
         private record Face(String family, FontFace face) {}
 
-        private record TextItem(double x, double y, double size, double endX, String text, String markup) {}
+        /**
+         * A text piece with its position in PDF space (for the reading order of PdfDocumentReader), its placement in page
+         * space, its advance as the PDF has it, its style (font, size, paint, as CSS) and its clip.
+         */
+        private record TextItem(double x, double y, double size, double endX, String text, Matrix placement, double advance, String style, String clip) {}
 
         /** The graphics state (a C# struct; {@link #copy} is its value copy). */
         private static final class State implements Cloneable {
@@ -126,6 +132,9 @@ final class PdfHtmlPages {
         private final Map<PdfDictionary, FontInfo> fonts = new IdentityHashMap<>();
         private final Map<PdfStreamValue, String> images = new IdentityHashMap<>();
         private final Map<String, Face> faces = new LinkedHashMap<>();
+        // The characters written in each embedded face; the face is embedded reduced to their glyphs.
+        private final Map<String, Set<Integer>> written = new HashMap<>();
+        private final Map<String, String> textClasses = new LinkedHashMap<>();
         private final StringBuilder definitions = new StringBuilder();
         private final Set<String> reported = new HashSet<>();
         private int clipCount;
@@ -172,17 +181,51 @@ final class PdfHtmlPages {
         }
 
         void writeStyles(StringBuilder output) {
-            for (Face face : faces.values()) {
-                output.append("@font-face{font-family:\"").append(face.family()).append("\";src:url(data:font/ttf;base64,").append(Base64.getEncoder().encodeToString(face.face().data()))
-                        .append(") format(\"truetype\")}");
+            for (Map.Entry<String, Face> entry : faces.entrySet()) {
+                Face face = entry.getValue();
+                output.append("@font-face{font-family:\"").append(face.family()).append("\";src:url(data:font/ttf;base64,")
+                        .append(Base64.getEncoder().encodeToString(embedded(face.face(), written.get(entry.getKey())))).append(") format(\"truetype\")}");
             }
+            for (Map.Entry<String, String> entry : textClasses.entrySet()) {
+                output.append('.').append(entry.getValue()).append('{').append(entry.getKey()).append('}');
+            }
+        }
+
+        /**
+         * The font file to embed: reduced to the glyphs of the characters the page text writes with it (with the browser's
+         * cmap kept for them), as in the PDF; the whole file when the license forbids subsetting or the reduction is not
+         * possible. The glyphs come from the characters, not from the PDF's glyph ids, since the browser lays out the text.
+         */
+        private static byte[] embedded(FontFace face, Set<Integer> characters) {
+            if (!face.allowsSubsetting() || characters == null) {
+                return face.data();
+            }
+            Set<Integer> glyphs = new HashSet<>();
+            for (int character : characters) {
+                int glyph = face.font().glyphId(character);
+                if (glyph != 0) {
+                    glyphs.add(glyph);
+                }
+            }
+            byte[] subset = TrueTypeSubsetter.trySubset(face.font(), glyphs);
+            return subset != null ? subset : face.data();
+        }
+
+        /** The class of a text style; font, size and paint are written once per document, not on every text. */
+        private String textClass(String style) {
+            return textClasses.computeIfAbsent(style, key -> token + "-t" + (textClasses.size() + 1));
         }
 
         void writeDefinitions(StringBuilder output) {
             output.append(definitions);
         }
 
-        private static void writeTexts(List<TextItem> texts, StringBuilder output) {
+        /**
+         * Text goes last and in the order PdfDocumentReader extracts it, so selection, search and copy follow the reading
+         * order. Pieces of a line that go on where the one before ends, in the same style, become one text whose length is
+         * the sum of their PDF advances; a gap (justification, a tab, kerning) starts a new text at its own place.
+         */
+        private void writeTexts(List<TextItem> texts, StringBuilder output) {
             List<List<TextItem>> lines = new ArrayList<>();
             List<TextItem> byY = new ArrayList<>(texts);
             byY.sort(Comparator.comparingDouble(TextItem::y).reversed());
@@ -200,7 +243,8 @@ final class PdfHtmlPages {
                 TextItem previous = null;
                 List<TextItem> byX = new ArrayList<>(line);
                 byX.sort(Comparator.comparingDouble(TextItem::x));
-                for (TextItem item : byX) {
+                for (int index = 0; index < byX.size();) {
+                    TextItem item = byX.get(index);
                     // An invisible space where the reader inserts one, so a copied line keeps its words apart.
                     if (previous != null && !previous.text().endsWith(" ") && !item.text().startsWith(" ")
                             && (item.x() - previous.endX() > Math.max(1, Math.min(previous.size(), item.size())) * 0.15
@@ -208,10 +252,47 @@ final class PdfHtmlPages {
                         output.append("<text x=\"").append(n(previous.endX())).append("\" y=\"").append(n(-previous.y())).append("\" font-size=\"")
                                 .append(n(Math.max(1, previous.size()))).append("\" fill-opacity=\"0\"> </text>");
                     }
-                    output.append(item.markup());
-                    previous = item;
+                    StringBuilder text = new StringBuilder(item.text());
+                    double advance = item.advance();
+                    int last = index;
+                    while (last + 1 < byX.size() && continues(byX.get(last), byX.get(last + 1))) {
+                        last++;
+                        text.append(byX.get(last).text());
+                        advance += byX.get(last).advance();
+                    }
+                    writeText(item, text.toString(), advance, output);
+                    previous = byX.get(last);
+                    index = last + 1;
                 }
                 output.append('\n');
+            }
+        }
+
+        /** Whether a piece goes on seamlessly from the one before: same style and clip, upright and not mirrored, same baseline, no gap. */
+        private static boolean continues(TextItem before, TextItem next) {
+            Matrix a = before.placement();
+            Matrix b = next.placement();
+            return before.style().equals(next.style()) && java.util.Objects.equals(before.clip(), next.clip()) && before.advance() > 0 && next.advance() > 0
+                    && a.a() > 0 && a.d() > 0 && Math.abs(a.b()) < 1e-9 && Math.abs(a.c()) < 1e-9 && Math.abs(a.a() - b.a()) < 1e-9 && Math.abs(a.d() - b.d()) < 1e-9
+                    && Math.abs(b.b()) < 1e-9 && Math.abs(b.c()) < 1e-9 && Math.abs(a.f() - b.f()) < 0.001 && Math.abs(next.x() - before.endX()) < 0.01;
+        }
+
+        private void writeText(TextItem first, String text, double advance, StringBuilder output) {
+            Matrix m = first.placement();
+            StringBuilder element = new StringBuilder("<text class=\"").append(textClass(first.style())).append('"');
+            if (Math.abs(m.a() - 1) < 1e-9 && Math.abs(m.b()) < 1e-9 && Math.abs(m.c()) < 1e-9 && Math.abs(m.d() - 1) < 1e-9) {
+                element.append(" x=\"").append(n(m.e())).append("\" y=\"").append(n(m.f())).append('"');
+            } else {
+                element.append(" transform=\"").append(m(m)).append('"');
+            }
+            if (advance > 0) {
+                element.append(" textLength=\"").append(n(advance)).append("\" lengthAdjust=\"spacingAndGlyphs\"");
+            }
+            element.append('>').append(NetText.htmlEncode(text)).append("</text>");
+            if (first.clip() != null) {
+                output.append("<g clip-path=\"url(#").append(first.clip()).append(")\">").append(element).append("</g>");
+            } else {
+                output.append(element);
             }
         }
 
@@ -528,28 +609,22 @@ final class PdfHtmlPages {
             if (content.length() == 0) {
                 return after;
             }
+            if (state.font.face() != null) {
+                content.codePoints().forEach(written.computeIfAbsent(state.font.face(), key -> new HashSet<>())::add);
+            }
             // Glyphs upright in page space: rise and horizontal scaling in text space, then the text and page matrices.
             Matrix placement = Matrix.multiply(new Matrix(1, 0, 0, -1, 0, 0), Matrix.multiply(new Matrix(state.scale, 0, 0, 1, 0, state.rise), start));
             String paint = switch (state.render) {
-                case 1 -> " fill=\"none\" stroke=\"" + state.stroke + "\" stroke-width=\"" + n(state.lineWidth) + "\"" + opacity("stroke-opacity", state.strokeAlpha);
-                case 2 -> " fill=\"" + state.fill + "\"" + opacity("fill-opacity", state.fillAlpha) + " stroke=\"" + state.stroke + "\" stroke-width=\"" + n(state.lineWidth) + "\""
-                        + opacity("stroke-opacity", state.strokeAlpha);
-                case 3 -> " fill-opacity=\"0\"";
-                default -> " fill=\"" + state.fill + "\"" + opacity("fill-opacity", state.fillAlpha);
+                case 1 -> "fill:none;stroke:" + state.stroke + ";stroke-width:" + n(state.lineWidth) + cssOpacity("stroke-opacity", state.strokeAlpha);
+                case 2 -> "fill:" + state.fill + cssOpacity("fill-opacity", state.fillAlpha) + ";stroke:" + state.stroke + ";stroke-width:" + n(state.lineWidth)
+                        + cssOpacity("stroke-opacity", state.strokeAlpha);
+                case 3 -> "fill-opacity:0";
+                default -> "fill:" + state.fill + cssOpacity("fill-opacity", state.fillAlpha);
             };
-            StringBuilder markup = new StringBuilder("<text transform=\"").append(m(placement)).append("\" font-size=\"").append(n(state.fontSize)).append("\" style=\"")
-                    .append(state.font.css()).append('"').append(paint);
-            if (advance > 0) {
-                markup.append(" textLength=\"").append(n(advance)).append("\" lengthAdjust=\"spacingAndGlyphs\"");
-            }
-            markup.append('>').append(NetText.htmlEncode(content.toString())).append("</text>");
-            String element = markup.toString();
-            if (state.clip != null) {
-                element = "<g clip-path=\"url(#" + state.clip + ")\">" + element + "</g>";
-            }
             // Page space has y down; the negated y orders lines like the reader's y-up baselines.
             Matrix end = Matrix.multiply(after, state.ctm);
-            texts.add(new TextItem(start.e(), -start.f(), state.fontSize * Math.max(Math.abs(start.d()), Math.abs(start.b())), end.e(), content.toString(), element));
+            texts.add(new TextItem(start.e(), -start.f(), state.fontSize * Math.max(Math.abs(start.d()), Math.abs(start.b())), end.e(), content.toString(),
+                    placement, advance, state.font.css() + ";font-size:" + n(state.fontSize) + "px;" + paint, state.clip));
             return after;
         }
 
@@ -670,7 +745,7 @@ final class PdfHtmlPages {
                     report("the font '" + postScriptName + "' is not in the font collection and is shown in a system font");
                 }
             }
-            FontInfo info = new FontInfo(decoder, css);
+            FontInfo info = new FontInfo(decoder, css, face != null ? postScriptName : null);
             fonts.put(dictionary, info);
             return info;
         }
@@ -734,6 +809,10 @@ final class PdfHtmlPages {
 
         private static String point(double x, double y) {
             return n(x) + " " + n(y);
+        }
+
+        private static String cssOpacity(String name, double value) {
+            return value < 1 ? ";" + name + ":" + n(Math.max(0, value)) : "";
         }
 
         private static String opacity(String attribute, double value) {

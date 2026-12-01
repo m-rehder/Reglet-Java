@@ -55,7 +55,6 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -220,12 +219,58 @@ class DiagnosticsReportAndHtmlPagedTest {
         String html = buffer.toString(StandardCharsets.UTF_8);
         assertTrue(Pattern.compile("style=\"width:1190.55\\d*pt;height:841.8\\d*pt\"").matcher(html).find(), "A3 landscape");
         assertTrue(count(html, "<image id=") == 1 && count(html, "<use href=") == 2, "the image drawn twice is embedded once");
-        Matcher text = Pattern.compile("<text transform=\"matrix\\(([^)]*)\\)\"[^>]*textLength=\"([^\"]+)\"[^>]*>Hello</text>").matcher(html);
+        Matcher text = Pattern.compile("<text class=\"[^\"]+\" x=\"([^\"]+)\" y=\"([^\"]+)\" textLength=\"([^\"]+)\"[^>]*>Hello</text>").matcher(html);
         assertTrue(text.find(), "the text is drawn with its length");
-        double[] matrix = Arrays.stream(text.group(1).split(" ")).mapToDouble(Double::parseDouble).toArray();
-        assertEquals(220, matrix[4] + Double.parseDouble(text.group(2)), 0.01, "the right-aligned text ends at its point");
-        assertEquals(43.6, matrix[5], 0.01, "the text sits on the PDF's baseline");
+        assertEquals(220, Double.parseDouble(text.group(1)) + Double.parseDouble(text.group(3)), 0.01, "the right-aligned text ends at its point");
+        // Centre anchor with ascender 800 and descender 200: the baseline is 12 * 0.3 below the point.
+        assertEquals(43.6, Double.parseDouble(text.group(2)), 0.01, "the text sits on the PDF's baseline");
         assertTrue(html.contains("<path d=\"M20 791.89L220 791.89\" transform=\"matrix(1 0 0 -1 0 841.89)\""), "the line is at the PDF's place");
+    }
+
+    @Test
+    void standardFontsKeepTheirWidths() throws IOException {
+        // Each run is drawn with the PDF's advance as textLength; a bold or italic standard font measured with the regular
+        // metrics was squeezed and left a gap before the next word.
+        Paragraph paragraph = new Paragraph(List.<Inline>of(new TextRun("Please pay "), new TextRun("the following").withBold(true), new TextRun(" by "),
+                new TextRun("Friday").withItalic(true), new TextRun(" now")));
+        String html = html(new PortableDocument(new DocumentMetadata(), new Section(paragraph)), PdfWriteOptions.DEFAULT, PdfHtmlOptions.DEFAULT).text();
+        Matcher matcher = Pattern.compile("<text class=\"[^\"]+\" x=\"([\\d.]+)\" y=\"[\\d.]+\" textLength=\"([\\d.]+)\"").matcher(html);
+        List<double[]> texts = new ArrayList<>();
+        while (matcher.find()) {
+            texts.add(new double[] {Double.parseDouble(matcher.group(1)), Double.parseDouble(matcher.group(2))});
+        }
+        assertEquals(5, texts.size(), "one text per run of one style");
+        for (int index = 0; index + 1 < texts.size(); index++) {
+            assertEquals(texts.get(index + 1)[0], texts.get(index)[0] + texts.get(index)[1], 0.01, "text " + index + " ends where the next begins");
+        }
+    }
+
+    @Test
+    void textDocumentsStaySmall() throws IOException {
+        // A line of one style is one text element with classes for font, size and fill, not one element per word.
+        String[] words = "the quick brown fox jumps over a lazy dog while five boxing wizards jump quickly".split(" ");
+        List<Block> paragraphs = new ArrayList<>();
+        for (int index = 0; index < 40; index++) {
+            StringBuilder line = new StringBuilder();
+            for (int word = 0; word < 60; word++) {
+                line.append(word == 0 ? "" : " ").append(words[((word * 7) + index) % words.length]);
+            }
+            paragraphs.add(new Paragraph(new TextRun(line + ".")));
+        }
+        PortableDocument document = new PortableDocument(new DocumentMetadata(), new Section(paragraphs));
+        ByteArrayOutputStream pdf = new ByteArrayOutputStream();
+        new PdfDocumentWriter().write(document, pdf, PdfWriteOptions.DEFAULT);
+        String html = html(document, PdfWriteOptions.DEFAULT, PdfHtmlOptions.DEFAULT.withOutput(HtmlOutput.FRAGMENT)).text();
+        int htmlLength = html.getBytes(StandardCharsets.UTF_8).length;
+        List<String> pdfTexts = new PdfDocumentReader().readPageTexts(new ByteArrayInputStream(pdf.toByteArray()));
+        List<String> htmlTexts = pageTexts(html);
+        assertTrue(pdfTexts.size() >= 3, "several pages: " + pdfTexts.size());
+        assertTrue(htmlLength <= pdf.size() * 4, "the HTML is at most four times the PDF (" + htmlLength + " / " + pdf.size() + " bytes)");
+        assertEquals(pdfTexts.size(), htmlTexts.size());
+        for (int index = 0; index < pdfTexts.size(); index++) {
+            assertEquals(squeeze(pdfTexts.get(index)), squeeze(htmlTexts.get(index)), "page " + (index + 1));
+        }
+        assertFalse(html.contains("<text transform") || Pattern.compile("<text[^>]* style=").matcher(html).find(), "upright text has x and y and a class");
     }
 
     private static Set<String> groups(String html, String regex) {
