@@ -166,7 +166,10 @@ public final class XlsxWorkbookReader {
             Integer r = integer(row, "r");
             rowNumber = r != null ? r : rowNumber + 1;
             Double height = number(row, "ht");
-            if (isTrue(attribute(row, "customHeight")) && height != null) {
+            // A hidden row is height 0, as the model and both writers keep it.
+            if (isTrue(attribute(row, "hidden")) && rowNumber >= 1 && rowNumber <= CellReference.MAX_ROW) {
+                sheet.rowHeights().put(rowNumber, 0.0);
+            } else if (isTrue(attribute(row, "customHeight")) && height != null) {
                 sheet.rowHeights().put(rowNumber, height);
             }
 
@@ -187,7 +190,7 @@ public final class XlsxWorkbookReader {
             String reference = attribute(merge, "ref");
             CellRange parsed = reference != null && reference.contains(":") ? tryParseRange(reference) : null;
             if (parsed != null && !parsed.isSingleCell() && sheet.mergedRanges().stream().noneMatch(existing -> existing.overlaps(parsed))) {
-                sheet.merge(reference);
+                sheet.merge(parsed.toString());
             }
         }
 
@@ -260,7 +263,7 @@ public final class XlsxWorkbookReader {
         }
 
         if (text != null && !text.isEmpty()) {
-            cell.setFormulaResult(text, value);
+            cell.setFormulaResult(XlsxFormula.fromFile(text), value);
         } else if (value != null) {
             cell.setReadValue(value);
         }
@@ -310,9 +313,38 @@ public final class XlsxWorkbookReader {
         }
     }
 
+    /** A range: {@code A1:B2}, or whole rows ({@code 1:3}) and columns ({@code $A:$C}), as LibreOffice saves a merge of the whole sheet. */
     private static CellRange tryParseRange(String text) {
+        String[] parts = text.replace("$", "").split(":", -1);
+        if (parts.length == 2 && allOf(parts, 7, true)) {
+            int firstRow = Integer.parseInt(parts[0]);
+            int lastRow = Integer.parseInt(parts[1]);
+            if (firstRow >= 1 && lastRow >= firstRow && lastRow <= CellReference.MAX_ROW) {
+                return new CellRange(firstRow, 1, lastRow, CellReference.MAX_COLUMN);
+            }
+        }
+
+        if (parts.length == 2 && allOf(parts, 3, false)) {
+            CellReference.Address first = CellReference.tryParse(parts[0] + "1");
+            CellReference.Address last = CellReference.tryParse(parts[1] + "1");
+            if (first != null && last != null && last.column() >= first.column()) {
+                return new CellRange(1, first.column(), CellReference.MAX_ROW, last.column());
+            }
+        }
+
         String range = tryRange(text);
         return range == null ? null : CellRange.parse(range);
+    }
+
+    /** Whether every part has 1 to {@code maxLength} ASCII digits (or letters). */
+    private static boolean allOf(String[] parts, int maxLength, boolean digits) {
+        for (String part : parts) {
+            if (part.isEmpty() || part.length() > maxLength
+                    || !part.chars().allMatch(c -> digits ? c >= '0' && c <= '9' : (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static String tryRange(String text) {

@@ -296,6 +296,16 @@ class XlsxTest {
         assertEquals("SUM(B:B)+SUM($B:D)+SUM(2:4)+SUM($2:$2)+SUM(Sheet2!E:E)+LOG10(B2)",
                 XlsxFormula.shift("SUM(A:A)+SUM($B:C)+SUM(1:3)+SUM($2:$2)+SUM(Sheet2!D:D)+LOG10(A1)", 1, 1));
         assertEquals("SUM(#REF!)", XlsxFormula.shift("SUM(XFD:XFD)", 0, 1));
+        // Audit 6, nit: structured references with nested brackets and ' escapes are left alone.
+        assertEquals("SUM(Table1[[#This Row],[Q']A1]])+A2", XlsxFormula.shift("SUM(Table1[[#This Row],[Q']A1]])+A1", 1, 0));
+        // Audit 6, F5: a name with a non-ASCII letter is one name, not a name and a reference.
+        assertEquals("Umsätze2024*A2+GrößeA1", XlsxFormula.shift("Umsätze2024*A1+GrößeA1", 1, 0));
+        assertEquals("ÄXOR(1,0)", XlsxFormula.toFile("ÄXOR(1,0)"), "a name ending in a function name is no call of it");
+        String future = XlsxFormula.toFile("CONCAT(\"IFS(\",'T.DIST(x'!A1)&concat(A1)+SUM(FILTER(A1:A3,A1:A3>0))+_xlfn.XLOOKUP(1,A:A,B:B)+MY.IFS(1)+SUM(A1)");
+        assertEquals("_xlfn.CONCAT(\"IFS(\",'T.DIST(x'!A1)&_xlfn.concat(A1)+SUM(_xlfn._xlws.FILTER(A1:A3,A1:A3>0))+_xlfn.XLOOKUP(1,A:A,B:B)+MY.IFS(1)+SUM(A1)", future,
+                "newer functions get _xlfn. once (FILTER also _xlws.), strings, sheet names and other names stay");
+        assertEquals("CONCAT(\"IFS(\",'T.DIST(x'!A1)&concat(A1)+SUM(FILTER(A1:A3,A1:A3>0))+XLOOKUP(1,A:A,B:B)+MY.IFS(1)+SUM(A1)", XlsxFormula.fromFile(future),
+                "the reader removes the prefixes again");
     }
 
     /** Names and texts beyond Excel's limits are kept on reading; many merges stay fast. */
@@ -321,6 +331,30 @@ class XlsxTest {
         assertEquals(40_000, ((String) sheet.cell("A1").value()).length());
         assertEquals(10_000, sheet.mergedRanges().size());
         assertThrows(DocumentValidationException.class, () -> write(workbook, null), "writing a name Excel refuses is an error");
+
+        // Whole-row and whole-column merges (LibreOffice saves a merge of the whole sheet as 1:1048576) and hidden rows.
+        parts.put("xl/workbook.xml", "<workbook xmlns=\"" + MAIN + "\" xmlns:r=\"" + REL + "\"><sheets><sheet name=\"S\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>");
+        Worksheet lines = sheetOf(parts, "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row><row r=\"7\" hidden=\"true\" ht=\"13.8\"/><row r=\"8\" hidden=\"1\" customHeight=\"1\" ht=\"20\"/>",
+                "<mergeCell ref=\"1:2\"/><mergeCell ref=\"$5:$5\"/><mergeCell ref=\"1:1048576\"/>");
+        assertEquals("[A1:XFD2, A5:XFD5]", lines.mergedRanges().toString(), "whole-row merges");
+        assertEquals("[D1:E1048576, G1:G1048576]", sheetOf(parts, "", "<mergeCell ref=\"$D:$E\"/><mergeCell ref=\"G:G\"/>").mergedRanges().toString(), "whole-column merges");
+        assertEquals("[A1:XFD1048576]", sheetOf(parts, "", "<mergeCell ref=\"1:1048576\"/>").mergedRanges().toString(), "a merge of the whole sheet");
+        assertEquals(0.0, lines.rowHeights().get(7), "hidden rows read as height 0");
+        assertEquals(0.0, lines.rowHeights().get(8));
+
+        // A height of 0 is written as a hidden row, which LibreOffice and Excel hide (ht=0 alone LibreOffice ignores).
+        Workbook hiddenRow = new Workbook();
+        Worksheet hiddenSheet = hiddenRow.addWorksheet("S");
+        hiddenSheet.cell("A1").setValue(1d);
+        hiddenSheet.rowHeights().put(2, 0.0);
+        byte[] hiddenBytes = write(hiddenRow, null);
+        assertTrue(parts(hiddenBytes).get("xl/worksheets/sheet1.xml").contains("<row r=\"2\" ht=\"0\" customHeight=\"1\" hidden=\"1\""), "a row of height 0 is hidden");
+        assertEquals(0.0, new XlsxWorkbookReader().read(new ByteArrayInputStream(hiddenBytes)).worksheets().get(0).rowHeights().get(2), "and reads back as 0");
+    }
+
+    private static Worksheet sheetOf(Map<String, String> parts, String sheetData, String mergeCells) throws IOException {
+        parts.put("xl/worksheets/sheet1.xml", "<worksheet xmlns=\"" + MAIN + "\"><sheetData>" + sheetData + "</sheetData><mergeCells>" + mergeCells + "</mergeCells></worksheet>");
+        return new XlsxWorkbookReader().read(new ByteArrayInputStream(zip(parts, Map.of()))).worksheets().get(0);
     }
 
     @Test

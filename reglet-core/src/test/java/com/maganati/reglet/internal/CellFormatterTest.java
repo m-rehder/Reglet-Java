@@ -41,4 +41,16 @@ class CellFormatterTest {
         }
         assertEquals(List.of(), mismatches, mismatches.size() + " of " + lines.size());
     }
+
+    /** Audit 6 (results of .NET at 34eac9c): fixed denominators of several digits, a quoted or escaped slash is no fraction. */
+    @Test
+    void fixedDenominatorsAndQuotedSlashes() {
+        String[][] cases = {
+            {"# ?/100", "1234.567", "1234 57/100"}, {"0 ?/16", "1234.567", "1234 9/16"}, {"# ?/10", "0.5", " 5/10"},
+            {"# ?/1000", "1234.567", "1234 567/1000"}, {"0\\/0", "1234", "123/4"}, {"#\"/\"#", "1234", "123/4"},
+        };
+        for (String[] item : cases) {
+            assertEquals(item[2], CellFormatter.format(Double.parseDouble(item[1]), item[0], Locale.ROOT), item[0]);
+        }
+    }
 }
