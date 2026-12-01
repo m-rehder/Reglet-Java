@@ -25,6 +25,11 @@
     </dependency>
     <dependency>
       <groupId>com.maganati</groupId>
+      <artifactId>reglet-ods</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.maganati</groupId>
       <artifactId>reglet-validation</artifactId>
       <version>${project.version}</version>
     </dependency>

@@ -6,7 +6,7 @@ set -eu
 cd "$(dirname "$0")/.."
 mvn -q package -DskipTests -pl reglet-mcp -am
 modules=""
-for module in reglet-core reglet-fonts reglet-xlsx reglet-html reglet-docx reglet-odt reglet-pdf reglet-validation reglet reglet-mcp; do
+for module in reglet-core reglet-fonts reglet-xlsx reglet-ods reglet-html reglet-docx reglet-odt reglet-pdf reglet-validation reglet reglet-mcp; do
   modules="$modules${modules:+:}$module/target/classes"
 done
 rm -rf reglet-mcp/target/reglet-mcp
