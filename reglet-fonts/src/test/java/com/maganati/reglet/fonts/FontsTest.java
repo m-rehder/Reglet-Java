@@ -166,6 +166,26 @@ class FontsTest {
         assertEquals(List.of("Regular", "Bold"), FontCollection.fromDirectory(directory).faces("Dir").stream().map(FontFace::styleName).toList());
         assertEquals(List.of("Regular", "Bold"), FontCollection.fromDirectories(List.of(directory.toString())).faces("Dir").stream().map(FontFace::styleName).toList(),
                 "fromSystem chooses the same way");
+
+        // A corrupted file and a CFF font (as in every macOS font directory) are skipped, the others stay.
+        Files.write(directory.resolve("3-broken.ttf"), new byte[] {1, 2, 3, 4});
+        Files.write(directory.resolve("4-cff.ttf"), new byte[] {'O', 'T', 'T', 'O', 0, 0, 0, 0, 0, 0, 0, 0});
+        assertEquals(List.of("Regular", "Bold"), FontCollection.fromDirectory(directory).faces("Dir").stream().map(FontFace::styleName).toList(),
+                "unusable files are skipped");
+
+        // When no font file can be read at all (no permission), that is an error, not an empty collection.
+        Path locked = Files.createDirectory(directory.resolve("locked"));
+        Path file = Files.write(locked.resolve("a.ttf"), font("Locked"));
+        if (locked.getFileSystem().supportedFileAttributeViews().contains("posix")) {
+            Files.setPosixFilePermissions(file, java.util.Set.of());
+            try {
+                if (!Files.isReadable(file)) {
+                    assertThrows(FontException.class, () -> FontCollection.fromDirectory(locked));
+                }
+            } finally {
+                Files.setPosixFilePermissions(file, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+            }
+        }
     }
 
     @Test

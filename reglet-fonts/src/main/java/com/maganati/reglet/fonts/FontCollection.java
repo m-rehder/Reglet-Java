@@ -85,10 +85,11 @@ public final class FontCollection {
     /**
      * Loads all {@code .ttf} files and every font of the {@code .ttc} collections of a directory (non-recursive) under
      * their family name. When several fonts claim the same family and style (Light, Condensed and Regular of one
-     * family are all "normal"), one is chosen as described at {@link #fromSystem()}.
+     * family are all "normal"), one is chosen as described at {@link #fromSystem()}. Fonts that cannot be used (CFF
+     * outlines, a corrupted file) are skipped, as in {@link #fromSystem()}: a font directory in the wild usually holds
+     * some.
      *
-     * @throws FontException a file is corrupted
-     * @throws UnsupportedFeatureException a font has outlines Reglet does not read (CFF)
+     * @throws FontException the directory cannot be read, or none of its font files can
      */
     public static FontCollection fromDirectory(Path directory) {
         Objects.requireNonNull(directory, "directory");
@@ -100,9 +101,11 @@ public final class FontCollection {
             throw new FontException("The font directory could not be read.", exception);
         }
 
-        List<FontFace> faces = new ArrayList<>();
-        for (Path file : files) {
-            faces.addAll(FontFace.loadCollectionFile(file));
+        Exception[] readError = new Exception[1];
+        List<FontFace> faces = loadUsable(files, readError);
+        if (faces.isEmpty() && readError[0] != null) {
+            // Not one font file could be read (no permission, an I/O error): that is no empty directory.
+            throw new FontException("The font files could not be read.", readError[0]);
         }
 
         return choose(faces);
@@ -139,25 +142,41 @@ public final class FontCollection {
                 continue;
             }
 
-            for (Path file : files) {
-                List<byte[]> members;
-                try {
-                    members = TrueTypeFont.collectionMembers(Files.readAllBytes(file));
-                } catch (FontException | IOException | SecurityException exception) {
-                    continue;
-                }
+            faces.addAll(loadUsable(files, new Exception[1]));
+        }
 
-                for (byte[] member : members) {
-                    try {
-                        faces.add(FontFace.load(member));
-                    } catch (FontException | UnsupportedFeatureException | DocumentValidationException exception) {
-                        // A system directory may contain CFF outlines or broken files: that font is skipped, the others stay.
-                    }
+        return choose(faces);
+    }
+
+    /**
+     * The fonts of the files that can be used; CFF outlines, broken files and unreadable files are skipped. The first
+     * read error (not a broken font) lands in {@code readError[0]}.
+     */
+    private static List<FontFace> loadUsable(List<Path> files, Exception[] readError) {
+        List<FontFace> faces = new ArrayList<>();
+        for (Path file : files) {
+            List<byte[]> members;
+            try {
+                members = TrueTypeFont.collectionMembers(Files.readAllBytes(file));
+            } catch (FontException exception) {
+                continue;
+            } catch (IOException | SecurityException exception) {
+                if (readError[0] == null) {
+                    readError[0] = exception;
+                }
+                continue;
+            }
+
+            for (byte[] member : members) {
+                try {
+                    faces.add(FontFace.load(member));
+                } catch (FontException | UnsupportedFeatureException | DocumentValidationException exception) {
+                    // One unusable font of a collection is skipped, the others stay.
                 }
             }
         }
 
-        return choose(faces);
+        return faces;
     }
 
     private static final Set<String> PLAIN_STYLES = Set.of(
