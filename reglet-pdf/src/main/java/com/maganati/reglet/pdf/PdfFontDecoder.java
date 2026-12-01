@@ -26,10 +26,11 @@ final class PdfFontDecoder {
         this.texTable = type0 ? null : texTable(baseFont);
         this.width = width;
         this.type0 = type0;
-        this.standardMetrics = type0 ? null : new PdfStandardFontMetrics(PdfStandardFonts.resolve(baseFont, false, false));
         String lower = baseFont.toLowerCase(java.util.Locale.ROOT);
         this.bold = lower.contains("bold") || lower.contains("black") || lower.contains("heavy");
         this.italic = lower.contains("italic") || lower.contains("oblique");
+        // Without /Widths the standard metrics stand in; Helvetica-Bold needs the bold ones, not the family's regular.
+        this.standardMetrics = type0 ? null : new PdfStandardFontMetrics(PdfStandardFonts.resolve(baseFont, bold, italic));
     }
 
     boolean isType0() {
