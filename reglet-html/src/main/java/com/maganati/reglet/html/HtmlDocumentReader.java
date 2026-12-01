@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import com.maganati.reglet.Block;
+import com.maganati.reglet.DocumentDefaults;
 import com.maganati.reglet.DocumentMetadata;
 import com.maganati.reglet.DocumentFormatReader;
 import com.maganati.reglet.DocumentValidationException;
@@ -349,6 +350,11 @@ final class HtmlConverter {
             HtmlFormat field = builder.fieldFormat;
             if (field != null && style.fontSize() == null && style.fontFamily() == null) {
                 style = style.withFontSize(field.size() != null ? Length.fromPoints(field.size()) : null).withFontFamily(field.family());
+
+                // The field takes the paragraph's font; text without a size or font of its own keeps the default it had.
+                List<Inline> pinned = pin(builder.inlines, style.fontSize() != null, style.fontFamily() != null);
+                builder.inlines.clear();
+                builder.inlines.addAll(pinned);
             }
 
             // A browser puts a paragraph's top margin after a table; the model only has the space after paragraphs.
@@ -367,11 +373,32 @@ final class HtmlConverter {
         builder.flushes++;
     }
 
+    /** The inlines with the document's default size and font on text runs (also in links) that have none. */
+    private static List<Inline> pin(List<Inline> inlines, boolean size, boolean family) {
+        List<Inline> result = new ArrayList<>(inlines.size());
+        for (Inline inline : inlines) {
+            if (inline instanceof TextRun run && ((size && run.fontSize() == null) || (family && run.fontFamily() == null))) {
+                result.add(copyWithText(run, run.text(),
+                        run.fontSize() != null ? run.fontSize() : size ? DocumentDefaults.DEFAULT.fontSize() : null,
+                        run.fontFamily() != null ? run.fontFamily() : family ? DocumentDefaults.DEFAULT.fontFamily() : null));
+            } else if (inline instanceof Hyperlink link) {
+                result.add(new Hyperlink(link.target(), pin(link.inlines(), size, family)));
+            } else {
+                result.add(inline);
+            }
+        }
+        return result;
+    }
+
     private static TextRun copyWithText(TextRun run, String text) {
+        return copyWithText(run, text, run.fontSize(), run.fontFamily());
+    }
+
+    private static TextRun copyWithText(TextRun run, String text, Length fontSize, String fontFamily) {
         return new TextRun(text)
                 .withBold(run.bold()).withItalic(run.italic()).withUnderline(run.underline()).withStrikethrough(run.strikethrough())
                 .withBaseline(run.baseline()).withColor(run.color()).withBackground(run.background())
-                .withFontFamily(run.fontFamily()).withFontSize(run.fontSize());
+                .withFontFamily(fontFamily).withFontSize(fontSize);
     }
 
     private void count() {
@@ -703,7 +730,8 @@ final class HtmlConverter {
         }
 
         Double percent = NetFormat.tryParseDouble(value.substring(0, value.length() - 1));
-        return percent != null && Double.isFinite(percent) && percent > 0 ? percent : null;
+        // Below 0.1 % a browser keeps the content's width; the column is one without a width of its own.
+        return percent != null && Double.isFinite(percent) && percent >= 0.1 ? percent : null;
     }
 
     private static int span(String value) {

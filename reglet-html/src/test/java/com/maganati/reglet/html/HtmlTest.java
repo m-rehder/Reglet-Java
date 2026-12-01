@@ -233,6 +233,10 @@ class HtmlTest {
         assertEquals(List.of(50.0, 25.0, 25.0), widths.columnWidthPercents());
         assertEquals(Typography.PARAGRAPH_SPACE_AFTER, ((Paragraph) plain.get(1)).style().spaceBefore(), "a paragraph after a table gets space before");
 
+        // A width below 0.1 % is none (a browser keeps the content's width), so the column shares the rest.
+        TableBlock tiny = (TableBlock) blocks(read("<table width=\"100%\"><tr><td width=\"1e-300%\">a<td width=\"50%\">b</table>")).get(0);
+        assertEquals(List.of(50.0, 50.0), tiny.columnWidthPercents());
+
         // col elements win over the cells; a col span repeats its width, a colspan shares it; widths that do not fit are reported and ignored.
         TableBlock cols = (TableBlock) blocks(read("<table><colgroup><col width=\"20%\"><col span=\"2\" width=\"40%\"></colgroup><tr><td width=\"90%\">a<td>b<td>c</table>")).get(0);
         assertEquals(List.of(20.0, 40.0, 40.0), cols.columnWidthPercents());
@@ -253,6 +257,17 @@ class HtmlTest {
         assertEquals(Length.fromPoints(8), paragraph.style().fontSize(), "the field's font size reaches the paragraph");
         Paragraph other = (Paragraph) blocks(read("<p><span data-field=\"other\">x</span></p>")).get(0);
         assertTrue(other.inlines().size() == 1 && ((TextRun) other.inlines().get(0)).text().equals("x"), "an unknown field stays text");
+
+        // Text around the field keeps its own size; only the field takes the paragraph's.
+        Paragraph big = (Paragraph) blocks(read("<p>Seite <span data-field=\"page\" style=\"font-size:30pt\">1</span> von <a href=\"https://example.org\">x</a></p>")).get(0);
+        assertEquals(Length.fromPoints(30), big.style().fontSize());
+        assertEquals(11.0, ((TextRun) big.inlines().get(0)).fontSize().points());
+        assertEquals(11.0, ((TextRun) big.inlines().get(2)).fontSize().points());
+        assertEquals(11.0, ((TextRun) ((Hyperlink) big.inlines().get(3)).inlines().get(0)).fontSize().points());
+        Paragraph small = (Paragraph) blocks(read("<p><span style=\"font-size:8pt\">Seite <span data-field=\"page\">1</span></span> and more text</p>")).get(0);
+        TextRun tail = (TextRun) small.inlines().get(small.inlines().size() - 1);
+        assertTrue(small.style().fontSize().equals(Length.fromPoints(8)) && ((TextRun) small.inlines().get(0)).fontSize().points() == 8
+                && tail.text().equals(" and more text") && tail.fontSize().points() == 11, "text outside the 8 pt span keeps the default size");
     }
 
     @Test
