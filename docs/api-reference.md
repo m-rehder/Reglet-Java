@@ -3224,6 +3224,32 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `new XlsxWriteOptions()` — Creates options with default values.
 - `static final XlsxWriteOptions DEFAULT` — Default options.
 
+## reglet-ods
+
+### com.maganati.reglet.ods
+
+#### OdsWorkbookReader
+
+`final class OdsWorkbookReader` — Reads an ODS workbook into a `Workbook` (ADR-0047 step 5), narrow on purpose as the XLSX reader: sheets, cells with value, formula (translated back to Excel's syntax, with the cached value), number format and style, rich text, merged ranges, column widths, row heights, images anchored at cells and the page setup with print area and repeated rows. Charts, comments, conditional formats and the features ADR-0047 leaves out are not read.
+
+- `new OdsWorkbookReader()` — Creates the reader.
+- `Workbook read(InputStream input) throws IOException` — Reads a workbook from the stream; the stream stays open. Interrupting the thread cancels the read.
+
+#### OdsWorkbookWriter
+
+`final class OdsWorkbookWriter` — Writes a `Workbook` as ODS (OpenDocument Spreadsheet, LibreOffice Calc; ADR-0047): sheets, text, rich text, numbers, dates, booleans, formulas (translated to OpenFormula without cached values; LibreOffice calculates them on load), cell styles (font, fill, borders, alignment, wrap, indent), merged ranges, column widths and row heights, number formats as ODF data styles, images anchored at cells, and the page setup (paper, orientation, margins, fit to pages, print area, repeated rows).
+
+- `new OdsWorkbookWriter()` — Creates the writer.
+- `WriteResult write(Workbook workbook, OutputStream output) throws IOException` — Writes the workbook with the default options.
+- `WriteResult write(Workbook workbook, OutputStream output, OdsWriteOptions options) throws IOException` — Writes the workbook to the stream; the stream stays open. Interrupting the thread cancels the write.
+
+#### OdsWriteOptions
+
+`final class OdsWriteOptions extends WriteOptions<OdsWriteOptions>` — Options for the ODS writer.
+
+- `new OdsWriteOptions()` — Creates options with default values.
+- `static final OdsWriteOptions DEFAULT` — Default options.
+
 ## reglet-validation
 
 ### com.maganati.reglet.validation

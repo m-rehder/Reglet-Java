@@ -237,6 +237,10 @@ new XlsxWorkbookWriter().write(workbook, stream);
 - `cell.evaluate()` calculates a cell for tests: references (also `Sheet2!B3`), `SUM` and `PRODUCT` over ranges,
   `+ - * / ^`, sign, `%` and parentheses; anything beyond throws a `FormulaException` with the reason.
 - An indent applies to left or right aligned cells; an indented General cell is written left aligned.
+- The module `reglet-ods` writes the same workbook as ODS for LibreOffice Calc (`new OdsWorkbookWriter().write(workbook, stream)`)
+  and reads one back (`OdsWorkbookReader`, also LibreOffice's own files): formulas are translated to OpenFormula and
+  calculated by LibreOffice on load, number formats become ODF data styles. What ODS cannot show (a defined name in a
+  formula, engineering notation, …) is reported as a warning.
 
 ## Validating files
 
@@ -272,7 +276,7 @@ claude mcp add reglet -- /path/to/reglet-mcp/bin/reglet-mcp --root ~/Documents/r
 
 - Tools: `create_document` (from Markdown: `#` headings, `**bold**`, `*italic*`, `` `code` ``, `-` and `1.` lists, pipe
   tables, `---` page break), `convert_document`, `read_document`, `fill_template`, `validate_file`, `create_workbook`,
-  `read_workbook`, `merge_pdfs`, `extract_pdf_pages`.
+  `read_workbook` (both `.xlsx` or `.ods`), `merge_pdfs`, `extract_pdf_pages`.
 - Files are used only inside the `--root` directories (default: the working directory); paths are relative to the
   first root, and neither `..` nor a symbolic link leads out. An existing file is replaced only with `overwrite: true`.
 - Errors about the input come back as tool errors the agent can read.

@@ -8,7 +8,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - **Java 21** als Mindestversion (`maven.compiler.release=21`), gebaut und getestet mit JDK 25. Grund: Records, sealed
   Typen und Pattern-Matching-`switch` reichen; 21 erreicht mehr Nutzer als 25.
 - **Maven**, ein Modul je .NET-Projekt: `reglet-core`, `reglet-fonts`, `reglet-docx`, `reglet-odt`, `reglet-pdf`,
-  `reglet-html`, `reglet-xlsx`, `reglet-validation`, `reglet-hyphenation`, `reglet` (Fassade), später `reglet-mcp`.
+  `reglet-html`, `reglet-xlsx`, `reglet-ods`, `reglet-validation`, `reglet-hyphenation`, `reglet` (Fassade), später `reglet-mcp`.
   Module kommen erst ins Parent-POM, wenn ihr Port beginnt.
 - **Keine Abhängigkeiten** außer JUnit 5 (nur Test). `-Xlint:all -Werror` wie `TreatWarningsAsErrors`.
 - groupId `com.maganati` (Entscheidung Maik, 2026-11-27; Domain maganati.com, vor der ersten Veröffentlichung bei Maven Central per DNS-TXT bestätigen),
@@ -85,6 +85,11 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
 - [x] **Core vollständig** (2026-11-27)
 - [x] Fonts: `reglet-fonts` (`FontFace`, `FontCollection`, `FontMatch`, `FontEmbeddingPermission`; intern `TrueTypeFont`, `FontEmbedding`), 491 macOS-Systemschriften gegen .NET identisch
 - [x] XLSX: `reglet-xlsx` (Writer, Reader, `XlsxFormula`, `Palette`), alle 12 Paketteile der Beispielmappe byte-gleich zu .NET
+- [x] ODS: `reglet-ods` (Writer, Reader, `OdsFormula`, `OdsNumberFormat`, eigener kleiner Paketschreiber), Stand .NET `34eac9c` (2026-12-01),
+  dazu die Workbook-Änderungen bis dahin in core (`CellFormatter`: feste Nenner, Schrägstrich in Anführungszeichen) und xlsx
+  (`_xlfn.`-Präfixe, ganze Zeilen/Spalten als Verbund, ausgeblendete Zeilen). Tests: `OdsTest` (alle `OdsChecks`, die
+  LibreOffice-Fälle mit `REGLET_SOFFICE`, gegen LibreOffice 26.8 bestanden). `ReaderGuard.LoadXmlPreservingWhitespace` braucht
+  Java nicht: `ReaderGuard.loadXml` behält Leerraum schon (gegen .NET geprüft: `XDocument.Load(XmlReader)` behält ihn auch)
 - [x] HTML: `reglet-html` (Reader mit tolerantem Parser, Writer), 18 Lese-Fälle und ein Writer-Beispiel identisch zu .NET (Ausgabe und Warnungen); das seitengetreue HTML (`HtmlPagedChecks`, ADR-0039) gehört zum PDF-Modul
 - [x] DOCX: `reglet-docx` (Writer, Reader, Chart-Reader, Vorlagen mit Binder und `DocxMergeNumber`, Agile-Verschlüsselung mit MS-CFB, OPC-Signatur). Gegen .NET: Beispieldokument mit 21 Paketteilen byte-gleich; Word-artige Testdatei und Beispiel lesen sich gleich (Warnungen, HTML, Paket nach Änderung); Vorlagenfall mit 11 Teilen gleich; 1870 Zahlenbilder gleich; Verschlüsselung und Signatur über Kreuz (Java öffnet/prüft .NET-Dateien und umgekehrt). Referenzprogramme in `tools/port/dotnet-ref/docx/`
 - [x] ODT: `reglet-odt` (Writer, Reader, Chart-Reader, Vorlagen mit Binder, ODF-Verschlüsselung AES-256/PBKDF2, XML-Signatur). Gegen .NET
@@ -137,7 +142,7 @@ Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
   ADR-Nummer der .NET-Version), `aot-trimming.md`, `packaging.md`, `versioning.md`, `performance.md`, `release-notes.md`,
   `visual-regression.md`, `scope.md`, `build.md`, CONTRIBUTING, SECURITY
 - [x] API-Referenz: `docs/api-reference.md`, erzeugt vom Doclet `ApiReference` (reglet-examples, Test-Code, nur `jdk.javadoc`) über
-  die unqualifiziert exportierten Pakete der zehn Bibliotheksmodule; `ApiReferenceTest` lässt Javadoc laufen und schlägt fehl, wenn
+  die unqualifiziert exportierten Pakete der elf Bibliotheksmodule; `ApiReferenceTest` lässt Javadoc laufen und schlägt fehl, wenn
   die Datei veraltet ist (neu schreiben mit `-Dapi.write=true`, Befehl im Kopf der Datei). Wie .NET: eine Zeile je Konstruktor, Feld
   und Methode mit Signatur und erstem Absatz der Doku; Record-Komponenten stehen in der Deklaration
 - `gen.py SPEC.py`: erzeugt Wither-Klassen aus einer kompakten Spezifikation (`SPECS = [dict(name=…, fields=[(Typ, name, Doku, Default, Check, Assign, nonnull)], …)]`, Beispiele in der Git-Historie der generierten Klassen). Pfad `BASE` zeigt auf `reglet-core`; für andere Module anpassen.

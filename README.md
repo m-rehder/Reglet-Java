@@ -4,8 +4,8 @@
 
 Reglet builds documents from one format-neutral model and writes them as **DOCX** (Word), **ODT** (LibreOffice),
 **PDF** and **HTML**. It reads the same formats back, so it also converts between them. Beside documents it writes
-and reads **Excel workbooks** (XLSX), and it **validates** DOCX, XLSX, ODT and PDF files against their standards. It
-needs nothing but the JDK: no Office installation, no LibreOffice, no browser, no native libraries.
+and reads **workbooks** for Excel (XLSX) and LibreOffice Calc (ODS), and it **validates** DOCX, XLSX, ODT, ODS and PDF
+files against their standards. It needs nothing but the JDK: no Office installation, no LibreOffice, no browser, no native libraries.
 
 This is the Java port of the .NET library Reglet: the same model, the same features and, where possible, byte for byte
 the same files (deviations are listed in [PORTING.md](PORTING.md)).
@@ -25,7 +25,7 @@ Reglet needs Java 21 or later and runs on Windows, macOS and Linux. It is on Mav
 ```
 
 `reglet` is the facade (`DocumentWriter`, `DocumentReader`, mail merge) and brings the DOCX, ODT, PDF, HTML and font
-modules with it; workbooks (`reglet-xlsx`), the validator (`reglet-validation`) and the hyphenation patterns
+modules with it; workbooks (`reglet-xlsx`, `reglet-ods`), the validator (`reglet-validation`) and the hyphenation patterns
 (`reglet-hyphenation`) are dependencies of their own. Every module is a JPMS module and can be used on its own:
 
 | Module | Contents |
@@ -34,6 +34,7 @@ modules with it; workbooks (`reglet-xlsx`), the validator (`reglet-validation`) 
 | `reglet-docx`, `reglet-odt`, `reglet-pdf`, `reglet-html` | the writers and readers per format |
 | `reglet-fonts` | TrueType and OpenType fonts for the PDF |
 | `reglet-xlsx` | Excel workbooks |
+| `reglet-ods` | the same workbooks as ODS for LibreOffice Calc |
 | `reglet-validation` | the document validator |
 | `reglet-hyphenation` | hyphenation patterns of 24 languages (optional) |
 | `reglet-mcp` | an MCP server for AI agents (see [reglet-mcp/README.md](reglet-mcp/README.md)) |
@@ -58,7 +59,7 @@ ReadResult read = DocumentReader.read(dir.resolve("report.docx"));
 DocumentWriter.write(read.document(), dir.resolve("report.html"));
 ```
 
-Workbooks (`reglet-xlsx`) and validation (`reglet-validation`) in code:
+Workbooks (`reglet-xlsx`, `reglet-ods`) and validation (`reglet-validation`) in code:
 
 ```java
 Workbook workbook = new Workbook();
@@ -70,6 +71,11 @@ sheet.cell("D1").setFormula("B1*C1");
 sheet.cell("D1").setStyle(new CellStyle().withNumberFormat("#,##0.00").withFont(new CellFont().withBold(true)));
 try (OutputStream file = Files.newOutputStream(dir.resolve("quotation.xlsx"))) {
     new XlsxWorkbookWriter().write(workbook, file);
+}
+
+// reglet-ods: the same workbook for LibreOffice Calc
+try (OutputStream file = Files.newOutputStream(dir.resolve("quotation.ods"))) {
+    new OdsWorkbookWriter().write(workbook, file);
 }
 
 try (InputStream input = Files.newInputStream(dir.resolve("report.docx"))) {
@@ -97,7 +103,7 @@ silently.
 | HTML | Simple editable HTML in and out; a page-faithful preview with the PDF's layout and embedded fonts, as a page or a fragment for a host page |
 | Security | Encrypted DOCX and ODT, signed DOCX and ODT, limits against malicious input |
 | Validation | `DocumentValidator` checks DOCX, XLSX, ODT/ODS and PDF files for what Word, Excel, LibreOffice and PDF readers reject: package structure, content types and relationships, the ECMA-376 schemas with Office's markup compatibility, ODF mimetype, manifest and the ODF 1.3/1.4 RELAX NG schemas, PDF cross-references, page tree, content streams and fonts; findings with part and line |
-| AI agents | An MCP server (`reglet-mcp`) gives agents nine tools: create documents from Markdown, convert, read, fill templates, validate, create and read workbooks, merge and split PDFs; files only inside the directories it is given |
+| AI agents | An MCP server (`reglet-mcp`) gives agents nine tools: create documents from Markdown, convert, read, fill templates, validate, create and read workbooks (XLSX or ODS), merge and split PDFs; files only inside the directories it is given |
 | Workbooks | Excel (XLSX) workbooks written and read: sheets, text, numbers, dates, rich text, formulas recalculated on open, number formats, fonts, fills, borders, alignment, merged cells, column widths and row heights, images, page setup with fit to page, print area and repeated rows; values formatted as Excel shows them |
 
 The exact state of every feature per format is in the [feature matrix](docs/feature-matrix.md).
