@@ -234,9 +234,11 @@ final class PdfDocumentBuilder {
             pictureWatermark = registerPictureWatermark(picture, images, handler);
         }
         PdfStandardFontManager standardFonts = new PdfStandardFontManager(file, resources);
-        FontCollection fonts = resolveFonts(options, handler);
+        FontCollection allFonts = mergeFonts(options);
         PdfTrueTypeFontManager embeddedFonts = new PdfTrueTypeFontManager(file, resources, options.kerning(), options.ligatures());
-        PdfFontCatalog fontCatalog = new PdfFontCatalog(standardFonts, embeddedFonts, fonts, options.pdfA() != PdfAConformance.NONE, document.defaults().fontFamily());
+        PdfFontCatalog fontCatalog = new PdfFontCatalog(standardFonts, embeddedFonts, allFonts != null ? allFonts.where(FontFace::canEmbed) : null,
+                options.pdfA() != PdfAConformance.NONE, document.defaults().fontFamily(),
+                allFonts != null ? allFonts.where(face -> !face.canEmbed()) : null, handler);
         // Headers, footers and page decoration are drawn on every page; their warnings are reported once each.
         List<WriteWarning> pageWarnings = new ArrayList<>();
         UnsupportedFeatureHandler pageHandler = new UnsupportedFeatureHandler(handler.behavior(), pageWarnings);
@@ -677,7 +679,19 @@ final class PdfDocumentBuilder {
         }
     }
 
-    static FontCollection resolveFonts(PdfWriteOptions options, UnsupportedFeatureHandler handler) {
+    /**
+     * The fonts of {@link PdfWriteOptions#fontCollection()} and {@link PdfWriteOptions#fonts()} that may be embedded. A
+     * font whose license (OS/2 fsType) forbids embedding is left out; its text falls back to the standard fonts (or,
+     * for PDF/A, is rejected). The writer reports such a font only when text asks for it ({@link PdfFontCatalog}), not
+     * for every font of a directory.
+     */
+    static FontCollection resolveFonts(PdfWriteOptions options) {
+        FontCollection fonts = mergeFonts(options);
+        return fonts != null ? fonts.where(FontFace::canEmbed) : null;
+    }
+
+    /** Merges {@link PdfWriteOptions#fontCollection()} and {@link PdfWriteOptions#fonts()}. */
+    static FontCollection mergeFonts(PdfWriteOptions options) {
         FontCollection fonts = options.fontCollection();
         if (options.fonts() != null && !options.fonts().isEmpty()) {
             if (fonts == null) {
@@ -692,19 +706,6 @@ final class PdfDocumentBuilder {
                 fonts = fonts.add(entry.getKey(), FontFace.load(entry.getValue()), false, false);
             }
         }
-        if (fonts == null) {
-            return null;
-        }
-        List<String> families = new ArrayList<>(fonts.families());
-        families.sort(null);
-        for (String family : families) {
-            for (FontFace face : fonts.faces(family)) {
-                if (!face.canEmbed()) {
-                    handler.report("PDF: the font '" + face.postScriptName() + "' does not permit embedding according to its license (OS/2 fsType) and is not used.");
-                }
-            }
-        }
-        // A font whose license forbids embedding is not embedded; its text falls back to the standard fonts.
-        return fonts.where(FontFace::canEmbed);
+        return fonts;
     }
 }

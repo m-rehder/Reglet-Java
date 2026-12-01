@@ -1,7 +1,6 @@
 package com.maganati.reglet.pdf;
 
 import com.maganati.reglet.PortableDocument;
-import com.maganati.reglet.UnsupportedContentBehavior;
 import com.maganati.reglet.WriteResult;
 import com.maganati.reglet.WriteWarning;
 import com.maganati.reglet.fonts.FontCollection;
@@ -29,7 +28,7 @@ final class PdfHtmlWriter {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         WriteResult result = new PdfDocumentWriter().write(document, buffer, pdf);
         List<WriteWarning> warnings = new ArrayList<>(result.warnings());
-        FontCollection fonts = PdfDocumentBuilder.resolveFonts(pdf, new UnsupportedFeatureHandler(UnsupportedContentBehavior.WARN, new ArrayList<>()));
+        FontCollection fonts = PdfDocumentBuilder.resolveFonts(pdf);
         String html = PdfHtmlPages.pagesToHtml(buffer.toByteArray(), document.metadata(), fonts, settings, new UnsupportedFeatureHandler(pdf.unsupportedContent(), warnings));
         output.write(html.getBytes(StandardCharsets.UTF_8));
         Map<String, WriteWarning> distinct = new LinkedHashMap<>();

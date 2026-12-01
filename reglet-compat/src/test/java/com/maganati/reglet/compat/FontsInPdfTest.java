@@ -98,6 +98,28 @@ class FontsInPdfTest {
     }
 
     @Test
+    void reportsRestrictedFontOnlyWhenAskedFor() throws IOException {
+        // A restricted font the document does not ask for (one of many in a font directory) is not reported, also not
+        // in fail mode; a restricted bold style is reported when bold text of the family is drawn with its regular style.
+        FontCollection collection = FontCollection.EMPTY.add(FontFace.load(font("Probe", "Regular", 400, 0x40, 0x0002)));
+        PortableDocument unused = PortableDocument.create().paragraph("AB").build();
+        assertTrue(write(unused, PdfWriteOptions.DEFAULT.withFontCollection(collection).withUnsupportedContent(UnsupportedContentBehavior.FAIL)).warnings().isEmpty(),
+                "an unused restricted font is not reported");
+        FontCollection mixed = FontCollection.EMPTY.add(FontFace.load(font("Mix", "Regular", 400, 0x40, 0)))
+                .add(FontFace.load(font("Mix", "Bold", 700, 0x20, 0x0002)));
+        PortableDocument regular = PortableDocument.create().paragraph(p -> p.span("AB", false, false, false, null, null, "Mix")).build();
+        assertTrue(write(regular, PdfWriteOptions.DEFAULT.withFontCollection(mixed)).warnings().isEmpty(), "regular text does not touch the restricted bold");
+        PortableDocument bold = PortableDocument.create().paragraph(p -> p.span("AB", true, false, false, null, null, "Mix"))
+                .paragraph(p -> p.span("CD", true, false, false, null, null, "Mix")).build();
+        assertEquals(1, write(bold, PdfWriteOptions.DEFAULT.withFontCollection(mixed)).warnings().stream()
+                .filter(warning -> warning.message().contains("fsType")).count(), "bold text reports the restricted bold once");
+    }
+
+    private static WriteResult write(PortableDocument document, PdfWriteOptions options) throws IOException {
+        return new PdfDocumentWriter().write(document, new ByteArrayOutputStream(), options);
+    }
+
+    @Test
     void keepsFullFontWhenSubsettingIsForbidden() throws IOException {
         byte[] fontData = font("Probe", "Regular", 400, 0x40, 0x0100);
         PortableDocument document = PortableDocument.create().paragraph(p -> p.span("A", false, false, false, null, null, "Probe")).build();

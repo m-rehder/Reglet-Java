@@ -9,10 +9,8 @@ import com.maganati.reglet.PageOrientation;
 import com.maganati.reglet.PageSize;
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.Section;
-import com.maganati.reglet.UnsupportedContentBehavior;
 import com.maganati.reglet.WriteResult;
 import com.maganati.reglet.internal.CanvasBlock;
-import com.maganati.reglet.internal.UnsupportedFeatureHandler;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -48,7 +46,7 @@ public final class PdfCanvas {
         PdfResourceManager resources = new PdfResourceManager();
         measureFonts = new PdfFontCatalog(new PdfStandardFontManager(file, resources),
                 new PdfTrueTypeFontManager(file, resources, this.options.kerning(), this.options.ligatures()),
-                PdfDocumentBuilder.resolveFonts(this.options, new UnsupportedFeatureHandler(UnsupportedContentBehavior.WARN, new ArrayList<>())),
+                PdfDocumentBuilder.resolveFonts(this.options),
                 this.options.pdfA() != PdfAConformance.NONE, null);
     }
 
