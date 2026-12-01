@@ -53,6 +53,7 @@ public final class ApiReference implements Doclet {
         new String[] {"reglet-fonts", "com.maganati.reglet.fonts"},
         new String[] {"reglet-hyphenation", "com.maganati.reglet.hyphenation"},
         new String[] {"reglet-xlsx", "com.maganati.reglet.xlsx"},
+        new String[] {"reglet-ods", "com.maganati.reglet.ods"},
         new String[] {"reglet-validation", "com.maganati.reglet.validation"});
 
     private static final String HEADER = """

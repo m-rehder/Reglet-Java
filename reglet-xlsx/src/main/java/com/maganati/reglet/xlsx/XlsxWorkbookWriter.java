@@ -35,6 +35,7 @@ import com.maganati.reglet.internal.OpcRelationship;
 import com.maganati.reglet.internal.WriterOutput;
 import com.maganati.reglet.internal.xml.XmlWriter;
 import com.maganati.reglet.xlsx.internal.XlsxConstants;
+import com.maganati.reglet.xlsx.internal.XlsxFormula;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.time.LocalDateTime;
@@ -308,6 +309,10 @@ public final class XlsxWorkbookWriter {
 
                 writer.writeAttributeString("ht", number(height));
                 writer.writeAttributeString("customHeight", "1");
+                if (height == 0) {
+                    // As Excel saves a hidden row; LibreOffice ignores a height of 0 without it.
+                    writer.writeAttributeString("hidden", "1");
+                }
             }
 
             for (WorksheetCell cell : byRow.getOrDefault(row, List.of())) {
@@ -389,7 +394,7 @@ public final class XlsxWorkbookWriter {
 
         if (cell.formula() != null) {
             writer.writeStartElement("f", MAIN);
-            writer.writeString(cell.formula());
+            writer.writeString(XlsxFormula.toFile(cell.formula()));
             writer.writeEndElement();
             writer.writeEndElement();
             return;

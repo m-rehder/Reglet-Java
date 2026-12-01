@@ -9,7 +9,7 @@
   <version>0.2.0-SNAPSHOT</version>
   <packaging>pom</packaging>
   <name>Reglet (Java)</name>
-  <description>Java port of Reglet: create, read, convert and validate DOCX, XLSX, ODT, PDF and HTML with no dependencies.</description>
+  <description>Java port of Reglet: create, read, convert and validate DOCX, XLSX, ODS, ODT, PDF and HTML with no dependencies.</description>
   <url>https://maganati.com</url>
 
   <licenses>
@@ -43,6 +43,7 @@
     <module>reglet-hyphenation</module>
     <module>reglet-pdf</module>
     <module>reglet-validation</module>
+    <module>reglet-ods</module>
     <module>reglet</module>
     <module>reglet-mcp</module>
     <module>reglet-examples</module>

@@ -70,7 +70,7 @@ Maven Central verlangt zu jeder Datei eine Signatur. `gpg` ist installiert (`/op
 
 ## 5. Version setzen
 
-Central nimmt keine `-SNAPSHOT`-Versionen als Release. In allen 14 `pom.xml` (Parent und 13 Module; `reglet-compat` und `reglet-examples` werden nicht hochgeladen) die Version ändern:
+Central nimmt keine `-SNAPSHOT`-Versionen als Release. In allen 15 `pom.xml` (Parent und 14 Module; `reglet-compat` und `reglet-examples` werden nicht hochgeladen) die Version ändern:
 
 ```
 mvn versions:set -DnewVersion=0.1.0 -DgenerateBackupPoms=false
@@ -85,7 +85,7 @@ mvn -P release deploy
 ```
 
 Der Build signiert alles und lädt das Bündel hoch. Weil `autoPublish` aus ist, wartet es im Portal unter
-**Deployments** im Zustand **Validated**: dort prüfen (elf Module, je mit `.jar`, `-sources.jar`,
+**Deployments** im Zustand **Validated**: dort prüfen (zwölf Module, je mit `.jar`, `-sources.jar`,
 `-javadoc.jar`, `.pom` und `.asc`-Signaturen, dazu das Parent-POM) und **Publish** drücken. Nach etwa 15–30 Minuten ist es auf Maven Central, die
 Suche auf <https://central.sonatype.com> zeigt es oft erst später.
 

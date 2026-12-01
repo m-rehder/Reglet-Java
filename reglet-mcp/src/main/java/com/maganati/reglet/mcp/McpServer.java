@@ -55,15 +55,15 @@ public final class McpServer {
         add("validate_file", "Checks a DOCX, XLSX, ODT/ODS or PDF file for what Word, Excel, LibreOffice or a PDF reader would reject: package structure, the ECMA-376 and ODF schemas, PDF cross-references, page tree, content and fonts. Returns each finding with its part and line.", true,
                 schema(required("path", string("The file to check."))),
                 a -> documents.validateFile(a.string("path")));
-        add("read_workbook", "Reads an Excel workbook (.xlsx) and returns each sheet as tab-separated rows of the values as Excel shows them; formulas are shown as =FORMULA when the file has no calculated value.", true,
-                schema(required("path", string("The workbook to read (.xlsx).")), optional("max_rows", integer("The most rows to return per sheet (default 200)."), 200L)),
+        add("read_workbook", "Reads a workbook (Excel .xlsx or LibreOffice .ods) and returns each sheet as tab-separated rows of the values as the spreadsheet shows them; formulas are shown as =FORMULA when the file has no calculated value.", true,
+                schema(required("path", string("The workbook to read (.xlsx or .ods).")), optional("max_rows", integer("The most rows to return per sheet (default 200)."), 200L)),
                 a -> documents.readWorkbook(a.string("path"), a.integer("max_rows", 200)));
         Map<String, Object> sheet = Map.of("type", "object", "properties", props(
                 optional("name", string("The sheet name: 1-31 characters, none of [ ] : * ? / \\."), null),
                 optional("rows", Map.of("type", "array", "description", "The rows, each a list of cell values as text.",
                         "items", Map.of("type", "array", "items", Map.of("type", List.of("string", "null")))), null)));
-        add("create_workbook", "Creates an Excel workbook (.xlsx). Each sheet is a name and rows of cells; a cell that parses as a number (invariant culture, e.g. 12.5) becomes a number, one starting with = becomes a formula (calculated when Excel opens the file), anything else text. The first row can be a bold header.", false,
-                schema(required("output_path", string("The file to write (.xlsx).")), required("sheets", Map.of("type", "array", "description", "The sheets, in order.", "items", sheet)),
+        add("create_workbook", "Creates a workbook, Excel (.xlsx) or LibreOffice (.ods) by the file extension. Each sheet is a name and rows of cells; a cell that parses as a number (invariant culture, e.g. 12.5) becomes a number, one starting with = becomes a formula (calculated when the spreadsheet opens the file), anything else text. The first row can be a bold header.", false,
+                schema(required("output_path", string("The file to write (.xlsx or .ods).")), required("sheets", Map.of("type", "array", "description", "The sheets, in order.", "items", sheet)),
                         optional("header", bool("Make the first row of each sheet a bold, shaded header."), true), optional("overwrite", bool("Replace the file if it exists."), false)),
                 a -> documents.createWorkbook(a.string("output_path"), a.sheets("sheets"), a.bool("header", true), a.bool("overwrite")));
         add("merge_pdfs", "Merges the pages of several PDF files into one, in the given order.", false,

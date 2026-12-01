@@ -18,9 +18,18 @@ import java.util.function.IntFunction;
  * come from the locale, as .NET takes them from the culture. Internal API.
  */
 public final class CellFormatter {
-    private enum Kind { LITERAL, DIGITS, PERCENT, TEXT, DATE, AM_PM, GENERAL, CONDITION, EXPONENT }
+    /** The kind of a format code token. Internal API (the ODS number formats). */
+    public enum Kind { LITERAL, DIGITS, PERCENT, TEXT, DATE, AM_PM, GENERAL, CONDITION, EXPONENT }
 
-    private record Token(Kind kind, String value) {}
+    /**
+     * A token of a format code; {@code quoted} marks a literal in quotes or after a backslash ({@code \/} is no fraction).
+     * Internal API.
+     */
+    public record Token(Kind kind, String value, boolean quoted) {
+        Token(Kind kind, String value) {
+            this(kind, value, false);
+        }
+    }
 
     private record Fraction(long numerator, long denominator) {}
 
@@ -112,7 +121,12 @@ public final class CellFormatter {
         if (exponent >= 0) {
             return sign + scientific(value, tokens, exponent, culture);
         }
-        int slash = indexOf(tokens, Kind.LITERAL, "/");
+        int slash = -1;
+        for (int i = 0; i < tokens.size() && slash < 0; i++) {
+            if (tokens.get(i).kind() == Kind.LITERAL && tokens.get(i).value().equals("/") && !tokens.get(i).quoted()) {
+                slash = i;
+            }
+        }
         if (slash > 0 && tokens.get(slash - 1).kind() == Kind.DIGITS) {
             return sign + fraction(value, tokens, slash, culture);
         }
@@ -315,8 +329,7 @@ public final class CellFormatter {
             denominatorEnd++;
         } else {
             while (denominatorEnd < tokens.size() && tokens.get(denominatorEnd).kind() == Kind.LITERAL
-                && tokens.get(denominatorEnd).value().length() == 1 && Character.isDigit(tokens.get(denominatorEnd).value().charAt(0))
-                && tokens.get(denominatorEnd).value().charAt(0) <= '9') {
+                && !tokens.get(denominatorEnd).value().isEmpty() && tokens.get(denominatorEnd).value().chars().allMatch(c -> c >= '0' && c <= '9')) {
                 fixedDenominator.append(tokens.get(denominatorEnd).value());
                 denominatorEnd++;
             }
@@ -593,7 +606,8 @@ public final class CellFormatter {
             && index > 0 && tokens.get(index - 1).kind() == Kind.DATE && letter(tokens.get(index - 1)) == 's';
     }
 
-    private static boolean isMinute(List<Token> tokens, int index) {
+    /** An {@code m} right after an hour or right before a second is minutes. Internal API. */
+    public static boolean isMinute(List<Token> tokens, int index) {
         if (tokens.get(index).value().length() > 2) {
             return false;
         }
@@ -618,7 +632,8 @@ public final class CellFormatter {
         return Character.toLowerCase(token.value().charAt(0) == '[' ? token.value().charAt(1) : token.value().charAt(0));
     }
 
-    private static List<String> sections(String code) {
+    /** Splits a code at the semicolons outside quotes, escapes and brackets. Internal API. */
+    public static List<String> sections(String code) {
         List<String> sections = new ArrayList<>();
         int start = 0;
         for (int index = 0; index < code.length(); index++) {
@@ -644,17 +659,18 @@ public final class CellFormatter {
         return sections;
     }
 
-    private static List<Token> tokens(String section) {
+    /** The tokens of one section of a format code. Internal API. */
+    public static List<Token> tokens(String section) {
         List<Token> tokens = new ArrayList<>();
         for (int index = 0; index < section.length(); index++) {
             char character = section.charAt(index);
             if (character == '"') {
                 int close = section.indexOf('"', index + 1);
                 int end = close < 0 ? section.length() : close;
-                tokens.add(new Token(Kind.LITERAL, section.substring(index + 1, end)));
+                tokens.add(new Token(Kind.LITERAL, section.substring(index + 1, end), true));
                 index = end;
             } else if (character == '\\' && index + 1 < section.length()) {
-                tokens.add(new Token(Kind.LITERAL, String.valueOf(section.charAt(index + 1))));
+                tokens.add(new Token(Kind.LITERAL, String.valueOf(section.charAt(index + 1)), true));
                 index++;
             } else if (character == '_' && index + 1 < section.length()) {
                 // Space as wide as the next character: one space is the closest plain text.
@@ -703,6 +719,15 @@ public final class CellFormatter {
             } else if ((character == 'A' || character == 'a') && section.regionMatches(true, index, "A/P", 0, 3)) {
                 tokens.add(new Token(Kind.AM_PM, "A/P"));
                 index += 2;
+            } else if (character == '/' && index + 1 < section.length() && section.charAt(index + 1) >= '1' && section.charAt(index + 1) <= '9') {
+                // A fixed denominator (# ?/16, # ?/100) is one literal; its zeros are no digit placeholders.
+                int denominatorEnd = index + 1;
+                while (denominatorEnd + 1 < section.length() && section.charAt(denominatorEnd + 1) >= '0' && section.charAt(denominatorEnd + 1) <= '9') {
+                    denominatorEnd++;
+                }
+                tokens.add(new Token(Kind.LITERAL, "/"));
+                tokens.add(new Token(Kind.LITERAL, section.substring(index + 1, denominatorEnd + 1)));
+                index = denominatorEnd;
             } else if ((character == 'G' || character == 'g') && section.regionMatches(true, index, "General", 0, 7)) {
                 tokens.add(new Token(Kind.GENERAL, "General"));
                 index += 6;

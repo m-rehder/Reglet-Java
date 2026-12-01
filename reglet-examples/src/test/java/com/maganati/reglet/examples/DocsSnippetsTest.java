@@ -33,6 +33,7 @@ import com.maganati.reglet.facade.DocumentReader;
 import com.maganati.reglet.facade.DocumentWriter;
 import com.maganati.reglet.facade.MergeDataSource;
 import com.maganati.reglet.fonts.FontCollection;
+import com.maganati.reglet.ods.OdsWorkbookWriter;
 import com.maganati.reglet.fonts.FontFace;
 import com.maganati.reglet.pdf.HtmlOutput;
 import com.maganati.reglet.pdf.PdfCanvas;
@@ -119,6 +120,11 @@ class DocsSnippetsTest {
         sheet.cell("D1").setStyle(new CellStyle().withNumberFormat("#,##0.00").withFont(new CellFont().withBold(true)));
         try (OutputStream file = Files.newOutputStream(dir.resolve("quotation.xlsx"))) {
             new XlsxWorkbookWriter().write(workbook, file);
+        }
+
+        // reglet-ods: the same workbook for LibreOffice Calc
+        try (OutputStream file = Files.newOutputStream(dir.resolve("quotation.ods"))) {
+            new OdsWorkbookWriter().write(workbook, file);
         }
 
         try (InputStream input = Files.newInputStream(dir.resolve("report.docx"))) {

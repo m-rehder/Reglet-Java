@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.maganati</groupId>
+    <artifactId>reglet-parent</artifactId>
+    <version>0.2.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>reglet-ods</artifactId>
+  <name>Reglet ODS</name>
+  <description>ODS (OpenDocument Spreadsheet, LibreOffice Calc) workbook writer and reader for Reglet.</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.maganati</groupId>
+      <artifactId>reglet-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- Tests check the written packages against the ODF schema and read them as XLSX for comparison. -->
+    <dependency>
+      <groupId>com.maganati</groupId>
+      <artifactId>reglet-validation</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.maganati</groupId>
+      <artifactId>reglet-xlsx</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <configuration>
+          <!-- The validator and the XLSX module run on the class path in the tests and need the core internals there. -->
+          <argLine>--add-exports com.maganati.reglet.core/com.maganati.reglet.internal=ALL-UNNAMED --add-exports com.maganati.reglet.core/com.maganati.reglet.internal.xml=ALL-UNNAMED</argLine>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

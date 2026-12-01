@@ -35,6 +35,11 @@
     </dependency>
     <dependency>
       <groupId>com.maganati</groupId>
+      <artifactId>reglet-ods</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.maganati</groupId>
       <artifactId>reglet-html</artifactId>
       <version>${project.version}</version>
     </dependency>

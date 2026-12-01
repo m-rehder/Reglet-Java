@@ -2,6 +2,7 @@
 module com.maganati.reglet.mcp {
     requires com.maganati.reglet;
     requires com.maganati.reglet.xlsx;
+    requires com.maganati.reglet.ods;
     requires com.maganati.reglet.validation;
 
     exports com.maganati.reglet.mcp;

@@ -27,6 +27,8 @@ import com.maganati.reglet.odt.OdtWriteOptions;
 import com.maganati.reglet.pdf.PdfPageOperations;
 import com.maganati.reglet.validation.DocumentValidator;
 import com.maganati.reglet.validation.ValidationReport;
+import com.maganati.reglet.ods.OdsWorkbookReader;
+import com.maganati.reglet.ods.OdsWorkbookWriter;
 import com.maganati.reglet.xlsx.XlsxWorkbookReader;
 import com.maganati.reglet.xlsx.XlsxWorkbookWriter;
 import java.io.IOException;
@@ -137,7 +139,7 @@ public final class DocumentTools {
         Path input = paths.existing(path);
         Workbook workbook = guard(() -> {
             try (InputStream stream = ReaderGuard.open(input)) {
-                return new XlsxWorkbookReader().read(stream);
+                return isOds(input) ? new OdsWorkbookReader().read(stream) : new XlsxWorkbookReader().read(stream);
             }
         });
         int limit = Math.clamp(maxRows, 1, 100_000);
@@ -186,8 +188,9 @@ public final class DocumentTools {
     /** {@code create_workbook}. */
     public String createWorkbook(String outputPath, List<SheetInput> sheets, boolean header, boolean overwrite) {
         Path path = paths.writable(outputPath, overwrite);
-        if (!path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".xlsx")) {
-            throw new McpException("A workbook is written as .xlsx.");
+        boolean ods = isOds(path);
+        if (!ods && !path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".xlsx")) {
+            throw new McpException("A workbook is written as .xlsx or .ods.");
         }
         if (sheets == null || sheets.isEmpty()) {
             throw new McpException("A workbook needs at least one sheet.");
@@ -225,8 +228,14 @@ public final class DocumentTools {
                 sheet.setPageSetup(sheet.pageSetup().withRepeatRows(new SheetPageSetup.Rows(1, 1)).withFitToPagesWide(1).withFitToPagesTall(0));
             }
         }
-        WriteResult result = writeFile(path, stream -> new XlsxWorkbookWriter().write(workbook, stream));
+        WriteResult result = writeFile(path, stream -> ods
+                ? new OdsWorkbookWriter().write(workbook, stream)
+                : new XlsxWorkbookWriter().write(workbook, stream));
         return written(path, result);
+    }
+
+    private static boolean isOds(Path path) {
+        return path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".ods");
     }
 
     /** {@code merge_pdfs}. */

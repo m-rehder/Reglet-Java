@@ -74,7 +74,11 @@ class McpServerTest {
         assertTrue(sheet.contains("## Items") && sheet.contains("2\tArm\t4\t89.9\t=B2*C2") && sheet.contains("3\tNote\tn/a"), sheet);
         assertTrue(tools.validateFile("sums.xlsx").contains("XLSX: valid"));
         throwsMcp(() -> tools.createWorkbook("bad.xlsx", List.of(new SheetInput("a/b", List.of())), true, false), "not a valid sheet name");
-        throwsMcp(() -> tools.createWorkbook("bad.docx", List.of(new SheetInput("S", null)), true, false), ".xlsx");
+        throwsMcp(() -> tools.createWorkbook("bad.docx", List.of(new SheetInput("S", null)), true, false), ".xlsx or .ods");
+        tools.createWorkbook("sums.ods", List.of(new SheetInput("Items", List.of(List.of("Item", "Qty", "Price", "Total"), List.of("Arm", "4", "89.9", "=B2*C2"),
+                Arrays.asList("Note", "n/a", null, "")))), true, false);
+        assertEquals(sheet, tools.readWorkbook("sums.ods", 200), "create_workbook and read_workbook give the same for .ods as for .xlsx");
+        assertTrue(tools.validateFile("sums.ods").contains("ODS: valid"), "the ODS workbook is valid");
 
         tools.mergePdfs(List.of("report.pdf", "report.pdf"), "both.pdf", false);
         int pages = pdfPages(root.resolve("both.pdf"));
