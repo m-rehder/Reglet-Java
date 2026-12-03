@@ -1,16 +1,16 @@
-# .NET-Referenzen für `reglet-odt`
+# .NET references for `reglet-odt`
 
-Je Datei ein `Program.cs` für ein `dotnet run`-Projekt mit `ref.csproj` (verweist auf `Reglet.Odt` und `Reglet.Html`).
-Immer mit `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` laufen lassen; die Ausgaben gehören nach `reglet-odt/src/test/resources/parity/`.
+One `Program.cs` per file for a `dotnet run` project with `ref.csproj` (references `Reglet.Odt` and `Reglet.Html`).
+Always run with `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`; the output belongs in `reglet-odt/src/test/resources/parity/`.
 
-| Datei | Aufruf | Erzeugt |
+| File | Command | Produces |
 |---|---|---|
-| `writer.cs.example` | `dotnet run -- odt-sample.net.txt` | Dump des Beispieldokuments, daneben `….odt` (= `read-sample.odt`) |
-| `writer2.cs.example` | `dotnet run -- odt-sample2.net.txt` | Dump des breiten Beispiels (Optionen: `AutoHyphenation`), daneben `….odt` (= `read-sample2.odt`) |
-| `reader.cs.example` | `dotnet run -- <Ordner mit .odt>` | je Datei `<name>.net.txt`: Lesewarnungen (`!!!`), HTML, Paket nach Textänderung (`+++`), Paket nach Metadatenänderung (`###`, Teile mit `M/`) |
-| `template.cs.example` | `dotnet run -- <Ordner>` | `template.odt` und je Vorlage (`template.odt`, `lo-template.odt`) `<name>.net.txt` |
-| `crypto.cs.example` | `dotnet run -- <Ordner> make`, danach `dotnet run -- <Ordner>` | `enc-net.odt`, `signed-net.odt`, `signed-enc-net.odt`; zweiter Lauf prüft `*-java.odt` aus `reglet-odt/target/` |
+| `writer.cs.example` | `dotnet run -- odt-sample.net.txt` | dump of the sample document, next to it `….odt` (= `read-sample.odt`) |
+| `writer2.cs.example` | `dotnet run -- odt-sample2.net.txt` | dump of the broad sample (options: `AutoHyphenation`), next to it `….odt` (= `read-sample2.odt`) |
+| `reader.cs.example` | `dotnet run -- <Ordner mit .odt>` | per file `<name>.net.txt`: read warnings (`!!!`), HTML, package after a text change (`+++`), package after a metadata change (`###`, parts with `M/`) |
+| `template.cs.example` | `dotnet run -- <Ordner>` | `template.odt` and per template (`template.odt`, `lo-template.odt`) `<name>.net.txt` |
+| `crypto.cs.example` | `dotnet run -- <Ordner> make`, then `dotnet run -- <Ordner>` | `enc-net.odt`, `signed-net.odt`, `signed-enc-net.odt`; the second run checks `*-java.odt` from `reglet-odt/target/` |
 
-Die LibreOffice-Dateien (`read-lo-*.odt`, `lo-template.odt`) entstehen aus den DOCX-Testdateien mit
+The LibreOffice files (`read-lo-*.odt`, `lo-template.odt`) are made from the DOCX test files with
 `/Applications/LibreOffice.app/Contents/MacOS/soffice --headless --convert-to odt <datei>.docx`.
-Das Testzertifikat ist das aus `reglet-docx` (`cert.der`, `key.der`); `signer.pfx` für .NET wie dort beschrieben.
+The test certificate is the one from `reglet-docx` (`cert.der`, `key.der`); `signer.pfx` for .NET as described there.

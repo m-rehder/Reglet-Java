@@ -1,216 +1,216 @@
-# Java-Port von Reglet
+# Java port of Reglet
 
-Referenz: `~/Projects/Reglet` (das .NET-Original), Stand **`3b7588f`** (2026-11-27; Core gegen `d363e51`, dazu `EastAsianLatinSpacing`/`EastAsianDigitSpacing` aus `3b7588f`).
-Ziel: dieselbe Funktion und, wo es geht, byte-gleiche Ausgabe wie .NET.
+Reference: `~/Projects/Reglet` (the .NET original), at **`3b7588f`** (2026-11-27; core against `d363e51`, plus `EastAsianLatinSpacing`/`EastAsianDigitSpacing` from `3b7588f`).
+Goal: the same features and, where possible, byte-identical output to .NET.
 
-## Entscheidungen
+## Decisions
 
-- **Java 21** als Mindestversion (`maven.compiler.release=21`), gebaut und getestet mit JDK 25. Grund: Records, sealed
-  Typen und Pattern-Matching-`switch` reichen; 21 erreicht mehr Nutzer als 25.
-- **Maven**, ein Modul je .NET-Projekt: `reglet-core`, `reglet-fonts`, `reglet-docx`, `reglet-odt`, `reglet-pdf`,
-  `reglet-html`, `reglet-xlsx`, `reglet-ods`, `reglet-validation`, `reglet-hyphenation`, `reglet` (Fassade), später `reglet-mcp`.
-  Module kommen erst ins Parent-POM, wenn ihr Port beginnt.
-- **Keine Abhängigkeiten** außer JUnit 5 (nur Test). `-Xlint:all -Werror` wie `TreatWarningsAsErrors`.
-- groupId `com.maganati` (Entscheidung Maik, 2026-11-27; Domain maganati.com, vor der ersten Veröffentlichung bei Maven Central per DNS-TXT bestätigen),
-  Pakete unter `com.maganati.reglet` (Entscheidung Maik, 2026-11-27: Java-Konvention mit Domain-Präfix; kein GitHub-Name im
-  Projekt), JPMS-Modul je Maven-Modul (`com.maganati.reglet.core`, `com.maganati.reglet.fonts`, `com.maganati.reglet.xlsx` …).
-  Die POM-`url` ist `https://maganati.com`.
+- **Java 21** as the minimum version (`maven.compiler.release=21`), built and tested with JDK 25. Reason: records, sealed
+  types and pattern-matching `switch` are enough; 21 reaches more users than 25.
+- **Maven**, one module per .NET project: `reglet-core`, `reglet-fonts`, `reglet-docx`, `reglet-odt`, `reglet-pdf`,
+  `reglet-html`, `reglet-xlsx`, `reglet-ods`, `reglet-validation`, `reglet-hyphenation`, `reglet` (facade), later `reglet-mcp`.
+  Modules go into the parent POM only when their port starts.
+- **No dependencies** except JUnit 5 (test only). `-Xlint:all -Werror` like `TreatWarningsAsErrors`.
+- groupId `com.maganati` (Maik's decision, 2026-11-27; domain maganati.com, confirm via DNS TXT before the first release to Maven Central),
+  packages under `com.maganati.reglet` (Maik's decision, 2026-11-27: Java convention with a domain prefix; no GitHub name in the
+  project), one JPMS module per Maven module (`com.maganati.reglet.core`, `com.maganati.reglet.fonts`, `com.maganati.reglet.xlsx` …).
+  The POM `url` is `https://maganati.com`.
 
-## Abbildung C# → Java
+## Mapping C# → Java
 
 | C# | Java |
 |---|---|
-| `namespace Reglet` (alle Projekte) | `com.maganati.reglet` (Core, öffentlich); Format-Module eigene Pakete `com.maganati.reglet.docx`, `….pdf` … (JPMS verbietet geteilte Pakete) |
-| `internal` Typ | `public` Typ in `com.maganati.reglet.internal` (bzw. `….<modul>.internal`), per `exports … to` nur an Geschwistermodule |
-| `internal` Member eines öffentlichen Typs | package-private, wenn nur im Paket genutzt; sonst `public` mit Javadoc-Hinweis „Internal API“ |
-| `private protected` Konstruktor | package-private Konstruktor |
-| `readonly record struct` / `record` | `record` (Validierung im kompakten Konstruktor) |
-| Property `Points` | Accessor `points()` (Record) bzw. `getX()`-frei: `x()` |
+| `namespace Reglet` (all projects) | `com.maganati.reglet` (core, public); format modules have their own packages `com.maganati.reglet.docx`, `….pdf` … (JPMS forbids split packages) |
+| `internal` type | `public` type in `com.maganati.reglet.internal` (or `….<module>.internal`), exported via `exports … to` to sibling modules only |
+| `internal` member of a public type | package-private if only used in the package; otherwise `public` with the Javadoc note "Internal API" |
+| `private protected` constructor | package-private constructor |
+| `readonly record struct` / `record` | `record` (validation in the compact constructor) |
+| Property `Points` | accessor `points()` (record), or without `get`: `x()` |
 | `enum` `Points` | `POINTS` |
 | `ArgumentOutOfRangeException`/`ArgumentException` | `IllegalArgumentException` |
 | `ArgumentNullException` | `NullPointerException` (`Objects.requireNonNull`) |
 | `InvalidOperationException` | `IllegalStateException` |
-| `ToString("0.###", Invariant)` | `NetFormat.fixed(v, 3)` (15 signifikante Stellen, dann kaufmännisch, „-0“ bleibt) |
-| `ReadOnlySpan<byte>` | `byte[]` + Offset/Länge |
-| `{ get; init; }` + `with { X = v }` | **Wither** (Entscheidung Maik): Getter `x()`, Kopie `withX(v)`; Klassen mit `implements Cloneable` und privatem `copy()` über `super.clone()` |
-| C#-`record` mit init-Props (Wertgleichheit) | `final class` mit Withern **und** `equals`/`hashCode` über alle Felder |
-| `abstract class Block`/`Inline` mit `private protected` | `abstract sealed class … permits …` (Liste wächst mit dem Port; erlaubt erschöpfende `switch`) |
-| `CancellationToken` | entfällt; Abbruch über Thread-Interrupt (`Thread.interrupted()` → `CancellationException`) |
-| `IDocumentReader`/`IDocumentWriter` | `DocumentFormatReader`/`DocumentFormatWriter` (Fassade `DocumentReader`/`DocumentWriter` behält den Namen) |
-| `Task<WriteResult> WriteAsync(...)` | synchron `WriteResult write(...)` (die .NET-Writer sind ohnehin synchron) |
-| `Stream` | `InputStream`/`OutputStream` (nicht schließen); „seekable“ ≈ `FileOutputStream`/`FileInputStream`/`ByteArrayInputStream` |
-| `ZipArchive` (lesen) | eigener `internal.ZipReader` (Zentralverzeichnis, ZIP64), weil `ZipFile` eine Datei braucht |
-| `ZipArchive` (schreiben) | `java.util.zip.ZipOutputStream` (Deflate-Bytes weichen von .NET ab; verglichen werden die entpackten Teile) |
-| Regex mit Timeout | `java.util.regex` + `CharSequence`, die nach der Frist abbricht (JDK 25 kürzt klassische ReDoS-Muster ab) |
+| `ToString("0.###", Invariant)` | `NetFormat.fixed(v, 3)` (15 significant digits, then rounded half away from zero, "-0" stays) |
+| `ReadOnlySpan<byte>` | `byte[]` + offset/length |
+| `{ get; init; }` + `with { X = v }` | **Wither** (Maik's decision): getter `x()`, copy `withX(v)`; classes with `implements Cloneable` and a private `copy()` via `super.clone()` |
+| C# `record` with init props (value equality) | `final class` with withers **and** `equals`/`hashCode` over all fields |
+| `abstract class Block`/`Inline` with `private protected` | `abstract sealed class … permits …` (the list grows with the port; allows exhaustive `switch`) |
+| `CancellationToken` | dropped; cancellation via thread interrupt (`Thread.interrupted()` → `CancellationException`) |
+| `IDocumentReader`/`IDocumentWriter` | `DocumentFormatReader`/`DocumentFormatWriter` (the facade `DocumentReader`/`DocumentWriter` keeps its name) |
+| `Task<WriteResult> WriteAsync(...)` | synchronous `WriteResult write(...)` (the .NET writers are synchronous anyway) |
+| `Stream` | `InputStream`/`OutputStream` (do not close); "seekable" ≈ `FileOutputStream`/`FileInputStream`/`ByteArrayInputStream` |
+| `ZipArchive` (read) | own `internal.ZipReader` (central directory, ZIP64), because `ZipFile` needs a file |
+| `ZipArchive` (write) | `java.util.zip.ZipOutputStream` (deflate bytes differ from .NET; the unpacked parts are compared) |
+| Regex with timeout | `java.util.regex` + a `CharSequence` that aborts after the deadline (JDK 25 short-circuits classic ReDoS patterns) |
 | `DateTimeOffset` | `OffsetDateTime` |
-| `DateTime` (Zellwerte) | `LocalDateTime`; `FromOADate`/`ToOADate` → `NetDate` |
-| Pfad als `string` (`LoadFile`, `FromDirectory`) | `java.nio.file.Path` |
-| `IEnumerable` mit `break` beim Aufrufer (`EnumerateMappings`) | Besucher mit `boolean`-Rückgabe (`forEachMapping`) |
-| `TryGetTable(tag, out o, out l)` | `table(tag)` → `Table(offset, length)` oder `null` |
-| `ModelCollections.Snapshot` | `List.copyOf` (NPE bei `null`-Elementen) |
-| LINQ to XML (`XElement`, `XName`, `W + "p"`) | eigener Baum in `…internal.xml` (`XElement`, `XName`, `W.name("p")`), eigener Parser (`XmlParser`, kein DTD, Tiefenlimit) |
-| `XmlWriter` | `…internal.xml.XmlWriter`, byte-gleich zu .NET (Deklaration, `<a />`, Escaping, Namespace-Reihenfolge) |
+| `DateTime` (cell values) | `LocalDateTime`; `FromOADate`/`ToOADate` → `NetDate` |
+| Path as `string` (`LoadFile`, `FromDirectory`) | `java.nio.file.Path` |
+| `IEnumerable` with `break` in the caller (`EnumerateMappings`) | visitor with a `boolean` return (`forEachMapping`) |
+| `TryGetTable(tag, out o, out l)` | `table(tag)` → `Table(offset, length)` or `null` |
+| `ModelCollections.Snapshot` | `List.copyOf` (NPE on `null` elements) |
+| LINQ to XML (`XElement`, `XName`, `W + "p"`) | own tree in `…internal.xml` (`XElement`, `XName`, `W.name("p")`), own parser (`XmlParser`, no DTD, depth limit) |
+| `XmlWriter` | `…internal.xml.XmlWriter`, byte-identical to .NET (declaration, `<a />`, escaping, namespace order) |
 | `(string?)e.Attribute(n)` | `e.attributeValue(n)` |
 | `ToString("R")`, `XmlConvert.ToString(double)` | `NetFormat.roundTrip`, `NetFormat.xmlDouble` |
-| `bool?`, `double?`, `Length?` | `Boolean`, `Double`, `Length` (`null` = nicht gesetzt) |
-| `X509Certificate2` mit privatem Schlüssel (Signatur) | `X509Certificate` + `PrivateKey` (`DocxSignatureOptions(certificate, privateKey)`) |
-| `InvalidDataException` (Fassade, Datenquellen) | `IOException` (die Methoden lesen ohnehin und werfen `IOException`) |
-| `IReadOnlyDictionary<string,string?>` mit `OrdinalIgnoreCase` (Datenzeilen) | `TreeMap(String.CASE_INSENSITIVE_ORDER)`, unveränderlich; Reihenfolge alphabetisch statt Einfügereihenfolge (shortcut) |
+| `bool?`, `double?`, `Length?` | `Boolean`, `Double`, `Length` (`null` = not set) |
+| `X509Certificate2` with private key (signature) | `X509Certificate` + `PrivateKey` (`DocxSignatureOptions(certificate, privateKey)`) |
+| `InvalidDataException` (facade, data sources) | `IOException` (the methods read anyway and throw `IOException`) |
+| `IReadOnlyDictionary<string,string?>` with `OrdinalIgnoreCase` (data rows) | `TreeMap(String.CASE_INSENSITIVE_ORDER)`, unmodifiable; alphabetical order instead of insertion order (shortcut) |
 | `X509RevocationMode` | `boolean checkRevocation` (`NoCheck` = false, `Online` = true) |
-| `ref int nextRelationshipIndex` | `int[] next` (ein Element) |
-| `new Guid(bytes).ToString("B")`, `Guid.Parse` | `NetGuid` im DOCX-Modul (Byte-Reihenfolge wie .NET) |
+| `ref int nextRelationshipIndex` | `int[] next` (one element) |
+| `new Guid(bytes).ToString("B")`, `Guid.Parse` | `NetGuid` in the DOCX module (byte order as in .NET) |
 
-## Umbenannte Typen
+## Renamed types
 
-`IRegletError` → `RegletError`, `IDocumentReader`/`IDocumentWriter` → `DocumentFormatReader`/`DocumentFormatWriter`, `CountingStream` → `CountingOutputStream`, `CommentScan`/`RevisionScan` → `MarkScan.comments()`/`revisions()`, `BidiResult` → `BidiAlgorithm.Result`, `MathBox`/`MathGlyphs`/`MathRule`/`MathPath` → `MathLayout.Box`/`Glyphs`/`Rule`/`Path`, `ModelCollections.Snapshot` → `List.copyOf`, `Workbook[name]` → `worksheet(name)`, `DocumentTemplate.Bind(name, IEnumerable<…>)` → `bindInlines`/`bindBlocks` (Typlöschung), `TryX(out …)` → Rückgabe `null`/`Optional`, `FontCollection.Empty`/`GetFaces` → `EMPTY`/`faces`, `FontFace.GetMissingCodePoints` → `missingCodePoints`, `TrueTypeFont.GetGlyphId`/`GetAdvanceWidth` → `glyphId`/`advanceWidth`, RELAX NG `Pattern` → `RngPattern` (neben `java.util.regex.Pattern`), `FontEmbedding.Select` liefert `FontEmbedding.Selected(family, face)` statt Tupel.
+`IRegletError` → `RegletError`, `IDocumentReader`/`IDocumentWriter` → `DocumentFormatReader`/`DocumentFormatWriter`, `CountingStream` → `CountingOutputStream`, `CommentScan`/`RevisionScan` → `MarkScan.comments()`/`revisions()`, `BidiResult` → `BidiAlgorithm.Result`, `MathBox`/`MathGlyphs`/`MathRule`/`MathPath` → `MathLayout.Box`/`Glyphs`/`Rule`/`Path`, `ModelCollections.Snapshot` → `List.copyOf`, `Workbook[name]` → `worksheet(name)`, `DocumentTemplate.Bind(name, IEnumerable<…>)` → `bindInlines`/`bindBlocks` (type erasure), `TryX(out …)` → returns `null`/`Optional`, `FontCollection.Empty`/`GetFaces` → `EMPTY`/`faces`, `FontFace.GetMissingCodePoints` → `missingCodePoints`, `TrueTypeFont.GetGlyphId`/`GetAdvanceWidth` → `glyphId`/`advanceWidth`, RELAX NG `Pattern` → `RngPattern` (next to `java.util.regex.Pattern`), `FontEmbedding.Select` returns `FontEmbedding.Selected(family, face)` instead of a tuple.
 
-## Reihenfolge
+## Order
 
-1. Core (Modell, Längen, Farben, Stile, Felder, Bidi, Layout-Helfer, Spreadsheet-Modell)
+1. Core (model, lengths, colors, styles, fields, bidi, layout helpers, spreadsheet model)
 2. Fonts
 3. DOCX, ODT, HTML, XLSX
 4. PDF
-5. Validation, Hyphenation, Fassade, MCP
-6. Veröffentlichung auf Maven Central (Build vorbereitet, Anleitung in `RELEASING.md`): vorher Maik Schritt für Schritt erklären, wie er den Namensraum `com.maganati` bestätigt (Konto auf central.sonatype.com, Namespace anlegen, Prüfcode als TXT-Eintrag im DNS von maganati.com bei manitu.de), dazu GPG-Signatur und Publishing-Plugin
+5. Validation, Hyphenation, Facade, MCP
+6. Release to Maven Central (build prepared, instructions in `RELEASING.md`): first explain to Maik step by step how he confirms the namespace `com.maganati` (account on central.sonatype.com, create the namespace, verification code as a TXT record in the DNS of maganati.com at manitu.de), plus GPG signing and the publishing plugin
 
-## Stand
+## Status
 
-- [x] Gerüst, `Length`, `LengthUnit`, `Block`, `PageBreak`, `Inline`, `NetFormat`
-- [x] Core Batch 1: einfache Enums, Felder ohne Daten, `ImageCrop`, `DateField`, `TrackedChangeEnd`, `AlphabeticalIndex`, OPC-Konstanten, `CanvasBlock`
-- [x] Core Batch 2/3: Felder, Lesezeichen, Exceptions, `Color`, Rahmen, `TextRun`, `ParagraphStyle`, `CharacterStyle`, Tabstopps, `Typography`
-- [x] XML-Grundlage: `XmlWriter`, `XElement`-Baum, `XmlParser` (gegen .NET-Ausgaben getestet)
-- [x] Core Batch 4–6: Absatz, Listen, Abschnitt, Dokument, Tabellen, Bilder, Builder, Optionen, Metadaten, Formen, Formulare, OLE, Charts, Diagramme (+ Layout), Formeln (+ Layout), Barcodes, QR (gegen .NET geprüft)
-- [x] Core Batch 7–9: Stilauflösung, Layout-Helfer, Suche (Regex-Zeitlimit), OPC-Writer, `ZipReader`, `ReaderGuard`, Scans, Lesezeichen/Revisionen bearbeiten, Felder (gegen .NET), Silbentrennung, C14N (gegen .NET), Bidi (500 Fälle gegen .NET)
-- [x] Core Batch 10: Vorlagen (`DocumentTemplate`, `Template*`), Tabellenkalkulation (`Workbook`, Formeln, `CellFormatter` gegen 1448 .NET-Fälle)
-- [x] **Core vollständig** (2026-11-27)
-- [x] Fonts: `reglet-fonts` (`FontFace`, `FontCollection`, `FontMatch`, `FontEmbeddingPermission`; intern `TrueTypeFont`, `FontEmbedding`), 491 macOS-Systemschriften gegen .NET identisch
-- [x] XLSX: `reglet-xlsx` (Writer, Reader, `XlsxFormula`, `Palette`), alle 12 Paketteile der Beispielmappe byte-gleich zu .NET
-- [x] ODS: `reglet-ods` (Writer, Reader, `OdsFormula`, `OdsNumberFormat`, eigener kleiner Paketschreiber), Stand .NET `34eac9c` (2026-12-01),
-  dazu die Workbook-Änderungen bis dahin in core (`CellFormatter`: feste Nenner, Schrägstrich in Anführungszeichen) und xlsx
-  (`_xlfn.`-Präfixe, ganze Zeilen/Spalten als Verbund, ausgeblendete Zeilen). Tests: `OdsTest` (alle `OdsChecks`, die
-  LibreOffice-Fälle mit `REGLET_SOFFICE`, gegen LibreOffice 26.8 bestanden). `ReaderGuard.LoadXmlPreservingWhitespace` braucht
-  Java nicht: `ReaderGuard.loadXml` behält Leerraum schon (gegen .NET geprüft: `XDocument.Load(XmlReader)` behält ihn auch)
-- [x] HTML: `reglet-html` (Reader mit tolerantem Parser, Writer), 18 Lese-Fälle und ein Writer-Beispiel identisch zu .NET (Ausgabe und Warnungen); das seitengetreue HTML (`HtmlPagedChecks`, ADR-0039) gehört zum PDF-Modul
-- [x] DOCX: `reglet-docx` (Writer, Reader, Chart-Reader, Vorlagen mit Binder und `DocxMergeNumber`, Agile-Verschlüsselung mit MS-CFB, OPC-Signatur). Gegen .NET: Beispieldokument mit 21 Paketteilen byte-gleich; Word-artige Testdatei und Beispiel lesen sich gleich (Warnungen, HTML, Paket nach Änderung); Vorlagenfall mit 11 Teilen gleich; 1870 Zahlenbilder gleich; Verschlüsselung und Signatur über Kreuz (Java öffnet/prüft .NET-Dateien und umgekehrt). Referenzprogramme in `tools/port/dotnet-ref/docx/`
-- [x] ODT: `reglet-odt` (Writer, Reader, Chart-Reader, Vorlagen mit Binder, ODF-Verschlüsselung AES-256/PBKDF2, XML-Signatur). Gegen .NET
-  (`3e74158`, seit `3b7588f` nur PDF geändert): zwei Writer-Beispiele byte-gleich (10 und 12 Teile), vier Lese-Fälle gleich (Warnungen, HTML,
-  Paket nach Text- und Metadatenänderung; zwei davon echte LibreOffice-Dateien), zwei Vorlagen gleich (Reglet und LibreOffice),
-  Verschlüsselung und Signatur über Kreuz. Referenzprogramme in `tools/port/dotnet-ref/odt/`
-- [x] PDF: `reglet-pdf` (Layout und Writer mit Standard- und eingebetteten Schriften inkl. Shaping, SVG, Bilder, Formulare, Annotationen,
-  PDF/A-2b/3b, Verschlüsselung, PAdES-Signatur mit Zeitstempel und LTV; Reader mit Textextraktion, Struktur- und Formelerkennung;
-  seitengetreues HTML; Seitenoperationen, Rewriter, Inspektion, Dokument-Zeitstempel, Signaturprüfung). Gegen .NET (`3e74158`): drei
-  Writer-Beispiele objektgleich (65/58/43 Objekte nach Inflate), HTML gleich bis auf das Dokument-Token, fünf Lese-Fälle gleich (davon zwei
-  LibreOffice-PDFs), Seitenoperationen und Rewrite byte-gleich, Signaturen, Zeitstempel und Verschlüsselung über Kreuz. Referenzprogramme in
+- [x] Skeleton, `Length`, `LengthUnit`, `Block`, `PageBreak`, `Inline`, `NetFormat`
+- [x] Core batch 1: simple enums, fields without data, `ImageCrop`, `DateField`, `TrackedChangeEnd`, `AlphabeticalIndex`, OPC constants, `CanvasBlock`
+- [x] Core batch 2/3: fields, bookmarks, exceptions, `Color`, borders, `TextRun`, `ParagraphStyle`, `CharacterStyle`, tab stops, `Typography`
+- [x] XML foundation: `XmlWriter`, `XElement` tree, `XmlParser` (tested against .NET output)
+- [x] Core batch 4–6: paragraph, lists, section, document, tables, images, builder, options, metadata, shapes, forms, OLE, charts, diagrams (+ layout), equations (+ layout), barcodes, QR (checked against .NET)
+- [x] Core batch 7–9: style resolution, layout helpers, search (regex time limit), OPC writer, `ZipReader`, `ReaderGuard`, scans, editing bookmarks/revisions, fields (against .NET), hyphenation, C14N (against .NET), bidi (500 cases against .NET)
+- [x] Core batch 10: templates (`DocumentTemplate`, `Template*`), spreadsheets (`Workbook`, formulas, `CellFormatter` against 1448 .NET cases)
+- [x] **Core complete** (2026-11-27)
+- [x] Fonts: `reglet-fonts` (`FontFace`, `FontCollection`, `FontMatch`, `FontEmbeddingPermission`; internal `TrueTypeFont`, `FontEmbedding`), 491 macOS system fonts identical to .NET
+- [x] XLSX: `reglet-xlsx` (writer, reader, `XlsxFormula`, `Palette`), all 12 package parts of the sample workbook byte-identical to .NET
+- [x] ODS: `reglet-ods` (writer, reader, `OdsFormula`, `OdsNumberFormat`, own small package writer), at .NET `34eac9c` (2026-12-01),
+  plus the workbook changes up to then in core (`CellFormatter`: fixed denominators, slash in quotes) and xlsx
+  (`_xlfn.` prefixes, whole rows/columns as a merge, hidden rows). Tests: `OdsTest` (all `OdsChecks`, the
+  LibreOffice cases with `REGLET_SOFFICE`, passed against LibreOffice 26.8). Java does not need `ReaderGuard.LoadXmlPreservingWhitespace`:
+  `ReaderGuard.loadXml` already keeps whitespace (checked against .NET: `XDocument.Load(XmlReader)` keeps it too)
+- [x] HTML: `reglet-html` (reader with a tolerant parser, writer), 18 read cases and one writer sample identical to .NET (output and warnings); the page-faithful HTML (`HtmlPagedChecks`, ADR-0039) belongs to the PDF module
+- [x] DOCX: `reglet-docx` (writer, reader, chart reader, templates with binder and `DocxMergeNumber`, Agile encryption with MS-CFB, OPC signature). Against .NET: sample document with 21 package parts byte-identical; Word-like test file and sample read the same (warnings, HTML, package after a change); template case with 11 parts the same; 1870 number pictures the same; encryption and signature crosswise (Java opens/verifies .NET files and vice versa). Reference programs in `tools/port/dotnet-ref/docx/`
+- [x] ODT: `reglet-odt` (writer, reader, chart reader, templates with binder, ODF encryption AES-256/PBKDF2, XML signature). Against .NET
+  (`3e74158`, since `3b7588f` only PDF changed): two writer samples byte-identical (10 and 12 parts), four read cases the same (warnings, HTML,
+  package after a text and a metadata change; two of them real LibreOffice files), two templates the same (Reglet and LibreOffice),
+  encryption and signature crosswise. Reference programs in `tools/port/dotnet-ref/odt/`
+- [x] PDF: `reglet-pdf` (layout and writer with standard and embedded fonts incl. shaping, SVG, images, forms, annotations,
+  PDF/A-2b/3b, encryption, PAdES signature with timestamp and LTV; reader with text extraction, structure and equation detection;
+  page-faithful HTML; page operations, rewriter, inspection, document timestamp, signature validation). Against .NET (`3e74158`): three
+  writer samples object-identical (65/58/43 objects after inflate), HTML the same except for the document token, five read cases the same (two of them
+  LibreOffice PDFs), page operations and rewrite byte-identical, signatures, timestamps and encryption crosswise. Reference programs in
   `tools/port/dotnet-ref/pdf/`
-- [x] Validation: `reglet-validation` (`DocumentValidator`, `ValidationReport`; OOXML mit Paketprüfung, Markup Compatibility und den
-  ECMA-376-Schemas über `javax.xml.validation`, ODF mit eigenem RELAX-NG-Validator gegen ODF 1.3/1.4, PDF-Struktur). `ValidationIssue`
-  und `ValidationSeverity` liegen in core (`com.maganati.reglet`), `IssueList` in `internal`, die PDF-Prüfung als `PdfValidator`/`PdfStructure`
-  in `reglet-pdf` (braucht dessen Parser). Gegen .NET (`3e74158`): 65 Fälle der C#-`ValidationChecks` und die Paritätsdateien von DOCX, ODT
-  und PDF ergeben dieselben Berichte; bei XSD-Funden ist nur der Wortlaut anders (Xerces). Referenz in `tools/port/dotnet-ref/validation/`
-- [x] Hyphenation: `reglet-hyphenation` (`HyphenationLanguages` in `com.maganati.reglet.hyphenation`, 24 hyph-utf8-Muster als Ressourcen,
-  `THIRD-PARTY-NOTICES.md` im Modul). Alle Sprachen gegen .NET gleich (Musterzahl, Mindestlängen, Trennstellen von 25 Wörtern;
-  `tools/port/dotnet-ref/hyphenation/`). Der PDF-Fall der C#-Checks liegt als `PdfHyphenationLanguagesTest` in `reglet-pdf`
-- [x] Fassade: Modul `reglet` (JPMS `com.maganati.reglet`), Paket `com.maganati.reglet.facade` (das Paket `com.maganati.reglet` gehört core):
-  `DocumentWriter`, `DocumentReader`, `DocumentFormat` (`DOCX`…), `MailMerge.merge`, `MergeDataSource` (CSV, XML, JSON, xlsx samt
-  benanntem Bereich), `MergeJsonReader`. Tests: `MergeDataSourceChecks` vollständig, die Fassaden-Fälle von `FacadeChecks` und
-  `MailMergeChecks`; 21 Datenquellen mit Grenzfällen ergeben dieselben Zeilen und Meldungen wie .NET (`tools/port/dotnet-ref/facade/`).
-  Nachgezogen: alle Vorlagen-Fälle von `MailMergeChecks` (`MailMergeTemplatesTest`, 28) und die formatübergreifenden Fälle von
-  `FacadeChecks` (`CrossFormatTest`: Überschriften, Farben, Bildskalierung, Tabellenbreiten, Warnungen, Limits, eingebettete Schrift).
-  Dabei gefunden: `DocumentTemplate.snapshotRows`/`TemplateRegionRow` kopierten Zeilen in eine `LinkedHashMap` und verloren den
-  Vergleich ohne Groß-/Kleinschreibung (Typprüfung fand `Amount` nicht unter `amount`); jetzt `DocumentTemplate.copyRow`.
-  Abweichung bleibt: Java kopiert die Zeilen bei der Übergabe, .NET hält das Wörterbuch des Aufrufers (spätere Änderungen wirken dort)
-- [x] MCP: `reglet-mcp` (JPMS `com.maganati.reglet.mcp`), Entscheidung Maik 2026-11-28: **eigenes JSON-RPC über stdio ohne
-  Abhängigkeiten** statt MCP-Java-SDK (`Json`, `McpServer` mit initialize/ping/tools/list/tools/call), Werkzeuge wie in .NET
+- [x] Validation: `reglet-validation` (`DocumentValidator`, `ValidationReport`; OOXML with package checks, Markup Compatibility and the
+  ECMA-376 schemas via `javax.xml.validation`, ODF with an own RELAX NG validator against ODF 1.3/1.4, PDF structure). `ValidationIssue`
+  and `ValidationSeverity` live in core (`com.maganati.reglet`), `IssueList` in `internal`, the PDF check as `PdfValidator`/`PdfStructure`
+  in `reglet-pdf` (needs its parser). Against .NET (`3e74158`): 65 cases of the C# `ValidationChecks` and the parity files of DOCX, ODT
+  and PDF give the same reports; for XSD findings only the wording differs (Xerces). Reference in `tools/port/dotnet-ref/validation/`
+- [x] Hyphenation: `reglet-hyphenation` (`HyphenationLanguages` in `com.maganati.reglet.hyphenation`, 24 hyph-utf8 patterns as resources,
+  `THIRD-PARTY-NOTICES.md` in the module). All languages the same as .NET (pattern count, minimum lengths, break points of 25 words;
+  `tools/port/dotnet-ref/hyphenation/`). The PDF case of the C# checks is `PdfHyphenationLanguagesTest` in `reglet-pdf`
+- [x] Facade: module `reglet` (JPMS `com.maganati.reglet`), package `com.maganati.reglet.facade` (the package `com.maganati.reglet` belongs to core):
+  `DocumentWriter`, `DocumentReader`, `DocumentFormat` (`DOCX`…), `MailMerge.merge`, `MergeDataSource` (CSV, XML, JSON, xlsx including
+  a named range), `MergeJsonReader`. Tests: `MergeDataSourceChecks` complete, the facade cases of `FacadeChecks` and
+  `MailMergeChecks`; 21 data sources with edge cases give the same rows and messages as .NET (`tools/port/dotnet-ref/facade/`).
+  Added later: all template cases of `MailMergeChecks` (`MailMergeTemplatesTest`, 28) and the cross-format cases of
+  `FacadeChecks` (`CrossFormatTest`: headings, colors, image scaling, table widths, warnings, limits, embedded font).
+  Found on the way: `DocumentTemplate.snapshotRows`/`TemplateRegionRow` copied rows into a `LinkedHashMap` and lost the
+  case-insensitive comparison (the type check did not find `Amount` under `amount`); now `DocumentTemplate.copyRow`.
+  Remaining difference: Java copies the rows when they are passed in, .NET keeps the caller's dictionary (later changes take effect there)
+- [x] MCP: `reglet-mcp` (JPMS `com.maganati.reglet.mcp`), Maik's decision 2026-11-28: **own JSON-RPC over stdio without
+  dependencies** instead of the MCP Java SDK (`Json`, `McpServer` with initialize/ping/tools/list/tools/call), tools as in .NET
   (`DocumentTools`, `PathPolicy`, `DocumentText`, `MarkdownDocument`). Start:
   `java -p <Modulpfad> -m com.maganati.reglet.mcp/com.maganati.reglet.mcp.McpServer [--root DIR]…`. Tests: `Reglet.Mcp.Tests`
-  vollständig (die stdio-Sitzung über Pipes im Prozess, zusätzlich einmal als echter Prozess geprüft). Eingabeschemas von Hand,
-  nicht byte-gleich zum .NET-SDK; Anfragen werden der Reihe nach beantwortet, `notifications/cancelled` bricht nichts ab
-- [x] C#-Kompatibilitätstests als JUnit: Modul `reglet-compat` (nur Tests, Classpath), Zuordnung in `reglet-compat/README.md`; Stand 2026-11-28: alle 126 Dateien (ohne Program, TestRunner, GoldenPaths; FidelityChecks und VisualRegressionChecks bewusst nicht, siehe README), ohne Abweichung (Golden-Dateien zeichengleich); dabei gefunden: `CertificateChain` prüfte die Gültigkeit des Vertrauensankers nicht, `XmlParser` zählte die Tiefe um eins anders als `XmlReader.Depth` (beides behoben)
-- [x] Start von `reglet-mcp`: `tools/mcp-image.sh` baut mit `jlink` ein eigenständiges Abbild (≈ 39 MB, `reglet-mcp/target/reglet-mcp/bin/reglet-mcp`, kein installiertes Java nötig); Anleitung `reglet-mcp/README.md`. Kein Shade-/Assembly-JAR, weil diese Plugins offline nicht vorliegen und das Abbild ohnehin ohne JDK läuft
-- [x] Beispiele: Modul `reglet-examples` (nicht veröffentlicht), die 47 Beispiele von `examples/Gallery` nur gegen die öffentliche API;
-  `GalleryTest` lässt die ganze Gallery im Build laufen (jede Datei validiert und zurückgelesen). Aufruf in `reglet-examples/README.md`.
-  Dabei gefunden: der Validator lehnte `xml:space` auf dem einfach typisierten `<t>` in `sharedStrings.xml` ab (Xerces), .NET erlaubt
-  `xml:space`/`xml:lang` auf jedem Element; und `XmlParser` nahm jeden `xml:space`-Wert an, `XmlReader` nur `default`/`preserve`
-  (beides behoben, Paritätsfälle `xlsx-xmlattr-*`). `examples/LivePreview` (Blazor im Browser) nicht portiert
+  complete (the stdio session over pipes in process, also checked once as a real process). Input schemas by hand,
+  not byte-identical to the .NET SDK; requests are answered in order, `notifications/cancelled` cancels nothing
+- [x] C# compatibility tests as JUnit: module `reglet-compat` (tests only, classpath), mapping in `reglet-compat/README.md`; as of 2026-11-28: all 126 files (without Program, TestRunner, GoldenPaths; FidelityChecks and VisualRegressionChecks deliberately not, see README), without differences (golden files character-identical); found on the way: `CertificateChain` did not check the validity of the trust anchor, `XmlParser` counted the depth one off from `XmlReader.Depth` (both fixed)
+- [x] Starting `reglet-mcp`: `tools/mcp-image.sh` builds a standalone image with `jlink` (≈ 39 MB, `reglet-mcp/target/reglet-mcp/bin/reglet-mcp`, no installed Java needed); instructions in `reglet-mcp/README.md`. No shade/assembly JAR, because these plugins are not available offline and the image runs without a JDK anyway
+- [x] Examples: module `reglet-examples` (not published), the 47 examples of `examples/Gallery` against the public API only;
+  `GalleryTest` runs the whole gallery in the build (every file validated and read back). Usage in `reglet-examples/README.md`.
+  Found on the way: the validator rejected `xml:space` on the simple-typed `<t>` in `sharedStrings.xml` (Xerces), .NET allows
+  `xml:space`/`xml:lang` on every element; and `XmlParser` accepted any `xml:space` value, `XmlReader` only `default`/`preserve`
+  (both fixed, parity cases `xlsx-xmlattr-*`). `examples/LivePreview` (Blazor in the browser) not ported
 
-## Werkzeuge (`tools/port/`)
+## Tools (`tools/port/`)
 
-- [x] Doku: `README.md`, `llms.txt`, `docs/guide.md`, `docs/examples.md` neu für Java geschrieben; `docs/feature-matrix.md`, `units.md`,
-  `fields.md`, `hardening.md` aus .NET übernommen, Bezeichner gegen die Java-API umgesetzt (Abbruch, temporäre Dateien und Ausgabestreams
-  an Java angepasst). Jeder Codeblock in README und Guide steht wörtlich in `DocsSnippetsTest` (reglet-examples), der ihn ausführt und
-  prüft, dass die Doku ihn unverändert enthält. Nicht übernommen: ADRs (Verweise nennen die
-  ADR-Nummer der .NET-Version), `aot-trimming.md`, `packaging.md`, `versioning.md`, `performance.md`, `release-notes.md`,
+- [x] Docs: `README.md`, `llms.txt`, `docs/guide.md`, `docs/examples.md` rewritten for Java; `docs/feature-matrix.md`, `units.md`,
+  `fields.md`, `hardening.md` taken from .NET, identifiers converted to the Java API (cancellation, temporary files and output streams
+  adapted to Java). Every code block in README and guide appears verbatim in `DocsSnippetsTest` (reglet-examples), which runs it and
+  checks that the docs contain it unchanged. Not taken over: ADRs (references give the
+  ADR number of the .NET version), `aot-trimming.md`, `packaging.md`, `versioning.md`, `performance.md`, `release-notes.md`,
   `visual-regression.md`, `scope.md`, `build.md`, CONTRIBUTING, SECURITY
-- [x] API-Referenz: `docs/api-reference.md`, erzeugt vom Doclet `ApiReference` (reglet-examples, Test-Code, nur `jdk.javadoc`) über
-  die unqualifiziert exportierten Pakete der elf Bibliotheksmodule; `ApiReferenceTest` lässt Javadoc laufen und schlägt fehl, wenn
-  die Datei veraltet ist (neu schreiben mit `-Dapi.write=true`, Befehl im Kopf der Datei). Wie .NET: eine Zeile je Konstruktor, Feld
-  und Methode mit Signatur und erstem Absatz der Doku; Record-Komponenten stehen in der Deklaration
-- `gen.py SPEC.py`: erzeugt Wither-Klassen aus einer kompakten Spezifikation (`SPECS = [dict(name=…, fields=[(Typ, name, Doku, Default, Check, Assign, nonnull)], …)]`, Beispiele in der Git-Historie der generierten Klassen). Pfad `BASE` zeigt auf `reglet-core`; für andere Module anpassen.
-- `permits.py`: schreibt die `permits`-Listen von `Block` und `Inline` neu; nach jedem neuen Block-/Inline-Typ ausführen.
-- `dotnet-ref/`: `ref.csproj` mit `ProjectReference` auf `$(REGLET_REFERENCE)/src/Reglet.Core` (Umgebungsvariable auf das .NET-Checkout setzen, z. B. `export REGLET_REFERENCE=~/Projects/Reglet`); `Program.cs.example` zeigt Reflection auf interne Typen und `ReadOnlySpan`-Delegates. Ins Scratchpad kopieren, `Program.cs` anpassen, `dotnet run -- out.txt`.
+- [x] API reference: `docs/api-reference.md`, generated by the doclet `ApiReference` (reglet-examples, test code, only `jdk.javadoc`) over
+  the unqualified exported packages of the eleven library modules; `ApiReferenceTest` runs Javadoc and fails if
+  the file is out of date (rewrite with `-Dapi.write=true`, command in the file header). As in .NET: one line per constructor, field
+  and method with signature and the first paragraph of the docs; record components are in the declaration
+- `gen.py SPEC.py`: generates wither classes from a compact specification (`SPECS = [dict(name=…, fields=[(Typ, name, Doku, Default, Check, Assign, nonnull)], …)]`, examples in the Git history of the generated classes). The path `BASE` points to `reglet-core`; adjust it for other modules.
+- `permits.py`: rewrites the `permits` lists of `Block` and `Inline`; run it after every new block/inline type.
+- `dotnet-ref/`: `ref.csproj` with `ProjectReference` to `$(REGLET_REFERENCE)/src/Reglet.Core` (set the environment variable to the .NET checkout, e.g. `export REGLET_REFERENCE=~/Projects/Reglet`); `Program.cs.example` shows reflection on internal types and `ReadOnlySpan` delegates. Copy it to the scratchpad, adjust `Program.cs`, `dotnet run -- out.txt`.
 
-## Stolperfallen
+## Pitfalls
 
-- `ZipEntry.setTimeLocal(1980-01-01T00:00)` trifft die JDK-Marke „vor 1980“ und schreibt dann ein UT-Extrafeld in jeden Eintrag
-  (ODF verbietet das beim `mimetype`; .NET schreibt keins). Alle Writer nehmen `internal.ZipTimestamp.FIXED` (00:00:02).
-  Die Paritätstests vergleichen entpackte Teile und sahen das nicht; `DocumentWriterTest.writesZipEntriesWithoutExtraFields` prüft es.
-- Die .NET-Referenzdateien sind in Berlin entstanden; ein Datum ohne Offset liest .NET wie Java als Ortszeit. Surefire setzt
-  deshalb `TZ=Europe/Berlin` (sonst schlägt `OdtReaderTest` auf einem UTC-Rechner fehl).
-- Linux-Build geprüft auf ava (Ubuntu 26.04, x86_64): JDK 25 und Maven 3.9.16 unter `~/opt`, Repo per `rsync` nach
-  `~/Reglet_Java`; `JAVA_HOME=~/opt/jdk-25 MAVEN_OPTS=-Xmx512m ~/opt/maven/bin/mvn -B test -DargLine=-Xmx1536m` (wenig freier
-  RAM wegen Strata).
+- `ZipEntry.setTimeLocal(1980-01-01T00:00)` hits the JDK's "before 1980" mark and then writes a UT extra field into every entry
+  (ODF forbids that for `mimetype`; .NET writes none). All writers use `internal.ZipTimestamp.FIXED` (00:00:02).
+  The parity tests compare unpacked parts and did not see this; `DocumentWriterTest.writesZipEntriesWithoutExtraFields` checks it.
+- The .NET reference files were made in Berlin; a date without an offset is read as local time by .NET and Java alike. Surefire therefore
+  sets `TZ=Europe/Berlin` (otherwise `OdtReaderTest` fails on a UTC machine).
+- Linux build checked on ava (Ubuntu 26.04, x86_64): JDK 25 and Maven 3.9.16 under `~/opt`, repo copied with `rsync` to
+  `~/Reglet_Java`; `JAVA_HOME=~/opt/jdk-25 MAVEN_OPTS=-Xmx512m ~/opt/maven/bin/mvn -B test -DargLine=-Xmx1536m` (little free
+  RAM because of Strata).
 
-- Testabhängigkeiten liegen im Classpath (unbenanntes Modul) und dürfen nicht auf `exports … to`-Pakete zugreifen: ein Test, der
-  `reglet-pdf` aus einem anderen Modul aufruft, scheitert mit `IllegalAccessError`. Solche Tests ins benutzende Modul legen
-  (z. B. `PdfHyphenationLanguagesTest` in `reglet-pdf` mit `reglet-hyphenation` als Testabhängigkeit).
+- Test dependencies are on the classpath (unnamed module) and must not access `exports … to` packages: a test that
+  calls `reglet-pdf` from another module fails with `IllegalAccessError`. Put such tests into the using module
+  (e.g. `PdfHyphenationLanguagesTest` in `reglet-pdf` with `reglet-hyphenation` as a test dependency).
 
-- .NET rundet `double` bei benutzerdefinierten Formaten erst auf 15 signifikante Stellen (`1.0005` → `"1.001"`,
-  `2.675` → `"2.68"`); `DecimalFormat` rundet den exakten Wert. Deshalb `NetFormat`. Referenzwerte mit `dotnet run`
-  erzeugen (dotnet 10 ist installiert).
-- `XDocument.Load(XmlReader)` behält Leerraum, `XElement.Parse(string)` verwirft ihn (`<b> </b>` → `<b></b>`, nicht `<b />`).
-  Deshalb `XmlParser.parse(…, preserveWhitespace, …)` und das Flag „leerer Inhalt“ im `XElement`.
-- `ReaderGuard.MaxXmlDepth` prüft `XmlReader.Depth`: die Wurzel hat Tiefe 0, Text, Leerraum, Kommentare, CDATA und PIs liegen eine Ebene
-  unter ihrem Element. 1025 leere Ebenen gehen, 1025 mit Text nicht (`XTreeTest.limitsDepthLikeXmlReader`, mit .NET 10 gemessen).
-- `XElement.toString()` ist immer unformatiert; .NET rückt bei `ToString()` ohne Option ein (shortcut im Code).
-- .NET-Referenzprogramme immer mit `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` laufen lassen: `$"{x:R}"` formatiert sonst in der
-  Systemkultur (de-DE → `42,519…`) und die Referenz ist falsch.
-- `Math.Round(x, n)` rundet in .NET kaufmännisch zur geraden Ziffer (`NetMath.round`), nicht wie `Math.round`.
-- `DoubleStream.sum()` summiert kompensiert (Kahan) und weicht von .NETs `Sum()` ab → Summen als einfache Schleife.
-- Parität mit internen .NET-Typen: per Reflection aus einem kleinen `dotnet run`-Projekt (Scratchpad `ref/`, `ProjectReference` auf `~/Projects/Reglet/src/Reglet.Core`); `ReadOnlySpan`-Methoden über `Delegate.CreateDelegate`. Referenzdateien liegen unter `reglet-core/src/test/resources/parity/`.
-- Monats- und Tagesnamen: .NET nimmt die eigenständige CLDR-Form („Dez“), `DateFormatSymbols` die Formatform („Dez.“) → `DateTimeFormatter` mit `LLL`/`LLLL`/`ccc`/`cccc`.
-- .NET-Kulturdaten (ICU) für Referenzen nur ohne `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT` erzeugen; Zahlen dann per `ToString("R", InvariantCulture)` ausgeben.
-- `FontCollection.families()` ist case-insensitiv sortiert (`TreeMap(CASE_INSENSITIVE_ORDER)`), .NET gibt die Einfügereihenfolge des Dictionarys zurück; intern liest niemand die Reihenfolge.
-- Qualifizierte `exports … to` auf ein Modul, das es (noch) nicht gibt, sind eine javac-Warnung (Lint `module`); deshalb `-Xlint:…,-module`. Jedes neue Format-Modul in die `exports … to`-Listen von `reglet-core` (und bei Bedarf `reglet-fonts`) eintragen.
-- `WebUtility.HtmlEncode` kodiert mehr als nötig: `'` als `&#39;`, U+00A0–U+00FF und Zeichen außerhalb der BMP als numerische Referenz, ein einzelnes Surrogat wird U+FFFD → `NetText.htmlEncode` (HTML-Writer und seitengetreues HTML).
-- Im .NET-HTML-Reader fängt `catch (ArgumentException)` um Tabelle und Bild auch die `DocumentValidationException` des Blocklimits (sie erbt von `ArgumentException`); das Limit wird dort zur Warnung. Im Port bewusst gleich gelassen (Parität), Kommentar im Code.
-- Ein Modultest, der ein Geschwistermodul nur im Test braucht (DOCX-Test rendert mit dem HTML-Writer), läuft auf dem Klassenpfad: Surefire-`argLine` mit `--add-exports com.maganati.reglet.core/com.maganati.reglet.internal=ALL-UNNAMED`. `mvn -pl <modul>` ohne `-am` findet die Geschwister offline nicht.
-- .NET-Regex mit wiederholter benannter Gruppe (`(?:…(?<format>…)…)*`, ausgewertet über `Groups["format"].Captures`) gibt es in Java nicht; doppelte Gruppennamen auch nicht. Lösung: Kopf matchen, dann die Schalter einzeln mit `\G`-verankertem Muster ab `matcher.find(position)` einsammeln (`DocxTemplateBinder.parseMergeField`).
-- .NET-`decimal.ToString("#,##0.00")` rundet halb weg von null und schreibt bei auf null gerundeten negativen Werten kein Minus; `DocxMergeNumber.formatDecimal` bildet das für `0 # . ,` nach (Komma vor dem Dezimalpunkt skaliert um 1000).
-- `X509Certificate2` mit Schlüssel → Java braucht Zertifikat und `PrivateKey` getrennt (PKCS#8 per `KeyFactory`).
-- Java-`PBEKeySpec` nimmt nur Zeichen; ODF leitet den Schlüssel aus einem binären SHA-256-Startschlüssel ab → PBKDF2-HMAC-SHA1 selbst mit `Mac` (`OdtEncryption.pbkdf2Sha1`).
-- `XDocument.Load(XmlReader)` behält Leerraum vor und nach dem Wurzelelement als Textknoten des Dokuments und schreibt ihn wieder (LibreOffice-Manifest: `?>\n<manifest…`); `XmlParser` mit `preserveWhitespace` tut das jetzt auch.
-- Gemischter Ternary mit `double`- und `null`-Zweig (`a ? x.points() + y : b ? x.points() : null`) entpackt `null` → NPE; Zweige ausschreiben.
-- In ODT-Text steht jedes Leerzeichen als `<text:s/>`; ein Textersatz über zwei Wörter (Manipulationstest der Signatur) findet daher nichts.
-- C#-`record` mit `with` kopiert auch private Felder (Budgets, Listen) per Referenz → im Port `ReadContext.copy()` über `clone()`, die veränderlichen Teile bleiben geteilt.
-- Hilfsklassen, die aus einer anderen Datei benutzt werden, brauchen in Java eine eigene Datei (Lint `auxiliaryclass`).
-- `Deflater` (Java) und zlib (.NET) erzeugen verschiedene Bytes; PDF-Vergleiche deshalb nach Inflate (`PdfDump`), und alles, was über die PDF-Bytes hasht (Token im seitengetreuen HTML), weicht ab.
-- C#-`switch` über ein `null`-Enum fällt in `default`, Java wirft NPE → `case null, default ->`.
-- C#-Records mit `double`-Feldern vergleichen mit `==`; Java-Records mit `Double.compare` (`-0.0 != 0.0`, `NaN == NaN`) → eigener Vergleich, wo es zählt (`SvgConverter.Matrix.sameAs`).
-- .NET-Bug, im Port gleich gelassen: verschachteltes `<svg preserveAspectRatio="none">` wirft in .NET `ArgumentOutOfRangeException` (`align[5..8]`).
-- `System.Xml.Schema` gibt es in Java nicht; `javax.xml.validation` (Xerces im JDK) übersetzt die ECMA-376-Schemas, braucht aber ein
-  eigenes Schema für den `xml:`-Namensraum (in .NET eingebaut; `schemas/xml.xsd`) und `Locale.ROOT` für englische Meldungen
-  (`http://apache.org/xml/properties/locale`). Gefüttert wird per SAX aus dem `XElement`-Baum (Zeile aus einem `LocatorImpl`).
-  Xerces meldet einen falschen Wert doppelt (Facette, dann Attribut/Element) und prüft den Inhalt eines unzulässigen Kindes weiter;
-  .NET meldet beides einmal → `OoxmlSchemas.Feed` fasst zusammen und schweigt im Teilbaum eines `cvc-complex-type.2.4.a/d`.
-- .NET-Klone (`XNode` an neuen Eltern) verlieren die Zeileninfo, `XElement(XElement)` im Port behält sie → `MarkupCompatibility`
-  markiert die aus `mc:Choice`/`mc:Fallback` übernommenen Kopien (`Copied`), `PackageXml.line` gibt für sie null.
-- XSD-Zeichenklassen-Subtraktion `[\i-[:]]` (ODF-Schema) kann .NET-Regex direkt, Java braucht `[…&&[^:]]` (`Datatype.pattern`).
-- `XmlParser` meldete drei Fehler anders als .NET: nicht geschlossener Attributwert („There is an unclosed literal string.“),
-  Dateiende im Namen („Unexpected end of file while parsing Name has occurred.“), nicht deklariertes Präfix an der Position des Namens.
-- `Files.newOutputStream`/`newInputStream` liefern Channel-Streams, kein `FileOutputStream`/`FileInputStream`; die Writer puffern
-  sie dann komplett, die Reader geben ihnen die 256-MiB-Grenze. Pfade deshalb über `WriterOutput.create`/`ReaderGuard.open` öffnen.
-- `ConcurrentHashMap` als Intern-Tabelle (`XNamespace`/`XName`) wächst mit jedem fremden Namen; .NET hält sie schwach →
-  `WeakInterner` (Audit 2026-11-28).
-- Audit 2026-11-28, Abweichung von .NET: `PathPolicy` (MCP) löst den vorhandenen Pfadteil mit `toRealPath()` auf und folgt einem
-  Link-Ziel als Ganzes erneut; der C#-Code folgt nur dem letzten Glied und vergleicht unter macOS ohne Groß-/Kleinschreibung,
-  so führte eine Link-Kette (`a → sub/x`, `sub → ../außen`) aus der Wurzel. In C# behoben mit `adbb064`.
+- For custom formats .NET first rounds a `double` to 15 significant digits (`1.0005` → `"1.001"`,
+  `2.675` → `"2.68"`); `DecimalFormat` rounds the exact value. Hence `NetFormat`. Generate reference values with `dotnet run`
+  (dotnet 10 is installed).
+- `XDocument.Load(XmlReader)` keeps whitespace, `XElement.Parse(string)` drops it (`<b> </b>` → `<b></b>`, not `<b />`).
+  Hence `XmlParser.parse(…, preserveWhitespace, …)` and the "empty content" flag in `XElement`.
+- `ReaderGuard.MaxXmlDepth` checks `XmlReader.Depth`: the root has depth 0, text, whitespace, comments, CDATA and PIs are one level
+  below their element. 1025 empty levels pass, 1025 with text do not (`XTreeTest.limitsDepthLikeXmlReader`, measured with .NET 10).
+- `XElement.toString()` is always unformatted; .NET indents on `ToString()` without an option (shortcut in the code).
+- Always run .NET reference programs with `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`: otherwise `$"{x:R}"` formats in the
+  system culture (de-DE → `42,519…`) and the reference is wrong.
+- In .NET `Math.Round(x, n)` rounds half to even (`NetMath.round`), unlike `Math.round`.
+- `DoubleStream.sum()` sums with compensation (Kahan) and differs from .NET's `Sum()` → sums as a plain loop.
+- Parity with internal .NET types: via reflection from a small `dotnet run` project (scratchpad `ref/`, `ProjectReference` to `~/Projects/Reglet/src/Reglet.Core`); `ReadOnlySpan` methods via `Delegate.CreateDelegate`. Reference files are under `reglet-core/src/test/resources/parity/`.
+- Month and day names: .NET uses the stand-alone CLDR form ("Dez"), `DateFormatSymbols` the format form ("Dez.") → `DateTimeFormatter` with `LLL`/`LLLL`/`ccc`/`cccc`.
+- Generate .NET culture data (ICU) for references only without `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT`; then print numbers with `ToString("R", InvariantCulture)`.
+- `FontCollection.families()` is sorted case-insensitively (`TreeMap(CASE_INSENSITIVE_ORDER)`), .NET returns the insertion order of the dictionary; internally nobody reads the order.
+- Qualified `exports … to` a module that does not exist (yet) is a javac warning (lint `module`); hence `-Xlint:…,-module`. Add every new format module to the `exports … to` lists of `reglet-core` (and `reglet-fonts` if needed).
+- `WebUtility.HtmlEncode` encodes more than needed: `'` as `&#39;`, U+00A0–U+00FF and characters outside the BMP as numeric references, a lone surrogate becomes U+FFFD → `NetText.htmlEncode` (HTML writer and page-faithful HTML).
+- In the .NET HTML reader, `catch (ArgumentException)` around table and image also catches the `DocumentValidationException` of the block limit (it inherits from `ArgumentException`); the limit becomes a warning there. Deliberately kept the same in the port (parity), comment in the code.
+- A module test that needs a sibling module only in tests (a DOCX test renders with the HTML writer) runs on the classpath: Surefire `argLine` with `--add-exports com.maganati.reglet.core/com.maganati.reglet.internal=ALL-UNNAMED`. `mvn -pl <modul>` without `-am` does not find the siblings offline.
+- .NET regex with a repeated named group (`(?:…(?<format>…)…)*`, evaluated via `Groups["format"].Captures`) does not exist in Java; neither do duplicate group names. Solution: match the head, then collect the switches one by one with a `\G`-anchored pattern from `matcher.find(position)` (`DocxTemplateBinder.parseMergeField`).
+- .NET `decimal.ToString("#,##0.00")` rounds half away from zero and writes no minus for negative values rounded to zero; `DocxMergeNumber.formatDecimal` reproduces this for `0 # . ,` (a comma before the decimal point scales by 1000).
+- `X509Certificate2` with a key → Java needs the certificate and the `PrivateKey` separately (PKCS#8 via `KeyFactory`).
+- Java's `PBEKeySpec` takes only characters; ODF derives the key from a binary SHA-256 start key → PBKDF2-HMAC-SHA1 done by hand with `Mac` (`OdtEncryption.pbkdf2Sha1`).
+- `XDocument.Load(XmlReader)` keeps whitespace before and after the root element as text nodes of the document and writes it back (LibreOffice manifest: `?>\n<manifest…`); `XmlParser` with `preserveWhitespace` now does the same.
+- A mixed ternary with a `double` and a `null` branch (`a ? x.points() + y : b ? x.points() : null`) unboxes `null` → NPE; write the branches out.
+- In ODT text every space is a `<text:s/>`; a text replacement across two words (the signature tampering test) therefore finds nothing.
+- C# `record` with `with` also copies private fields (budgets, lists) by reference → in the port `ReadContext.copy()` via `clone()`, the mutable parts stay shared.
+- Helper classes used from another file need their own file in Java (lint `auxiliaryclass`).
+- `Deflater` (Java) and zlib (.NET) produce different bytes; PDF comparisons therefore after inflate (`PdfDump`), and everything that hashes over the PDF bytes (the token in the page-faithful HTML) differs.
+- A C# `switch` over a `null` enum falls into `default`, Java throws an NPE → `case null, default ->`.
+- C# records with `double` fields compare with `==`; Java records with `Double.compare` (`-0.0 != 0.0`, `NaN == NaN`) → own comparison where it matters (`SvgConverter.Matrix.sameAs`).
+- .NET bug, kept the same in the port: a nested `<svg preserveAspectRatio="none">` throws `ArgumentOutOfRangeException` in .NET (`align[5..8]`).
+- `System.Xml.Schema` does not exist in Java; `javax.xml.validation` (Xerces in the JDK) compiles the ECMA-376 schemas, but needs an
+  own schema for the `xml:` namespace (built into .NET; `schemas/xml.xsd`) and `Locale.ROOT` for English messages
+  (`http://apache.org/xml/properties/locale`). It is fed via SAX from the `XElement` tree (line from a `LocatorImpl`).
+  Xerces reports a wrong value twice (facet, then attribute/element) and keeps checking the content of a disallowed child;
+  .NET reports both once → `OoxmlSchemas.Feed` merges them and stays silent in the subtree of a `cvc-complex-type.2.4.a/d`.
+- .NET clones (`XNode` under a new parent) lose the line info, `XElement(XElement)` in the port keeps it → `MarkupCompatibility`
+  marks the copies taken from `mc:Choice`/`mc:Fallback` (`Copied`), `PackageXml.line` returns null for them.
+- XSD character class subtraction `[\i-[:]]` (ODF schema) works directly in .NET regex, Java needs `[…&&[^:]]` (`Datatype.pattern`).
+- `XmlParser` reported three errors differently from .NET: an unclosed attribute value ("There is an unclosed literal string."),
+  end of file in a name ("Unexpected end of file while parsing Name has occurred."), an undeclared prefix at the position of the name.
+- `Files.newOutputStream`/`newInputStream` return channel streams, not `FileOutputStream`/`FileInputStream`; the writers then buffer
+  them completely, the readers give them the 256 MiB limit. Therefore open paths via `WriterOutput.create`/`ReaderGuard.open`.
+- `ConcurrentHashMap` as an intern table (`XNamespace`/`XName`) grows with every foreign name; .NET holds it weakly →
+  `WeakInterner` (audit 2026-11-28).
+- Audit 2026-11-28, difference from .NET: `PathPolicy` (MCP) resolves the existing part of the path with `toRealPath()` and follows a
+  link target again as a whole; the C# code followed only the last link and compared case-insensitively on macOS,
+  so a link chain (`a → sub/x`, `sub → ../außen`) led out of the root. Fixed in C# with `adbb064`.

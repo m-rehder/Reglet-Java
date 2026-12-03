@@ -1,4 +1,4 @@
-Referenz für `HtmlTest.readsAndWritesAsDotNet`: ins Scratchpad kopieren, `Program.cs.example` → `Program.cs`, dann
+Reference for `HtmlTest.readsAndWritesAsDotNet`: copy to the scratchpad, `Program.cs.example` → `Program.cs`, then
 `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 REGLET_REFERENCE=~/Projects/Reglet dotnet run -- …/parity/html-cases.txt cases.net.txt`.
-Das Programm schreibt nur die Fälle; den Abschnitt `### sample` aus dem alten `html-cases.net.txt` dahinter hängen.
-Die Dateien binär zusammenfügen (Fall 9 enthält `\r`, Pythons Textmodus macht daraus `\n`).
+The program writes only the cases; append the `### sample` section from the old `html-cases.net.txt` after them.
+Join the files in binary mode (case 9 contains `\r`, Python's text mode turns it into `\n`).

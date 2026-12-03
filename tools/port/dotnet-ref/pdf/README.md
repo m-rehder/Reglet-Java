@@ -1,20 +1,20 @@
-# .NET-Referenzen für `reglet-pdf`
+# .NET references for `reglet-pdf`
 
-Je Datei ein `Program.cs` für ein `dotnet run`-Projekt mit `ref.csproj` (verweist auf `Reglet.Pdf`, `Reglet.Html` und
-`System.Security.Cryptography.Pkcs` für die Test-TSA). Immer mit `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1` laufen lassen;
-die Ausgaben gehören nach `reglet-pdf/src/test/resources/parity/` (im Folgenden `<parity>`).
+One `Program.cs` per file for a `dotnet run` project with `ref.csproj` (references `Reglet.Pdf`, `Reglet.Html` and
+`System.Security.Cryptography.Pkcs` for the test TSA). Always run with `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`;
+the output belongs in `reglet-pdf/src/test/resources/parity/` (below called `<parity>`).
 
-| Datei | Aufruf | Erzeugt |
+| File | Command | Produces |
 |---|---|---|
-| `writer.cs.example` | `dotnet run -- <parity>/pdf-sample.net.pdf` | Beispiel-PDF, Warnungen, seitengetreues HTML (`….html`, `….html.warnings.txt`) |
-| `writer2.cs.example` | `dotnet run -- <parity>/pdf-fonts.net.pdf` | eingebettete macOS-Schriften, PDF/A-2b, Annotationen; HTML als Fragment mit Präfix `x-` |
-| `svg.cs.example` | `dotnet run -- <parity>/pdf-svg.net.pdf` | SVG-Bilder (`sample.svg`) |
-| `reader.cs.example` | `dotnet run -- <parity>` | je `*.pdf` `<name>.net.txt`: Warnungen und HTML ohne (`!!!`) und mit Struktur- und Formelerkennung (`???`), Seitentexte, Annotationen (`@@@`), Metadaten |
-| `ops.cs.example` | `dotnet run -- <parity>` | `ops-*.net.pdf` (Auszug, Zusammenführen, Rewrite) und `ops-inspect.net.txt` |
-| `crypto.cs.example` | `dotnet run -- <parity> <pfx-Ordner> make`, danach `dotnet run -- <parity> <pfx-Ordner> reglet-pdf/target` | `signed-net.pdf`, `signed-pades-net.pdf` (Zeitstempel, LTV), `timestamp-net.pdf`, `enc-net.pdf`; Konsolenausgabe = `crypto.net.txt`; zweiter Lauf prüft die `*-java.pdf` aus `PdfCryptoTest` |
+| `writer.cs.example` | `dotnet run -- <parity>/pdf-sample.net.pdf` | sample PDF, warnings, page-faithful HTML (`….html`, `….html.warnings.txt`) |
+| `writer2.cs.example` | `dotnet run -- <parity>/pdf-fonts.net.pdf` | embedded macOS fonts, PDF/A-2b, annotations; HTML as a fragment with prefix `x-` |
+| `svg.cs.example` | `dotnet run -- <parity>/pdf-svg.net.pdf` | SVG images (`sample.svg`) |
+| `reader.cs.example` | `dotnet run -- <parity>` | per `*.pdf` `<name>.net.txt`: warnings and HTML without (`!!!`) and with structure and equation detection (`???`), page texts, annotations (`@@@`), metadata |
+| `ops.cs.example` | `dotnet run -- <parity>` | `ops-*.net.pdf` (extract, merge, rewrite) and `ops-inspect.net.txt` |
+| `crypto.cs.example` | `dotnet run -- <parity> <pfx-Ordner> make`, then `dotnet run -- <parity> <pfx-Ordner> reglet-pdf/target` | `signed-net.pdf`, `signed-pades-net.pdf` (timestamp, LTV), `timestamp-net.pdf`, `enc-net.pdf`; console output = `crypto.net.txt`; the second run checks the `*-java.pdf` from `PdfCryptoTest` |
 
-`read-lo-*.pdf` entstehen aus den ODT-Testdateien mit `/Applications/LibreOffice.app/Contents/MacOS/soffice --headless --convert-to pdf <datei>.odt`.
-Das Testzertifikat ist das aus `reglet-docx` (`cert.der`, `key.der`, gültig ab 2026-11-27 20:28 UTC; die Test-TSA stempelt deshalb
-2026-11-28T12:00Z). `signer.pfx` für .NET: `openssl x509 -inform der -in cert.der -out cert.pem`, `openssl pkey -inform der -in key.der -out key.pem`,
+`read-lo-*.pdf` are made from the ODT test files with `/Applications/LibreOffice.app/Contents/MacOS/soffice --headless --convert-to pdf <datei>.odt`.
+The test certificate is the one from `reglet-docx` (`cert.der`, `key.der`, valid from 2026-11-27 20:28 UTC; the test TSA therefore stamps
+2026-11-28T12:00Z). `signer.pfx` for .NET: `openssl x509 -inform der -in cert.der -out cert.pem`, `openssl pkey -inform der -in key.der -out key.pem`,
 `openssl pkcs12 -export -in cert.pem -inkey key.pem -out signer.pfx -passout pass:test`.
-Das seitengetreue HTML ist bis auf das Dokument-Token (SHA-256 über die PDF-Bytes) gleich: Javas `Deflater` komprimiert anders als zlib in .NET.
+The page-faithful HTML is the same except for the document token (SHA-256 over the PDF bytes): Java's `Deflater` compresses differently from zlib in .NET.
