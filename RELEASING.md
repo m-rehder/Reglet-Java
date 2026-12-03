@@ -89,4 +89,4 @@ The build signs everything and uploads the bundle. Because `autoPublish` is off,
 `-javadoc.jar`, `.pom` and `.asc` signatures, plus the parent POM) and press **Publish**. After about 15–30 minutes it is on Maven Central; the
 search on <https://central.sonatype.com> often shows it only later.
 
-Then set the version to the next one again (`0.2.0-SNAPSHOT`).
+Then set the version to the next one again (e.g. `0.3.0-SNAPSHOT`).
