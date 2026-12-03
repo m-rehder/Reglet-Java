@@ -19,6 +19,7 @@ public abstract sealed class Block permits
         ListBlock,
         PageBreak,
         Paragraph,
+        PositionedArea,
         TableBlock,
         TableOfContents,
         TableOfFigures {

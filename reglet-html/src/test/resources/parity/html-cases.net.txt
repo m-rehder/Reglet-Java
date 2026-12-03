@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8">
 <title>Title</title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <h1>Head</h1>
@@ -28,7 +28,7 @@
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p style="text-align:center;"><span style="color:#ff0000;font-size:14pt;">Rot</span></p>
@@ -40,7 +40,7 @@
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p>a &amp; b &lt; AB &#228; € &amp;bogus; &amp;#xD800; &amp;#0; A &amp;#99999999999; &#160;x&#255;</p>
@@ -52,7 +52,7 @@
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p>a b c</p>
@@ -67,7 +67,7 @@ read: HTML: <iframe> is not mapped when reading.
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p>TbadPicture</p>
@@ -79,7 +79,7 @@ read: HTML: <iframe> is not mapped when reading.
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <table class="b">
@@ -97,7 +97,7 @@ read: HTML: <iframe> is not mapped when reading.
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p>Cap</p>
@@ -115,7 +115,7 @@ read: HTML: <iframe> is not mapped when reading.
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p>x</p>
@@ -128,7 +128,7 @@ read: HTML: <iframe> is not mapped when reading.
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p>x</p>
@@ -142,7 +142,7 @@ read: HTML: <iframe> is not mapped when reading.
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p><span style="font-family:&#39;Courier New&#39;;">  code<br>    more</span></p>
@@ -158,7 +158,7 @@ read: HTML: <iframe> is not mapped when reading.
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p><span style="color:#0a14ff;font-family:&#39;Times New Roman&#39;;font-size:18pt;">F</span><span style="background-color:#ffff00;">M</span><s>S</s><u>U</u><sup>2</sup><sub>i</sub><span style="font-family:&#39;Arial&#39;;font-size:16.5pt;"><b><i><u><s>X</s></u></i></b></span><u>n</u></p>
@@ -170,7 +170,7 @@ read: HTML: <iframe> is not mapped when reading.
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p>lead <b>mid </b>trail</p>
@@ -191,7 +191,7 @@ read: HTML: an image that is not a data: URI is not read (nothing is fetched).
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p>Textafter</p>
@@ -208,7 +208,7 @@ read: HTML: a horizontal rule is not mapped when reading.
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p>x</p>
@@ -221,7 +221,7 @@ read: HTML: a horizontal rule is not mapped when reading.
 <head>
 <meta charset="utf-8">
 <title>Two words</title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p>&#220;n&#239;c&#246;d&#233; 日本 &#128512; &#160;nbsp</p>
@@ -233,7 +233,7 @@ read: HTML: a horizontal rule is not mapped when reading.
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p>&lt;</p>
@@ -247,7 +247,7 @@ read: HTML: a horizontal rule is not mapped when reading.
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <table class="b">
@@ -263,7 +263,7 @@ read: HTML: a horizontal rule is not mapped when reading.
 <head>
 <meta charset="utf-8">
 <title></title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <p style="text-align:right;margin-left:24pt;"><span style="color:#aabbcc;background-color:#010203;">c</span></p>
@@ -277,7 +277,7 @@ write: HTML: Equation is not written.
 <head>
 <meta charset="utf-8">
 <title>A &amp; B</title>
-<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>
+<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>
 </head>
 <body>
 <h2>Head &lt;1&gt; &#39;q&#39; &#233;</h2>

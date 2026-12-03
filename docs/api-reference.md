@@ -435,6 +435,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `String altText()` — Alternative text for accessibility.
 - `List<FlowConnector> connectors()` — The connectors.
 - `Length height()` — The height of the area.
+- `boolean isFigure()` — Internal API: true, a diagram is a figure.
 - `List<FlowNode> nodes()` — The nodes.
 - `static String num(double value)` — Internal API: a number in the round-trip form (`ToString("R")`).
 - `List<PlacedShape> shapes()` — Internal API: the shapes the diagram is drawn as, with their positions in the area, in drawing order.
@@ -1636,6 +1637,20 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `PortableDocumentBuilder paragraph(Consumer<ParagraphBuilder> configure)` — Adds a paragraph via the paragraph builder.
 - `PortableDocumentBuilder paragraph(String text)` — Adds a paragraph from plain text.
 - `PortableDocumentBuilder table(Consumer<TableBuilder> configure)` — Adds a table via the table builder.
+
+#### PositionedArea
+
+`final class PositionedArea extends Block implements Cloneable` — A block of fixed size in the text flow whose shapes and text boxes are placed by hand (ADR-0048): each item's `DrawingShape.offsetX()` and `DrawingShape.offsetY()` are the position of its top left corner in the area. The area takes exactly its height in the flow; the text of a text box sits at its place without an inset, and what does not fit is clipped. The other placement properties of the items (wrap, anchors, alignment) are not used. A form with a fixed grid is built from such areas, with tables that grow with the data between them.
+
+- `new PositionedArea(Length width, Length height, Collection<DrawingShape> items)` — Creates a positioned area.
+- `static final int MAX_ITEMS` — The most items in one area.
+- `String altText()` — Alternative text for accessibility.
+- `Length height()` — The height of the area; the space it takes in the flow.
+- `boolean isFigure()` — Internal API: false, an area is a part of the text, not a figure.
+- `List<DrawingShape> items()` — The shapes and text boxes, in drawing order.
+- `List<PlacedShape> shapes()` — Internal API: the items at their offsets, in drawing order.
+- `Length width()` — The width of the area.
+- `PositionedArea withAltText(String value)` — Returns a copy with `altText()` set.
 
 #### QrErrorCorrection
 

@@ -4,7 +4,6 @@ import com.maganati.reglet.Block;
 import com.maganati.reglet.BorderStyle;
 import com.maganati.reglet.CharacterStyle;
 import com.maganati.reglet.Color;
-import com.maganati.reglet.Diagram;
 import com.maganati.reglet.DrawingShape;
 import com.maganati.reglet.Heading;
 import com.maganati.reglet.HeaderFooter;
@@ -24,6 +23,7 @@ import com.maganati.reglet.TextUnderlineStyle;
 import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.RunFormat;
 import com.maganati.reglet.internal.RunFormatResolver;
+import com.maganati.reglet.internal.ShapeGroup;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -201,7 +201,7 @@ final class OdtAutomaticStyles {
                 if (shape.content() != null) {
                     collectRuns(shape.content(), result);
                 }
-            } else if (block instanceof Diagram diagram) {
+            } else if (block instanceof ShapeGroup diagram) {
                 collectRuns(OdtDiagrams.content(diagram), result);
             } else if (block instanceof TableBlock table) {
                 for (TableRow row : table.rows()) {

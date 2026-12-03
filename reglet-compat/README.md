@@ -21,6 +21,7 @@ Abweichungen von C#, bewusst: ein undefinierter Enum-Wert (`(Kind)99`) wird in J
 | CanvasChecks, ConversionChecks, FieldPolicyChecks | ConversionFieldsCanvasTest |
 | DiagnosticsChecks, FontEmbeddingChecks, LargeDocumentChecks, TableConditionalFormatChecks | DiagnosticsAndFontsTest |
 | DiagramChecks, FloatAnchorChecks, HeaderFooterChecks | HeadersAnchorsDiagramsTest |
+| PositionedAreaChecks | PositionedAreaTest |
 | DocxRoundTripChecks, PackageLeakChecks, RoundedTableCornerChecks | PackageLeakAndRoundTripTest |
 | GoldenChecks, TemplateGoldenChecks | GoldenTest (Golden-Dateien aus `fixtures/golden`) |
 | HyphenationChecks, MacroChecks, PageBorderChecks | BordersMacrosHyphenationTest |

@@ -1,7 +1,6 @@
 package com.maganati.reglet.odt;
 
 import com.maganati.reglet.Block;
-import com.maganati.reglet.Diagram;
 import com.maganati.reglet.DrawingShape;
 import com.maganati.reglet.FormField;
 import com.maganati.reglet.FormFieldKind;
@@ -16,6 +15,7 @@ import com.maganati.reglet.TableCell;
 import com.maganati.reglet.TableRow;
 import com.maganati.reglet.internal.NetChar;
 import com.maganati.reglet.internal.NetFormat;
+import com.maganati.reglet.internal.ShapeGroup;
 import com.maganati.reglet.internal.XmlText;
 import com.maganati.reglet.internal.xml.XElement;
 import com.maganati.reglet.internal.xml.XName;
@@ -67,7 +67,7 @@ final class OdtForms {
                 }
             } else if (block instanceof DrawingShape shape && shape.content() != null) {
                 collect(shape.content(), ids);
-            } else if (block instanceof Diagram diagram) {
+            } else if (block instanceof ShapeGroup diagram) {
                 collect(OdtDiagrams.content(diagram), ids);
             }
         }

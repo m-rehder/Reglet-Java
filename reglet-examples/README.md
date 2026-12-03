@@ -1,6 +1,6 @@
 # Reglet examples
 
-The example gallery, ported from `examples/Gallery` of the .NET version: 45 examples in 11 categories, from "Hello World" to an
+The example gallery, ported from `examples/Gallery` of the .NET version: 47 examples in 11 categories, from "Hello World" to an
 invoice, a report and a business letter. Every example uses only the public API. The runner checks every file it writes with
 the validator and reads it back, so a broken example cannot pass silently; `GalleryTest` runs the whole gallery in the build; `DocsSnippetsTest` runs the code samples of README.md and docs/guide.md.
 

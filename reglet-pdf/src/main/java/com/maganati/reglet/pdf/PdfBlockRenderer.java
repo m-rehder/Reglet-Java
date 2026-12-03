@@ -10,7 +10,6 @@ import com.maganati.reglet.Color;
 import com.maganati.reglet.ColumnBreak;
 import com.maganati.reglet.Comment;
 import com.maganati.reglet.DateField;
-import com.maganati.reglet.Diagram;
 import com.maganati.reglet.DocumentDefaults;
 import com.maganati.reglet.DrawingShape;
 import com.maganati.reglet.EmbeddedObject;
@@ -74,6 +73,7 @@ import com.maganati.reglet.internal.ParagraphStyleResolver;
 import com.maganati.reglet.internal.PlacedShape;
 import com.maganati.reglet.internal.ReaderGuard;
 import com.maganati.reglet.internal.RunFormatResolver;
+import com.maganati.reglet.internal.ShapeGroup;
 import com.maganati.reglet.internal.UnsupportedFeatureHandler;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
@@ -292,7 +292,7 @@ final class PdfBlockRenderer {
             }
             case FormField field -> renderFormField(field, indent);
             case Chart chart -> renderChart(chart, indent);
-            case Diagram diagram -> renderDiagram(diagram, indent);
+            case ShapeGroup group -> renderShapeGroup(group, indent);
             case Equation equation -> renderEquation(equation, indent);
             default -> {
             }
@@ -318,29 +318,36 @@ final class PdfBlockRenderer {
         page.advance(box.height() * scale + gap);
     }
 
-    private void renderDiagram(Diagram diagram, double indent) {
-        double gap = Math.min(6, page.contentHeight() / 10);
-        double scale = Math.min(1, Math.min(Math.max(1, page.contentWidth() - indent) / diagram.width().points(),
-                Math.max(1, page.contentHeight() - gap) / diagram.height().points()));
-        double height = diagram.height().points() * scale;
+    /**
+     * A diagram (ADR-0030) or a positioned area (ADR-0048) in the text flow: its shapes at their positions in a
+     * reserved area, scaled down to fit the page, text included. A diagram is a figure followed by a small space; an
+     * area takes exactly its height.
+     */
+    private void renderShapeGroup(ShapeGroup group, double indent) {
+        double gap = group.isFigure() ? Math.min(6, page.contentHeight() / 10) : 0;
+        double scale = Math.min(1, Math.min(Math.max(1, page.contentWidth() - indent) / group.width().points(),
+                Math.max(1, page.contentHeight() - gap) / group.height().points()));
+        double height = group.height().points() * scale;
         page.ensureSpace(height + gap);
         double left = page.contentLeft() + indent;
         double top = page.cursorY();
-        page.beginStructure("Figure", diagram.altText());
-        drawDiagramShapes(diagram, scale, left, top);
+        page.beginStructure(group.isFigure() ? "Figure" : "Div", group.altText());
+        drawShapeGroup(group, scale, left, top);
         page.endStructure();
         page.advance(height + gap);
     }
 
-    private void drawDiagramShapes(Diagram diagram, double scale, double left, double top) {
-        for (PlacedShape placed : DiagramLayout.scale(diagram.shapes(), scale)) {
+    /** The shapes of a diagram or area at their positions below the top-left corner, scaled (text included). */
+    private void drawShapeGroup(ShapeGroup group, double scale, double left, double top) {
+        double inset = group.isFigure() ? 4 * scale : 0;
+        for (PlacedShape placed : DiagramLayout.scale(group.shapes(), scale)) {
             double width = placed.shape().width().points();
             double shapeHeight = placed.shape().height().points();
             double x = left + placed.x().points();
             double y = top - placed.y().points() - shapeHeight;
             page.drawShape(placed.shape(), width, shapeHeight, x, y);
             if (placed.shape().content() != null) {
-                drawTextBoxContent(placed.shape().content(), width, shapeHeight, x, y, 4 * scale);
+                drawTextBoxContent(placed.shape().content(), width, shapeHeight, x, y, inset);
             }
         }
     }
@@ -1777,14 +1784,14 @@ final class PdfBlockRenderer {
                         page.endStructure();
                     }));
                 }
-                case Diagram diagram -> {
+                case ShapeGroup group -> {
                     flushText.run();
-                    double diagramScale = Math.min(1, Math.min(available / diagram.width().points(), maxBoxHeight / diagram.height().points()));
-                    double diagramWidth = diagram.width().points() * diagramScale;
-                    double diagramHeight = diagram.height().points() * diagramScale;
-                    CellLine line = new CellLine(null, diagramWidth, diagramHeight, (x, top) -> drawDiagramShapes(diagram, diagramScale, x, top));
-                    line.figure = true;
-                    line.altText = diagram.altText();
+                    double groupScale = Math.min(1, Math.min(available / group.width().points(), maxBoxHeight / group.height().points()));
+                    double groupWidth = group.width().points() * groupScale;
+                    double groupHeight = group.height().points() * groupScale;
+                    CellLine line = new CellLine(null, groupWidth, groupHeight, (x, top) -> drawShapeGroup(group, groupScale, x, top));
+                    line.figure = group.isFigure();
+                    line.altText = group.altText();
                     lines.add(line);
                 }
                 case FormField field -> {

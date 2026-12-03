@@ -2,7 +2,6 @@ package com.maganati.reglet.odt;
 
 import com.maganati.reglet.Block;
 import com.maganati.reglet.Color;
-import com.maganati.reglet.Diagram;
 import com.maganati.reglet.DrawingShape;
 import com.maganati.reglet.HeaderFooter;
 import com.maganati.reglet.ImageWrap;
@@ -21,6 +20,7 @@ import com.maganati.reglet.internal.FloatPlacement;
 import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.NetMath;
 import com.maganati.reglet.internal.PlacedShape;
+import com.maganati.reglet.internal.ShapeGroup;
 import com.maganati.reglet.internal.xml.XmlWriter;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -56,10 +56,11 @@ final class OdtShapes {
         for (Block block : blocks) {
             if (block instanceof DrawingShape shape) {
                 result.add(new Entry(shape, false));
-            } else if (block instanceof Diagram diagram) {
+            } else if (block instanceof ShapeGroup diagram) {
                 for (PlacedShape placed : OdtDiagrams.shapes(diagram)) {
-                    // The text of a diagram node is centred vertically (LibreOffice ignores the space above it).
-                    result.add(new Entry(placed.shape(), placed.shape().kind() == ShapeKind.TEXT_BOX));
+                    // The text of a diagram node is centred vertically (LibreOffice ignores the space above it); the
+                    // text of a positioned area starts at the top of its box.
+                    result.add(new Entry(placed.shape(), diagram.isFigure() && placed.shape().kind() == ShapeKind.TEXT_BOX));
                 }
             } else if (block instanceof ListBlock list) {
                 for (ListItem item : list.items()) {

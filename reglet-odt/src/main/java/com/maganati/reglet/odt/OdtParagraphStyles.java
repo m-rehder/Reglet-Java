@@ -3,7 +3,6 @@ package com.maganati.reglet.odt;
 import com.maganati.reglet.Block;
 import com.maganati.reglet.CharacterStyle;
 import com.maganati.reglet.Comment;
-import com.maganati.reglet.Diagram;
 import com.maganati.reglet.DrawingShape;
 import com.maganati.reglet.Heading;
 import com.maganati.reglet.ImageBlock;
@@ -19,6 +18,7 @@ import com.maganati.reglet.TableRow;
 import com.maganati.reglet.internal.HeadingScan;
 import com.maganati.reglet.internal.ParagraphSpacing;
 import com.maganati.reglet.internal.ParagraphStyleResolver;
+import com.maganati.reglet.internal.ShapeGroup;
 import com.maganati.reglet.internal.TableLayout;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -217,7 +217,7 @@ final class OdtParagraphStyles {
                         enumerate(shape.content(), spacing, breaks, styles, sourceStyles, keys);
                     }
                 }
-            } else if (block instanceof Diagram diagram) {
+            } else if (block instanceof ShapeGroup diagram) {
                 try (ParagraphSpacing.Scope scope = spacing.enterCompact()) {
                     enumerate(OdtDiagrams.content(diagram), spacing, breaks, styles, sourceStyles, keys);
                 }

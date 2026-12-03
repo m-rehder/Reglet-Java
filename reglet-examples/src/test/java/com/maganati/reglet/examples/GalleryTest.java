@@ -18,7 +18,7 @@ class GalleryTest {
         assertEquals(0, Gallery.run(new String[] {"--out", output.toString()}, Gallery.all()));
         for (String file : List.of("basics-hello-world.docx", "basics-hello-world.odt", "basics-hello-world.pdf", "basics-one-model-four-formats.html",
             "showcase-invoice.pdf", "showcase-report.docx", "showcase-business-letter.odt", "pdf-digital-signature.pdf",
-            "workbooks-calculation.xlsx", "validation-validate-files.txt")) {
+            "workbooks-calculation.xlsx", "workbooks-open-document-spreadsheet.ods", "layout-positioned-area.pdf", "validation-validate-files.txt")) {
             assertTrue(Files.isRegularFile(output.resolve(file)), file);
         }
         assertTrue(Files.readString(output.resolve("validation-validate-files.txt")).contains("broken.docx: DOCX, not valid"),
