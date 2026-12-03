@@ -725,12 +725,16 @@ ADR-0031: display `Equation` block of a math tree (text, row, fraction, script, 
 
 ## HTML
 
-ADR-0032: `DocumentFormat.HTML` with a tolerant subset reader and a self-contained writer in the module `reglet-html`. HTML→PDF, DOCX, ODT and back go through the model. No CSS layout, no network, no external style sheets.
+ADR-0032: `DocumentFormat.HTML` with a tolerant subset reader and a self-contained writer in the module `reglet-html`. HTML→PDF, DOCX, ODT and back go through the model. No CSS layout (`display`, floats, padding and borders from rules are ignored), no network, no external style sheets.
 
 - [x] Module `reglet-html`, `DocumentFormat.HTML`, facade (`DocumentReader`, `DocumentWriter`, extensions `.html`/`.htm`, `MailMerge`)
 - [x] Reader: tokenizer and tree builder (implied end tags, void elements, character references, encodings), mapping of blocks, inline formatting, lists, tables, images from `data:` URIs, links, `title`
-- [x] Reader: tables as a browser shows them (2026-11-30): no grid without `border`, columns by content (AutoFit), percent column widths from `<col>` or the first row (the rest shared, widths that do not fit reported), table width in percent; a paragraph after a table gets space before. Not read: pixel widths, `cellpadding`, CSS borders, `margin-top`/`margin-bottom`
+- [x] Reader: tables as a browser shows them (2026-11-30): no grid without `border`, columns by content (AutoFit), percent column widths from `<col>` or the first row (the rest shared, widths that do not fit reported), table width in percent; a paragraph after a table gets space before. Not read: pixel column widths, `cellpadding`, CSS borders
 - [x] Reader: page fields (2026-11-30): `<span data-field="page">`/`"pages"` become `PageNumberField`/`PageCountField`; the paragraph takes the font around its first field. The writer still omits page fields and reports them
+- [x] Reader: `<style>` rules (2026-12-03, ADR-0049 in .NET): type, `*`, `.class`, `#id`, compounds, descendant and child combinators; specificity, then order, the `style` attribute last; `@media print`/`all` and `<style media>` (screen-only left out); `!important` read as a normal declaration. Other selectors (attributes, pseudo-classes, sibling combinators, more than 32 parts) are reported and left out; a stylesheet whose rule parts times elements exceed 20 million is left out and reported
+- [x] Reader: print layout (2026-12-03): `margin` (one to four values) and `margin-top`/`-bottom` on a paragraph or heading are its space before and after (a heading with one keeps the default of the other; percent and `auto` left out); headings keep their element's alignment and indent; `table-layout: fixed` is `FixedColumnWidths`; an absolute table width (cm, mm, in, pt, px) is a share of the A4 text width, at most 100 %. CSS lengths in mm, cm and in
+- [x] `HtmlDocumentReader.toXhtml` (2026-12-03, ADR-0050 in .NET): HTML (also HTML 4) as XHTML from the reader's tree: void elements closed, implied end tags, attributes quoted and escaped, one `html` root (a fragment or text after `</html>` goes into the body); comments, scripts, `xmlns` and names XML cannot take left out (their content stays)
+- [x] PDF: cells over several columns size AutoFit columns by their unbroken text, shared in proportion to the columns; their longest word does not raise the minimums
 - [x] Reader: security (nothing fetched, scripts and styles dropped, link targets checked, limits) and reports
 - [x] Writer: document, paragraphs, headings, lists, tables, images, links, formatting; reports for what is omitted
 - [x] Tests (`HtmlTest`), HTML→PDF/DOCX/ODT through the model; a real page from Word or LibreOffice as input and a visual PDF check still open
