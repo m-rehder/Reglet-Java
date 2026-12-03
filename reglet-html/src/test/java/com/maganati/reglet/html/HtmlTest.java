@@ -247,6 +247,63 @@ class HtmlTest {
     }
 
     @Test
+    void readsStylesheets() throws IOException {
+        // ADR-0049: rules of <style> by type, class, id, compound and descendant; specificity, then order; the style attribute wins.
+        String html = """
+            <html><head><style type="text/css">
+            /* comment */
+            html { font-size: 10px }
+            @media screen { td { font-size: 30px } }
+            @media print { td.name { font-weight: bold } }
+            h1 { margin: 0; font-size: 1.7em }
+            .wide { width: 60% }
+            table.data td.wide { color: #ff0000 }
+            #x { font-style: italic }
+            td { color: #0000ff }
+            p:hover, p { text-align: right }
+            div > p { text-decoration: underline }
+            @page { margin: 1cm }
+            </style></head><body>
+            <h1>Title</h1>
+            <table class="data"><tr><td class="name wide">Label<td id="x" style="color:#00ff00">Value</table>
+            <div><p>child</p><section><p>grandchild</p></section></div>
+            </body></html>
+            """;
+        ReadResult result = read(html);
+        List<Block> blocks = blocks(result);
+        TextRun title = (TextRun) ((Heading) blocks.get(0)).inlines().get(0);
+        assertEquals(12.75, title.fontSize().points(), "h1 1.7em of html 10px");
+        TableBlock table = (TableBlock) blocks.get(1);
+        assertEquals(List.of(60.0, 40.0), table.columnWidthPercents(), "a class gives the width");
+        TextRun label = (TextRun) ((Paragraph) table.rows().get(0).cells().get(0).blocks().get(0)).inlines().get(0);
+        assertTrue(Boolean.TRUE.equals(label.bold()) && label.fontSize().points() == 7.5,
+                "td.name in @media print is bold, @media screen is left out: " + label.bold() + " " + label.fontSize());
+        assertEquals(new Color(255, 0, 0), label.color(), "the more specific rule wins over the later one");
+        TextRun value = (TextRun) ((Paragraph) table.rows().get(0).cells().get(1).blocks().get(0)).inlines().get(0);
+        assertTrue(Boolean.TRUE.equals(value.italic()) && new Color(0, 255, 0).equals(value.color()), "an id matches; the style attribute wins: " + value.color());
+        Paragraph child = (Paragraph) blocks.get(2);
+        Paragraph grandchild = (Paragraph) blocks.get(3);
+        assertEquals(TextAlignment.RIGHT, child.style().alignment(), "a selector list with an unsupported selector keeps the others");
+        assertTrue(Boolean.TRUE.equals(((TextRun) child.inlines().get(0)).underline()) && !Boolean.TRUE.equals(((TextRun) grandchild.inlines().get(0)).underline()),
+                "> matches a child, not a grandchild");
+        assertTrue(result.warnings().stream().anyMatch(warning -> warning.message().contains("pseudo-classes")), "an unsupported selector is reported");
+        Block pre = blocks(read("<pre>a<style>p{color:red}</style>b</pre>")).get(0);
+        assertEquals("ab", text(pre), "a stylesheet in pre is not its text");
+
+        // A stray ";" between rules does not swallow the next one; a <style media="screen"> is left out.
+        TextRun stray = (TextRun) ((Paragraph) blocks(read("<style>p{color:#ff0000}; p{font-weight:bold}</style><style media=\"screen\">p{font-style:italic}</style><p>x")).get(0)).inlines().get(0);
+        assertTrue(Boolean.TRUE.equals(stray.bold()) && !Boolean.TRUE.equals(stray.italic()), "stray semicolon, screen-only style element");
+
+        // Review: each ancestor search is remembered, so a long descendant selector on a deep tree that never matches is quick.
+        String deep = "<style>z * * * * * * * * * * * {color:#ff0000}</style>" + "<div>".repeat(250) + "x";
+        long start = System.nanoTime();
+        read(deep);
+        assertTrue(System.nanoTime() - start < 2_000_000_000L, "a long selector on a deep tree");
+        ReadResult huge = read("<style>" + "p{color:#ff0000}".repeat(20_000) + "</style>" + "<p>x</p>".repeat(2_000));
+        assertTrue(huge.warnings().stream().anyMatch(warning -> warning.message().contains("too large")), "rules times elements past the limit leave the stylesheet out");
+    }
+
+    @Test
     void readsPageFields() throws IOException {
         // <span data-field="page|pages"> become page fields; the paragraph takes the font around the first field.
         String html = "<p><span style=\"font-size:8pt\">Seite <span data-field=\"page\">9</span> von <span data-field=\"pages\">9</span></span></p>";

@@ -66,6 +66,7 @@ public final class HtmlDocumentReader implements DocumentFormatReader {
         List<ReadWarning> warnings = new ArrayList<>();
         String html = HtmlEncoding.decode(bytes, message -> HtmlConverter.warn(warnings, message));
         HtmlNode root = HtmlParser.parse(html);
+        HtmlStylesheet.apply(root, message -> HtmlConverter.warn(warnings, message));
         return new HtmlConverter(warnings).convert(root);
     }
 }

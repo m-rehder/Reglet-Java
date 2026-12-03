@@ -1,6 +1,8 @@
 package com.maganati.reglet.html;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
@@ -83,6 +85,22 @@ final class HtmlStyles {
         } catch (NumberFormatException overflow) {
             return null;
         }
+    }
+
+    /** .NET {@code Split((char[])null, RemoveEmptyEntries)}: the words between white space. */
+    static List<String> words(String text) {
+        List<String> words = new ArrayList<>();
+        int start = -1;
+        for (int i = 0; i <= text.length(); i++) {
+            boolean white = i == text.length() || NetChar.isWhiteSpace(text.charAt(i));
+            if (white && start >= 0) {
+                words.add(text.substring(start, i));
+                start = -1;
+            } else if (!white && start < 0) {
+                start = i;
+            }
+        }
+        return words;
     }
 
     static Map<String, String> declarations(String style) {

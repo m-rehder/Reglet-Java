@@ -15,6 +15,9 @@ final class HtmlNode {
     final List<HtmlNode> children = new ArrayList<>();
     final HtmlNode parent;
 
+    /** The element's place in document order, set while the stylesheet is applied. */
+    int index;
+
     HtmlNode(String name, HtmlNode parent) {
         this.name = name;
         this.parent = parent;
@@ -42,7 +45,7 @@ final class HtmlNode {
             HtmlNode node = stack.pop();
             if (node.isText()) {
                 builder.append(node.text);
-            } else {
+            } else if (node == this || !"style".equals(node.name)) { // a stylesheet is no text of its parent
                 for (int i = node.children.size() - 1; i >= 0; i--) {
                     stack.push(node.children.get(i));
                 }

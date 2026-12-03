@@ -8,8 +8,8 @@
 </head>
 <body>
 <h1>Head</h1>
-<p>One <b>bold</b> and <i>slanted</i><br>Line</p>
-<p>Two <a href="https://example.org">Link</a></p>
+<p><span style="color:#ff0000;">One </span><span style="color:#ff0000;"><b>bold</b></span><span style="color:#ff0000;"> and </span><span style="color:#ff0000;"><i>slanted</i></span><span style="color:#ff0000;"><br>Line</span></p>
+<p><span style="color:#ff0000;">Two </span><a href="https://example.org"><span style="color:#ff0000;">Link</span></a></p>
 <ul>
 <li><p>a</p>
 <ul>

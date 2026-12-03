@@ -188,6 +188,8 @@ final class HtmlParser {
                 int contentEnd = closeTag < 0 ? html.length() : closeTag;
                 if (tag.equals("title") || tag.equals("textarea")) {
                     element.children.add(HtmlNode.text(decodeReferences(html.substring(i, contentEnd)), element));
+                } else if (tag.equals("style")) {
+                    element.children.add(HtmlNode.text(html.substring(i, contentEnd), element));
                 }
 
                 int after = closeTag < 0 ? -1 : html.indexOf('>', closeTag);
