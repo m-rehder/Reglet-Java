@@ -1,0 +1,17 @@
+using System.Text;
+using Reglet;
+
+var cases = File.ReadAllText(args[0]).Split("\n#####\n");
+var output = new StringBuilder();
+for (var index = 0; index < cases.Length; index++)
+{
+    output.Append("### case ").Append(index).Append('\n');
+    var result = new HtmlDocumentReader().Read(new MemoryStream(Encoding.UTF8.GetBytes(cases[index])));
+    foreach (var warning in result.Warnings) output.Append("read: ").Append(warning.Message).Append('\n');
+    using var stream = new MemoryStream();
+    var written = await new HtmlDocumentWriter().WriteAsync(result.Document, stream);
+    foreach (var warning in written.Warnings) output.Append("write: ").Append(warning.Message).Append('\n');
+    output.Append(Encoding.UTF8.GetString(stream.ToArray()));
+}
+
+File.WriteAllText(args[1], output.ToString());
