@@ -16,6 +16,7 @@ import com.maganati.reglet.Workbook;
 import com.maganati.reglet.Worksheet;
 import com.maganati.reglet.WorksheetCell;
 import com.maganati.reglet.WorksheetImage;
+import com.maganati.reglet.ods.OdsWorkbookWriter;
 import com.maganati.reglet.xlsx.XlsxWorkbookReader;
 import com.maganati.reglet.xlsx.XlsxWorkbookWriter;
 import java.io.ByteArrayInputStream;
@@ -29,7 +30,10 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
-/** Excel workbooks (module reglet-xlsx): a calculation with formulas and print setup, and reading one back. */
+/**
+ * Workbooks (modules reglet-xlsx and reglet-ods): a calculation with formulas and print setup, reading one back, and the
+ * same workbook as an OpenDocument spreadsheet.
+ */
 public final class Workbooks {
     private Workbooks() {}
 
@@ -38,7 +42,9 @@ public final class Workbooks {
         return List.of(
             Example.run("workbooks", "calculation", "A quotation as an Excel workbook: formulas, number formats, borders, a logo and fit to one page wide.",
                 Workbooks::calculation),
-            Example.run("workbooks", "read-a-workbook", "Reads a workbook back and lists every cell as Excel shows it.", Workbooks::read));
+            Example.run("workbooks", "read-a-workbook", "Reads a workbook back and lists every cell as Excel shows it.", Workbooks::read),
+            Example.run("workbooks", "open-document-spreadsheet", "The same quotation as an OpenDocument spreadsheet for LibreOffice Calc, and an Excel workbook converted to one.",
+                Workbooks::openDocument));
     }
 
     private record Line(String item, String description, int quantity, BigDecimal price) {}
@@ -115,6 +121,23 @@ public final class Workbooks {
             new XlsxWorkbookWriter().write(quotation(), file);
         }
         return List.of(path);
+    }
+
+    private static List<Path> openDocument(Path output) throws IOException {
+        // One workbook model for both formats; the ODS writer translates the formulas to OpenFormula.
+        Path path = output.resolve("workbooks-open-document-spreadsheet.ods");
+        try (OutputStream file = Files.newOutputStream(path)) {
+            new OdsWorkbookWriter().write(quotation(), file);
+        }
+
+        // An existing Excel file becomes an OpenDocument spreadsheet by reading it and writing it again.
+        ByteArrayOutputStream excel = new ByteArrayOutputStream();
+        new XlsxWorkbookWriter().write(quotation(), excel);
+        Path converted = output.resolve("workbooks-open-document-spreadsheet-converted.ods");
+        try (OutputStream target = Files.newOutputStream(converted)) {
+            new OdsWorkbookWriter().write(new XlsxWorkbookReader().read(new ByteArrayInputStream(excel.toByteArray())), target);
+        }
+        return List.of(path, converted);
     }
 
     private static List<Path> read(Path output) throws IOException {

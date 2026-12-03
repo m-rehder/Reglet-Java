@@ -8,6 +8,7 @@ import com.maganati.reglet.facade.DocumentReader;
 import com.maganati.reglet.facade.DocumentWriter;
 import com.maganati.reglet.validation.DocumentValidator;
 import com.maganati.reglet.validation.ValidationReport;
+import com.maganati.reglet.ods.OdsWorkbookReader;
 import com.maganati.reglet.xlsx.XlsxWorkbookReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -117,6 +118,11 @@ public final class Gallery {
         if (extension.equals("xlsx")) {
             try (InputStream input = Files.newInputStream(path)) {
                 new XlsxWorkbookReader().read(input);
+            }
+        }
+        if (extension.equals("ods")) {
+            try (InputStream input = Files.newInputStream(path)) {
+                new OdsWorkbookReader().read(input);
             }
         }
         DocumentFormat format = switch (extension) {
