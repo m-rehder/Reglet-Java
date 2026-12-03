@@ -8,15 +8,19 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import com.maganati.reglet.Block;
+import com.maganati.reglet.Color;
 import com.maganati.reglet.DocumentDefaults;
 import com.maganati.reglet.DocumentMetadata;
 import com.maganati.reglet.DocumentFormatReader;
 import com.maganati.reglet.DocumentValidationException;
+import com.maganati.reglet.DrawingShape;
 import com.maganati.reglet.Heading;
 import com.maganati.reglet.HeadingLevel;
 import com.maganati.reglet.Hyperlink;
@@ -35,10 +39,12 @@ import com.maganati.reglet.Paragraph;
 import com.maganati.reglet.ParagraphBorder;
 import com.maganati.reglet.ParagraphStyle;
 import com.maganati.reglet.PortableDocument;
+import com.maganati.reglet.PositionedArea;
 import com.maganati.reglet.ReadResult;
 import com.maganati.reglet.ReadWarning;
 import com.maganati.reglet.ResourceLimits;
 import com.maganati.reglet.Section;
+import com.maganati.reglet.ShapeKind;
 import com.maganati.reglet.TableBlock;
 import com.maganati.reglet.TableCell;
 import com.maganati.reglet.TableRow;
@@ -47,6 +53,7 @@ import com.maganati.reglet.TextRun;
 import com.maganati.reglet.TextStrikethrough;
 import com.maganati.reglet.Typography;
 import com.maganati.reglet.internal.Cancellation;
+import com.maganati.reglet.internal.NetChar;
 import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.ReaderGuard;
 
@@ -500,6 +507,11 @@ final class HtmlConverter {
     private void block(HtmlNode element, HtmlFormat format, List<Block> output, int depth, int listDepth, ParagraphStyle outerStyle) {
         String name = element.name;
         HtmlFormat inner = HtmlStyles.apply(format, element, BASE_SIZE);
+        if (isArea(element)) {
+            readArea(element, inner, output, depth, listDepth);
+            return;
+        }
+
         ParagraphStyle style = HtmlStyles.paragraphOf(element, outerStyle);
         switch (name) {
             case "h1", "h2", "h3", "h4", "h5", "h6" -> {
@@ -538,6 +550,128 @@ final class HtmlConverter {
             case "dd" -> container(element, inner, (style != null ? style : ParagraphStyle.DEFAULT).withLeftIndent(Length.fromPoints(36)), output, depth, listDepth);
             default -> container(element, inner, style, output, depth, listDepth);
         }
+    }
+
+    /** A box with a height and position:relative whose element children are placed absolutely (ADR-0048). */
+    private static boolean isArea(HtmlNode element) {
+        Map<String, String> style = HtmlStyles.declarations(element.attribute("style"));
+        String position = style.get("position");
+        return position != null && position.trim().equals("relative") && style.containsKey("height")
+                && element.children.stream().anyMatch(child -> !child.isText() && absolute(child));
+    }
+
+    private static boolean absolute(HtmlNode element) {
+        String position = HtmlStyles.declarations(element.attribute("style")).get("position");
+        return position != null && position.trim().equals("absolute");
+    }
+
+    /**
+     * A positioned area (ADR-0048): each absolutely placed child becomes a text box at its left/top with its width and
+     * height (its text, border and background), a box without text a rectangle, a box of no height or width a line.
+     * The area is as wide as its width, else as its items reach.
+     */
+    private void readArea(HtmlNode element, HtmlFormat format, List<Block> output, int depth, int listDepth) {
+        Map<String, String> style = HtmlStyles.declarations(element.attribute("style"));
+        Double parsedHeight = HtmlStyles.parseLength(style.get("height"), BASE_SIZE);
+        double height = parsedHeight != null ? parsedHeight : 0;
+        List<DrawingShape> items = new ArrayList<>();
+        for (HtmlNode child : element.children) {
+            if (child.isText()) {
+                if (!NetChar.isNullOrWhiteSpace(child.text)) {
+                    warn("HTML: text in a positioned area outside its placed boxes is not read.");
+                }
+                continue;
+            }
+
+            if (!absolute(child)) {
+                warn("HTML: an element in a positioned area that is not placed absolutely is not read.");
+                continue;
+            }
+
+            DrawingShape item = item(child, format, depth, listDepth, height);
+            if (item != null) {
+                items.add(item);
+            }
+        }
+
+        Double given = HtmlStyles.parseLength(style.get("width"), 0);
+        double width = given != null && !style.get("width").trim().endsWith("%") ? given
+                : items.stream().mapToDouble(item -> (item.offsetX() != null ? item.offsetX().points() : 0) + item.width().points()).max().orElse(1);
+        if (height <= 0 || width <= 0 || items.size() > PositionedArea.MAX_ITEMS) {
+            warn("HTML: a positioned area without a height or with too many items is not read.");
+            return;
+        }
+
+        count();
+        output.add(new PositionedArea(Length.fromPoints(width), Length.fromPoints(height), items));
+    }
+
+    private DrawingShape item(HtmlNode child, HtmlFormat format, int depth, int listDepth, double areaHeight) {
+        Map<String, String> style = HtmlStyles.declarations(child.attribute("style"));
+        Function<String, Double> size = name -> {
+            Double value = HtmlStyles.parseLength(style.get(name), BASE_SIZE);
+            return value != null && Double.isFinite(value) ? Math.max(0, value) : null;
+        };
+        double left = Objects.requireNonNullElse(size.apply("left"), 0.0);
+        double top = Objects.requireNonNullElse(size.apply("top"), 0.0);
+        double width = Objects.requireNonNullElse(size.apply("width"), 0.0);
+        Double givenHeight = size.apply("height");
+        double height = givenHeight != null ? givenHeight : Math.max(0, areaHeight - top);
+        String borderValue = style.get("border") != null ? style.get("border") : style.get("border-top") != null ? style.get("border-top") : style.get("border-left");
+        Color outline = borderColor(borderValue);
+        Double outlineWidth = outline != null ? borderWidth(borderValue) : null;
+        Color fill = HtmlStyles.parseColor(style.get("background-color") != null ? style.get("background-color") : style.get("background"));
+        List<Block> blocks = new ArrayList<>();
+        container(child, HtmlStyles.apply(format, child, BASE_SIZE), HtmlStyles.paragraphOf(child, null), blocks, depth, listDepth);
+        if (blocks.stream().anyMatch(block -> !(block instanceof Paragraph || block instanceof Heading))) {
+            warn("HTML: a positioned box holds paragraphs and headings only; lists, tables and images in it are not read.");
+            blocks.removeIf(block -> !(block instanceof Paragraph || block instanceof Heading));
+        }
+
+        ShapeKind kind = !blocks.isEmpty() ? ShapeKind.TEXT_BOX
+                : width == 0 || height == 0 ? ShapeKind.LINE
+                : ShapeKind.RECTANGLE;
+        if (kind == ShapeKind.LINE && (outline == null || (width == 0 && height == 0)) || kind == ShapeKind.TEXT_BOX && (width == 0 || height == 0)
+                || kind == ShapeKind.RECTANGLE && outline == null && fill == null) {
+            return null;
+        }
+
+        return new DrawingShape(kind, Length.fromPoints(width), Length.fromPoints(height), kind == ShapeKind.TEXT_BOX ? blocks : null, null)
+                .withOffsetX(Length.fromPoints(left))
+                .withOffsetY(Length.fromPoints(top))
+                .withOutline(outline)
+                .withFill(fill)
+                .withOutlineWidth(Length.fromPoints(outlineWidth != null && outlineWidth > 0 ? outlineWidth : 1));
+    }
+
+    /** The colour of a CSS border shorthand ("0.5pt solid #000"), black when none is given; null for no border. */
+    private static Color borderColor(String value) {
+        if (NetChar.isNullOrWhiteSpace(value) || value.toLowerCase(Locale.ROOT).contains("none")) {
+            return null;
+        }
+
+        Color color = null;
+        for (String part : value.split(" ")) {
+            if (!part.isEmpty() && !startsNumber(part) && color == null) {
+                color = HtmlStyles.parseColor(part);
+            }
+        }
+        return color != null ? color : new Color(0, 0, 0);
+    }
+
+    /** The width of a CSS border shorthand, the last length in it. */
+    private static Double borderWidth(String value) {
+        Double width = null;
+        for (String part : value.split(" ")) {
+            if (!part.isEmpty() && startsNumber(part)) {
+                width = HtmlStyles.parseLength(part, BASE_SIZE);
+            }
+        }
+        return width;
+    }
+
+    private static boolean startsNumber(String part) {
+        return Character.isDigit(part.charAt(0)) || part.charAt(0) == '.';
     }
 
     private void container(HtmlNode element, HtmlFormat format, ParagraphStyle style, List<Block> output, int depth, int listDepth) {

@@ -4,6 +4,7 @@ import com.maganati.reglet.Block;
 import com.maganati.reglet.DrawingShape;
 import com.maganati.reglet.ListBlock;
 import com.maganati.reglet.ListItem;
+import com.maganati.reglet.PositionedArea;
 import com.maganati.reglet.TableBlock;
 import com.maganati.reglet.TableCell;
 import com.maganati.reglet.TableRow;
@@ -48,6 +49,13 @@ public final class BlockScan {
                 }
             } else if (block instanceof DrawingShape shape && shape.content() != null) {
                 inner = shape.content();
+            } else if (block instanceof PositionedArea area) {
+                inner = new ArrayList<>();
+                for (DrawingShape item : area.items()) {
+                    if (item.content() != null) {
+                        inner.addAll(item.content());
+                    }
+                }
             } else if (more != null) {
                 inner = more.apply(block);
             }

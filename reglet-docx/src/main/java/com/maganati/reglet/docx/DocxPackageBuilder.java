@@ -1270,11 +1270,11 @@ final class DocxPackageBuilder {
                     context.handler.report("DOCX: an equation in a header or footer is not written.");
                 }
             }
-            case Diagram diagram -> {
+            case ShapeGroup group -> {
                 if (context.bandName == null) {
-                    writeDiagram(writer, diagram, availableWidth, context);
+                    writeShapeGroup(writer, group, availableWidth, context);
                 } else {
-                    context.handler.report("DOCX: a diagram in a header or footer is not written.");
+                    context.handler.report("DOCX: a " + (group.isFigure() ? "diagram" : "positioned area") + " in a header or footer is not written.");
                 }
             }
             case Chart chart -> {
@@ -1445,13 +1445,27 @@ final class DocxPackageBuilder {
         writer.writeEndElement();
     }
 
-    /** A diagram (ADR-0030): an inline group of the shapes it expands to, scaled down to the available width. */
-    private static void writeDiagram(XmlWriter writer, Diagram diagram, long availableWidth, DocxWriteContext context) {
+    /**
+     * A diagram (ADR-0030) or a positioned area (ADR-0048): an inline group of its shapes in a paragraph of its own,
+     * scaled down to the available width. An area's text boxes have no inset and its paragraph no spacing, so it takes
+     * its own height as in the PDF.
+     */
+    private static void writeShapeGroup(XmlWriter writer, ShapeGroup diagram, long availableWidth, DocxWriteContext context) {
         int drawingId = context.nextDrawingId();
         double scale = Math.min(1.0, Math.max(1, availableWidth) / (double) twips(diagram.width()));
         long extentX = (long) NetMath.roundAwayFromZero(emu(diagram.width()) * scale);
         long extentY = (long) NetMath.roundAwayFromZero(emu(diagram.height()) * scale);
         writer.writeStartElement("w", "p", W);
+        if (!diagram.isFigure()) {
+            writer.writeStartElement("w", "pPr", W);
+            writer.writeStartElement("w", "spacing", W);
+            writer.writeAttributeString("w", "before", W, "0");
+            writer.writeAttributeString("w", "after", W, "0");
+            writer.writeAttributeString("w", "line", W, "240");
+            writer.writeAttributeString("w", "lineRule", W, "auto");
+            writer.writeEndElement();
+            writer.writeEndElement();
+        }
         writer.writeStartElement("w", "r", W);
         writer.writeStartElement("w", "drawing", W);
         writer.writeStartElement("wp", "inline", WP);
@@ -1463,7 +1477,7 @@ final class DocxPackageBuilder {
         writer.writeEndElement();
         writer.writeStartElement("wp", "docPr", WP);
         writer.writeAttributeString("id", Integer.toString(drawingId));
-        writer.writeAttributeString("name", "Diagram " + drawingId);
+        writer.writeAttributeString("name", (diagram.isFigure() ? "Diagram" : "Area") + " " + drawingId);
         if (diagram.altText() != null && !diagram.altText().isEmpty()) {
             writer.writeAttributeString("descr", XmlText.clean(diagram.altText(), context.xmlBehavior));
         }
@@ -1484,7 +1498,7 @@ final class DocxPackageBuilder {
         writer.writeEndElement();
         writer.writeEndElement();
         for (PlacedShape placed : DiagramLayout.scale(diagram.shapes(), scale)) {
-            writeShapeBody(writer, placed.shape(), emu(placed.x()), emu(placed.y()), context, scale);
+            writeShapeBody(writer, placed.shape(), emu(placed.x()), emu(placed.y()), context, diagram.isFigure() ? scale : 0);
         }
         writer.writeEndElement();
         writer.writeEndElement();

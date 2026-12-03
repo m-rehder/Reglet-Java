@@ -18,12 +18,14 @@ import com.maganati.reglet.BookmarkEnd;
 import com.maganati.reglet.Color;
 import com.maganati.reglet.ColumnBreak;
 import com.maganati.reglet.DocumentFormatWriter;
+import com.maganati.reglet.DrawingShape;
 import com.maganati.reglet.Footnote;
 import com.maganati.reglet.Heading;
 import com.maganati.reglet.Hyperlink;
 import com.maganati.reglet.ImageBlock;
 import com.maganati.reglet.Inline;
 import com.maganati.reglet.InlineImage;
+import com.maganati.reglet.Length;
 import com.maganati.reglet.ListBlock;
 import com.maganati.reglet.ListItem;
 import com.maganati.reglet.ListKind;
@@ -32,7 +34,10 @@ import com.maganati.reglet.PageBreak;
 import com.maganati.reglet.Paragraph;
 import com.maganati.reglet.ParagraphStyle;
 import com.maganati.reglet.PortableDocument;
+import com.maganati.reglet.PositionedArea;
 import com.maganati.reglet.Section;
+import com.maganati.reglet.ShapeDash;
+import com.maganati.reglet.ShapeKind;
 import com.maganati.reglet.TableBlock;
 import com.maganati.reglet.TableCell;
 import com.maganati.reglet.TableRow;
@@ -112,7 +117,7 @@ final class HtmlBuilder {
 
         String title = document.metadata().title();
         out.append(">\n<head>\n<meta charset=\"utf-8\">\n<title>").append(escape(title != null ? title : "")).append("</title>\n");
-        out.append("<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}</style>\n</head>\n<body>\n");
+        out.append("<style>body{font-family:serif;line-height:1.4;max-width:50em;margin:2em auto}table{border-collapse:collapse}td,th{padding:.2em .5em;vertical-align:top}table.b td,table.b th{border:1px solid #000}.area p,.area h1,.area h2,.area h3,.area h4,.area h5,.area h6{margin:0}</style>\n</head>\n<body>\n");
         for (Section section : document.sections()) {
             blocks(section.blocks());
         }
@@ -164,6 +169,8 @@ final class HtmlBuilder {
                 writeTable(table);
             } else if (block instanceof ImageBlock image) {
                 writeImage(image, false);
+            } else if (block instanceof PositionedArea area) {
+                writeArea(area);
             } else if (block instanceof PageBreak) {
                 out.append("<div style=\"page-break-after:always\"></div>\n");
             } else if (!(block instanceof ColumnBreak)) {
@@ -361,6 +368,52 @@ final class HtmlBuilder {
         }
 
         out.append("</table>\n");
+    }
+
+    /**
+     * A positioned area (ADR-0048): a box of its size whose items are placed absolutely, text boxes with their text,
+     * rectangles and ellipses with outline and fill, straight horizontal and vertical lines as borders.
+     */
+    private void writeArea(PositionedArea area) {
+        out.append("<div class=\"area\" style=\"position:relative;width:").append(pt(area.width())).append(";height:").append(pt(area.height())).append("\">\n");
+        for (DrawingShape item : area.items()) {
+            StringBuilder css = new StringBuilder("position:absolute;box-sizing:border-box;overflow:hidden;left:")
+                .append(pt(item.offsetX() == null ? Length.ZERO : item.offsetX())).append(";top:").append(pt(item.offsetY() == null ? Length.ZERO : item.offsetY()))
+                .append(";width:").append(pt(item.width())).append(";height:").append(pt(item.height()));
+            String border = item.outline() != null
+                ? pt(item.outlineWidth()) + " " + (item.dash() == ShapeDash.SOLID ? "solid" : item.dash() == ShapeDash.DASH ? "dashed" : "dotted") + " " + css(item.outline())
+                : null;
+            if (item.kind() == ShapeKind.LINE && (item.height().points() == 0 || item.width().points() == 0)) {
+                css.append(item.height().points() == 0 ? ";border-top:" : ";border-left:").append(border != null ? border : "1pt solid #000");
+            } else if (item.kind() == ShapeKind.LINE || item.kind() == ShapeKind.FREEFORM) {
+                report("A slanted line or a freeform shape in a positioned area");
+                continue;
+            } else {
+                if (border != null) {
+                    css.append(";border:").append(border);
+                }
+                if (item.fill() != null) {
+                    css.append(";background:").append(css(item.fill()));
+                }
+                if (item.kind() == ShapeKind.ELLIPSE) {
+                    css.append(";border-radius:50%");
+                } else if (item.kind() == ShapeKind.ROUND_RECTANGLE) {
+                    css.append(";border-radius:").append(pt(Length.fromPoints(Math.min(item.width().points(), item.height().points()) / 6)));
+                }
+            }
+
+            out.append("<div style=\"").append(css).append("\">");
+            if (item.content() != null) {
+                out.append('\n');
+                blocks(item.content());
+            }
+            out.append("</div>\n");
+        }
+        out.append("</div>\n");
+    }
+
+    private static String pt(Length length) {
+        return NetFormat.fixed(length.points(), 2) + "pt";
     }
 
     private void writeImage(ImageBlock image, boolean inLine) {

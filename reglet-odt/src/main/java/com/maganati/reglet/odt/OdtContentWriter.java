@@ -12,7 +12,6 @@ import com.maganati.reglet.ColumnBreak;
 import com.maganati.reglet.Comment;
 import com.maganati.reglet.CommentEnd;
 import com.maganati.reglet.DateField;
-import com.maganati.reglet.Diagram;
 import com.maganati.reglet.DocPropertyField;
 import com.maganati.reglet.DocVariableField;
 import com.maganati.reglet.DrawingShape;
@@ -87,6 +86,7 @@ import com.maganati.reglet.internal.ParagraphStyleResolver;
 import com.maganati.reglet.internal.PlacedShape;
 import com.maganati.reglet.internal.RunFormat;
 import com.maganati.reglet.internal.RunFormatResolver;
+import com.maganati.reglet.internal.ShapeGroup;
 import com.maganati.reglet.internal.TableConditionalStyle;
 import com.maganati.reglet.internal.TableLayout;
 import com.maganati.reglet.internal.TableOfContentsScan;
@@ -778,7 +778,7 @@ final class OdtContentWriter {
             writeImageBlock(writer, image, images, paragraphStyles, xmlBehavior);
         } else if (block instanceof DrawingShape shape) {
             writeDrawingShape(writer, shape, textStyles, paragraphStyles, images, xmlBehavior, state, numbering, fields);
-        } else if (block instanceof Diagram diagram) {
+        } else if (block instanceof ShapeGroup diagram) {
             writeDiagram(writer, diagram, textStyles, paragraphStyles, images, xmlBehavior, state, numbering, fields);
         } else if (block instanceof FormField field) {
             String controlId = state.forms.get(field);
@@ -995,12 +995,12 @@ final class OdtContentWriter {
         if (breakStyle != null) {
             writer.writeAttributeString("text", "style-name", OdtNamespaces.TEXT, breakStyle);
         }
-        writeShapeElement(writer, shape, textStyles, paragraphStyles, images, xmlBehavior, state, numbering, fields, null);
+        writeShapeElement(writer, shape, textStyles, paragraphStyles, images, xmlBehavior, state, numbering, fields, null, false);
         writer.writeEndElement();
     }
 
-    /** A diagram (ADR-0030): a group, anchored as a character, of the shapes it expands to. */
-    private static void writeDiagram(XmlWriter writer, Diagram diagram, Map<OdtTextStyleKey, String> textStyles, OdtParagraphStyles paragraphStyles,
+    /** A diagram (ADR-0030) or a positioned area (ADR-0048): a group, anchored as a character, of its shapes. */
+    private static void writeDiagram(XmlWriter writer, ShapeGroup diagram, Map<OdtTextStyleKey, String> textStyles, OdtParagraphStyles paragraphStyles,
             Map<ImageBlock, OdtImageResource> images, InvalidXmlCharacterBehavior xmlBehavior, OdtBlockState state, NumberingLookup numbering,
             FieldContext fields) {
         writer.writeStartElement("text", "p", OdtNamespaces.TEXT);
@@ -1008,7 +1008,7 @@ final class OdtContentWriter {
         writer.writeAttributeString("text", "anchor-type", OdtNamespaces.TEXT, "as-char");
         writeAltText(writer, diagram.altText(), xmlBehavior);
         for (PlacedShape placed : OdtDiagrams.shapes(diagram)) {
-            writeShapeElement(writer, placed.shape(), textStyles, paragraphStyles, images, xmlBehavior, state, numbering, fields, placed);
+            writeShapeElement(writer, placed.shape(), textStyles, paragraphStyles, images, xmlBehavior, state, numbering, fields, placed, diagram.isFigure());
         }
         writer.writeEndElement();
         writer.writeEndElement();
@@ -1017,7 +1017,7 @@ final class OdtContentWriter {
     @SuppressWarnings("try") // the scope only restores the spacing rule on close
     private static void writeShapeElement(XmlWriter writer, DrawingShape shape, Map<OdtTextStyleKey, String> textStyles,
             OdtParagraphStyles paragraphStyles, Map<ImageBlock, OdtImageResource> images, InvalidXmlCharacterBehavior xmlBehavior,
-            OdtBlockState state, NumberingLookup numbering, FieldContext fields, PlacedShape placed) {
+            OdtBlockState state, NumberingLookup numbering, FieldContext fields, PlacedShape placed, boolean figure) {
         String element = switch (shape.kind()) {
             case LINE -> "line";
             case ELLIPSE -> "ellipse";
@@ -1026,7 +1026,7 @@ final class OdtContentWriter {
             default -> "rect";
         };
         writer.writeStartElement("draw", element, OdtNamespaces.DRAW);
-        writer.writeAttributeString("draw", "style-name", OdtNamespaces.DRAW, OdtShapes.styleName(shape, placed != null && shape.kind() == ShapeKind.TEXT_BOX));
+        writer.writeAttributeString("draw", "style-name", OdtNamespaces.DRAW, OdtShapes.styleName(shape, figure && shape.kind() == ShapeKind.TEXT_BOX));
         if (placed == null) {
             writer.writeAttributeString("text", "anchor-type", OdtNamespaces.TEXT, shape.wrap() == ImageWrap.NONE ? "as-char" : "paragraph");
         }

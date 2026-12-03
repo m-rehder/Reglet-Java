@@ -3,13 +3,14 @@ package com.maganati.reglet;
 import com.maganati.reglet.internal.DiagramLayout;
 import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.PlacedShape;
+import com.maganati.reglet.internal.ShapeGroup;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 /** A flow diagram (ADR-0030): nodes with fixed positions and connectors between them, in an area of fixed size. It is drawn as a group of shapes; the connectors are paths with arrowheads, not glued to the nodes. The caller places the nodes; there is no automatic layout and the elbow route does not avoid other nodes. */
-public final class Diagram extends Block implements Cloneable {
+public final class Diagram extends Block implements ShapeGroup, Cloneable {
     private String altText;
 
     /** The most nodes in one diagram. */
@@ -83,6 +84,7 @@ public final class Diagram extends Block implements Cloneable {
     }
 
     /** Internal API: the shapes the diagram is drawn as, with their positions in the area, in drawing order. */
+    @Override
     public List<PlacedShape> shapes() {
         List<PlacedShape> result = shapes;
         if (result == null) {
@@ -90,6 +92,12 @@ public final class Diagram extends Block implements Cloneable {
             shapes = result;
         }
         return result;
+    }
+
+    /** Internal API: true, a diagram is a figure. */
+    @Override
+    public boolean isFigure() {
+        return true;
     }
 
     /** Internal API: a number in the round-trip form ({@code ToString("R")}). */

@@ -169,6 +169,15 @@ final class HtmlStyles {
         } else if (text.endsWith("%")) {
             factor = reference / 100;
             number = text.substring(0, text.length() - 1);
+        } else if (text.endsWith("mm")) {
+            factor = 72 / 25.4;
+            number = text.substring(0, text.length() - 2);
+        } else if (text.endsWith("cm")) {
+            factor = 72 / 2.54;
+            number = text.substring(0, text.length() - 2);
+        } else if (text.endsWith("in")) {
+            factor = 72;
+            number = text.substring(0, text.length() - 2);
         } else {
             factor = 0.75;
             number = text;

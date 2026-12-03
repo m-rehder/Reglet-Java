@@ -29,6 +29,7 @@ import javax.lang.model.element.RecordComponentElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.TypeParameterElement;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeKind;
 import javax.lang.model.type.TypeMirror;
 import javax.lang.model.util.Elements;
@@ -266,11 +267,21 @@ public final class ApiReference implements Doclet {
         if (kind == ElementKind.CLASS && superclass.getKind() == TypeKind.DECLARED && !superclass.toString().equals("java.lang.Object")) {
             text.append(" extends ").append(simple(superclass));
         }
-        if (!type.getInterfaces().isEmpty()) {
+        List<? extends TypeMirror> interfaces = type.getInterfaces().stream().filter(ApiReference::isVisible).toList();
+        if (!interfaces.isEmpty()) {
             text.append(kind == ElementKind.INTERFACE ? " extends " : " implements ")
-                .append(type.getInterfaces().stream().map(ApiReference::simple).collect(Collectors.joining(", ")));
+                .append(interfaces.stream().map(ApiReference::simple).collect(Collectors.joining(", ")));
         }
         return text.toString();
+    }
+
+    /** An interface outside the internal packages (C# IsVisible). */
+    private static boolean isVisible(TypeMirror type) {
+        Element element = ((DeclaredType) type).asElement();
+        while (!(element instanceof PackageElement)) {
+            element = element.getEnclosingElement();
+        }
+        return isPublicPackage((PackageElement) element);
     }
 
     private static String typeParameters(List<? extends TypeParameterElement> parameters) {

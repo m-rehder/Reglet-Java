@@ -1,7 +1,6 @@
 package com.maganati.reglet.odt;
 
 import com.maganati.reglet.Block;
-import com.maganati.reglet.Diagram;
 import com.maganati.reglet.ListBlock;
 import com.maganati.reglet.ListItem;
 import com.maganati.reglet.PageOrientation;
@@ -13,6 +12,7 @@ import com.maganati.reglet.TableRow;
 import com.maganati.reglet.Typography;
 import com.maganati.reglet.internal.DiagramLayout;
 import com.maganati.reglet.internal.PlacedShape;
+import com.maganati.reglet.internal.ShapeGroup;
 import com.maganati.reglet.internal.TableLayout;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -26,19 +26,19 @@ import java.util.Map;
  */
 final class OdtDiagrams {
     // C# AsyncLocal: the writer is synchronous, so the thread carries the write.
-    private static final ThreadLocal<Map<Diagram, List<PlacedShape>>> CURRENT = new ThreadLocal<>();
+    private static final ThreadLocal<Map<ShapeGroup, List<PlacedShape>>> CURRENT = new ThreadLocal<>();
 
     private OdtDiagrams() {}
 
     /** The shapes to write for a diagram: shrunk to its place while a write is running, else its own. */
-    static List<PlacedShape> shapes(Diagram diagram) {
-        Map<Diagram, List<PlacedShape>> map = CURRENT.get();
+    static List<PlacedShape> shapes(ShapeGroup diagram) {
+        Map<ShapeGroup, List<PlacedShape>> map = CURRENT.get();
         List<PlacedShape> shapes = map != null ? map.get(diagram) : null;
         return shapes != null ? shapes : diagram.shapes();
     }
 
     /** The text blocks of the shapes of a diagram, in drawing order. */
-    static List<Block> content(Diagram diagram) {
+    static List<Block> content(ShapeGroup diagram) {
         List<Block> blocks = new ArrayList<>();
         for (PlacedShape placed : shapes(diagram)) {
             if (placed.shape().content() != null) {
@@ -56,7 +56,7 @@ final class OdtDiagrams {
 
     /** Works out the place of every diagram of the document for the time of one write. */
     static Scope use(PortableDocument document) {
-        Map<Diagram, List<PlacedShape>> map = new IdentityHashMap<>();
+        Map<ShapeGroup, List<PlacedShape>> map = new IdentityHashMap<>();
         for (Section section : document.sections()) {
             boolean landscape = section.orientation() == PageOrientation.LANDSCAPE;
             double width = (landscape ? section.pageSize().height().points() : section.pageSize().width().points())
@@ -64,18 +64,18 @@ final class OdtDiagrams {
             collect(section.blocks(), width, map, 0);
         }
 
-        Map<Diagram, List<PlacedShape>> previous = CURRENT.get();
+        Map<ShapeGroup, List<PlacedShape>> previous = CURRENT.get();
         CURRENT.set(map);
         return () -> CURRENT.set(previous);
     }
 
-    private static void collect(List<Block> blocks, double available, Map<Diagram, List<PlacedShape>> map, int depth) {
+    private static void collect(List<Block> blocks, double available, Map<ShapeGroup, List<PlacedShape>> map, int depth) {
         if (depth > 32) {
             return;
         }
 
         for (Block block : blocks) {
-            if (block instanceof Diagram diagram) {
+            if (block instanceof ShapeGroup diagram) {
                 if (!map.containsKey(diagram)) {
                     map.put(diagram, DiagramLayout.scale(diagram.shapes(), Math.min(1, Math.max(1, available) / diagram.width().points())));
                 }

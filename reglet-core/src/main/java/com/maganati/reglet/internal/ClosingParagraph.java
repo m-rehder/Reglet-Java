@@ -14,6 +14,7 @@ import com.maganati.reglet.ImageBlock;
 import com.maganati.reglet.ListBlock;
 import com.maganati.reglet.PageBreak;
 import com.maganati.reglet.Paragraph;
+import com.maganati.reglet.PositionedArea;
 import com.maganati.reglet.TableOfContents;
 import com.maganati.reglet.TableOfFigures;
 import java.util.List;
@@ -46,7 +47,7 @@ public final class ClosingParagraph {
             || last instanceof AlphabeticalIndex) {
             return true;
         }
-        if (last instanceof Diagram || last instanceof Equation || last instanceof Chart || last instanceof EmbeddedObject
+        if (last instanceof Diagram || last instanceof PositionedArea || last instanceof Equation || last instanceof Chart || last instanceof EmbeddedObject
             || last instanceof PageBreak || last instanceof ColumnBreak) {
             return !inBand;
         }

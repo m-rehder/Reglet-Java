@@ -6,13 +6,13 @@ import com.maganati.reglet.ChartKind;
 import com.maganati.reglet.ChartLegendPosition;
 import com.maganati.reglet.ChartSeries;
 import com.maganati.reglet.Color;
-import com.maganati.reglet.Diagram;
 import com.maganati.reglet.InvalidXmlCharacterBehavior;
 import com.maganati.reglet.Length;
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.internal.BlockScan;
 import com.maganati.reglet.internal.NetFormat;
+import com.maganati.reglet.internal.ShapeGroup;
 import com.maganati.reglet.internal.XmlText;
 import com.maganati.reglet.internal.xml.XmlWriter;
 import java.util.ArrayList;
@@ -45,7 +45,7 @@ final class OdtCharts {
 
     /** All blocks of the type in document order (also in tables, lists, text boxes and diagrams). */
     static <T extends Block> List<T> enumerate(Class<T> type, List<? extends Block> blocks) {
-        return BlockScan.enumerate(type, blocks, block -> block instanceof Diagram diagram ? OdtDiagrams.content(diagram) : null);
+        return BlockScan.enumerate(type, blocks, block -> block instanceof ShapeGroup diagram ? OdtDiagrams.content(diagram) : null);
     }
 
     static boolean hasChart(List<Block> blocks) {
