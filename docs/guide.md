@@ -1,12 +1,12 @@
 # Reglet guide
 
-Writer options per format, document templates, Excel workbooks, file validation and the MCP server in detail. For a first overview see the
+Writer options per format, document templates, Excel and LibreOffice workbooks, positioned areas, file validation and the MCP server in detail. For a first overview see the
 [README](../README.md) and the [example gallery](examples.md).
 
 ## Format options
 
 `DocumentWriter.write` accepts optional, format-specific options
-(`DocxWriteOptions`, `OdtWriteOptions`, `PdfWriteOptions`) based on `WriteOptions`. Options are immutable: every
+(`DocxWriteOptions`, `OdtWriteOptions`, `PdfWriteOptions`, `HtmlWriteOptions`) based on `WriteOptions`. Options are immutable: every
 `with…` call returns a changed copy.
 
 - `withUnsupportedContent` (`WARN`/`FAIL`): unsupported features are collected as warnings or
@@ -39,7 +39,7 @@ Further PDF options are optional:
 
 - `withHyphenation` (`HyphenationPatterns`): the words are broken at the positions that the
   patterns of the caller allow (Liang algorithm, TeX format). The optional module
-  `reglet-hyphenation` ships the TeX patterns of 24 languages (`HyphenationLanguages.load("de")`);
+  `reglet-hyphenation` ships 24 TeX pattern sets for 22 languages (`HyphenationLanguages.load("de")`);
   the other modules ship none. The soft hyphen (`U+00AD`) in the text is a break opportunity in every format.
 - `withSignature` (`PdfSignatureOptions`, a certificate and its private key): the document is signed (RSA); the PDF
   carries a detached CMS SignedData (RFC 5652) in its signature dictionary. With `withPades(true)` the signature
@@ -54,7 +54,7 @@ Further PDF options are optional:
 - `withViewerPreferences`, `withPageLayout` and `withPageMode`: window flags and opening mode of the viewer;
   `PageTemplate.withPictureWatermark` (PNG/JPEG) draws a picture watermark behind every page.
 
-The DOCX and PDF writers can protect a document:
+The DOCX, ODT and PDF writers can protect a document:
 
 - `DocxWriteOptions.withEncryption` (`DocxEncryptionOptions`) wraps the package in the ECMA-376 agile
   container; `DocxReadOptions.withPassword` or `DocumentReader.read(stream, format, password)` opens
@@ -63,6 +63,9 @@ The DOCX and PDF writers can protect a document:
   of the package; `DocxSignatureReader.read` verifies it and can check the certificate chain
   against caller-supplied trusted roots. `PdfSignatureReader.read` does the same for PDF
   signatures and document timestamps (byte range, CMS signature, time-stamp token).
+- `OdtWriteOptions.withEncryption` (`OdtEncryptionOptions`) encrypts an ODT package as LibreOffice does;
+  `OdtReadOptions.withPassword` opens it. `OdtWriteOptions.withSignature` (`OdtSignatureOptions`) signs it, and
+  `OdtSignatureReader.read` verifies it.
 
 ## Floating images and shapes
 
@@ -79,6 +82,23 @@ ImageBlock image = new ImageBlock(png, ImageMediaType.PNG)
     .withVerticalRelativeTo(VerticalAnchor.PAGE).withOffsetY(Length.fromMillimeters(15));
 ```
 
+## Positioned areas
+
+`new PositionedArea(width, height, items)` (ADR-0048) is a block of fixed size in the flow whose `DrawingShape` items
+(text boxes, rectangles, lines) sit at their `offsetX`/`offsetY` from the area's top left corner, for forms with a
+fixed grid. The text of a text box has no inset and is clipped to its box; the PDF moves on by exactly the area's
+height, also in a table cell. DOCX and ODT write the area as a group, HTML as a `position:relative` box with
+`position:absolute` children, and the HTML reader reads that form back (lengths also in `mm`, `cm` and `in`).
+
+```java
+PositionedArea area = new PositionedArea(Length.fromMillimeters(170), Length.fromMillimeters(45), List.of(
+    new DrawingShape(ShapeKind.TEXT_BOX, Length.fromMillimeters(85), Length.fromMillimeters(40),
+            List.of(new Paragraph(new TextRun("Sample Ltd")), new Paragraph(new TextRun("1 Example Street"))), null)
+        .withOffsetX(Length.fromMillimeters(0)).withOffsetY(Length.fromMillimeters(5)),
+    new DrawingShape(ShapeKind.RECTANGLE, Length.fromMillimeters(60), Length.fromMillimeters(20))
+        .withOffsetX(Length.fromMillimeters(110)).withOffsetY(Length.ZERO).withOutline(new Color(0, 0, 0))));
+```
+
 ## Drawing a PDF page by page
 
 `PdfCanvas` writes a PDF whose pages are drawn at fixed coordinates instead of laid out: data sheets,
@@ -86,7 +106,7 @@ forms, labels. Units are points, the origin is the top left of the page and y po
 
 ```java
 PdfCanvas canvas = new PdfCanvas(new PdfWriteOptions().withFontCollection(fonts));
-canvas.setMetadata(new DocumentMetadata().withTitle("Production data sheet").withCreator("Planning tool 26.11"));
+canvas.setMetadata(new DocumentMetadata().withTitle("Production data sheet").withCreator("Example app 1.0"));
 PdfCanvasFont font = new PdfCanvasFont("Narrow Sans");
 PdfCanvasPage page = canvas.addPage(PageSize.A3, PageOrientation.LANDSCAPE);
 page.translate(20, 20);
@@ -120,7 +140,7 @@ that looks like the saved file: the same page count, page breaks, line breaks, h
 numbers, landscape sections and floating objects. Every page is a `div` with the class `{prefix}page` and the page's
 size in points, holding an SVG with the drawing and real text: it can be selected, copied and found, in the order
 `PdfDocumentReader` extracts it. The fonts of `PdfWriteOptions.fontCollection` that the pages use are embedded as
-`@font-face`; every text run is stretched to the PDF's width, so it ends where it ends in the PDF. `PdfCanvas.writeHtml`
+`@font-face`, reduced to the characters the pages write with them (whole when the font's licence forbids subsetting); every text run is stretched to the PDF's width, so it ends where it ends in the PDF. `PdfCanvas.writeHtml`
 does the same for a canvas.
 
 ```java
@@ -209,9 +229,10 @@ ImageBlock logo = new ImageBlock(svgBytes, ImageMediaType.SVG)
     .withRasterFallback(new ImageBlock(pngBytes, ImageMediaType.PNG));
 ```
 
-## Excel workbooks
+## Workbooks (XLSX and ODS)
 
-The module `reglet-xlsx` writes and reads Excel workbooks. The model lives in `reglet-core` beside the document model,
+The module `reglet-xlsx` writes and reads Excel workbooks; `reglet-ods` writes and reads the same workbook as ODS for
+LibreOffice Calc. The model lives in `reglet-core` beside the document model,
 but unlike a document it is mutable and filled cell by cell:
 
 ```java

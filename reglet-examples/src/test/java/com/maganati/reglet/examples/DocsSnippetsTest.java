@@ -11,6 +11,7 @@ import com.maganati.reglet.CellStyle;
 import com.maganati.reglet.Color;
 import com.maganati.reglet.DocumentMetadata;
 import com.maganati.reglet.DocumentTemplate;
+import com.maganati.reglet.DrawingShape;
 import com.maganati.reglet.HorizontalAnchor;
 import com.maganati.reglet.HorizontalFloatAlignment;
 import com.maganati.reglet.ImageBlock;
@@ -19,11 +20,15 @@ import com.maganati.reglet.ImageWrap;
 import com.maganati.reglet.Length;
 import com.maganati.reglet.PageOrientation;
 import com.maganati.reglet.PageSize;
+import com.maganati.reglet.Paragraph;
 import com.maganati.reglet.PortableDocument;
+import com.maganati.reglet.PositionedArea;
 import com.maganati.reglet.ReadResult;
+import com.maganati.reglet.ShapeKind;
 import com.maganati.reglet.SheetPageSetup;
 import com.maganati.reglet.TemplatePlaceholderType;
 import com.maganati.reglet.TemplateRegionRow;
+import com.maganati.reglet.TextRun;
 import com.maganati.reglet.ValidationIssue;
 import com.maganati.reglet.VerticalAnchor;
 import com.maganati.reglet.Workbook;
@@ -80,7 +85,7 @@ class DocsSnippetsTest {
             assertTrue(docs.contains("```java\n" + code + "\n```"), "snippet " + snippet.group(1) + " differs from the documentation");
             count++;
         }
-        assertEquals(13, count);
+        assertEquals(14, count);
     }
 
     @Test
@@ -168,13 +173,26 @@ class DocsSnippetsTest {
     }
 
     @Test
+    void guidePositionedArea() {
+        // snippet: guide-positioned-area
+        PositionedArea area = new PositionedArea(Length.fromMillimeters(170), Length.fromMillimeters(45), List.of(
+            new DrawingShape(ShapeKind.TEXT_BOX, Length.fromMillimeters(85), Length.fromMillimeters(40),
+                    List.of(new Paragraph(new TextRun("Sample Ltd")), new Paragraph(new TextRun("1 Example Street"))), null)
+                .withOffsetX(Length.fromMillimeters(0)).withOffsetY(Length.fromMillimeters(5)),
+            new DrawingShape(ShapeKind.RECTANGLE, Length.fromMillimeters(60), Length.fromMillimeters(20))
+                .withOffsetX(Length.fromMillimeters(110)).withOffsetY(Length.ZERO).withOutline(new Color(0, 0, 0))));
+        // end snippet
+        assertEquals(2, area.items().size());
+    }
+
+    @Test
     void guideCanvas() throws IOException {
         FontCollection fonts = FontCollection.EMPTY;
         byte[] png = Assets.solidPng(4, 4, 0, 0, 0);
         ByteArrayOutputStream stream = new ByteArrayOutputStream();
         // snippet: guide-canvas
         PdfCanvas canvas = new PdfCanvas(new PdfWriteOptions().withFontCollection(fonts));
-        canvas.setMetadata(new DocumentMetadata().withTitle("Production data sheet").withCreator("Planning tool 26.11"));
+        canvas.setMetadata(new DocumentMetadata().withTitle("Production data sheet").withCreator("Example app 1.0"));
         PdfCanvasFont font = new PdfCanvasFont("Narrow Sans");
         PdfCanvasPage page = canvas.addPage(PageSize.A3, PageOrientation.LANDSCAPE);
         page.translate(20, 20);
