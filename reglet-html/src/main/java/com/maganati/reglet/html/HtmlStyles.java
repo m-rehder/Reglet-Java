@@ -187,6 +187,15 @@ final class HtmlStyles {
         } else if (text.endsWith("%")) {
             factor = reference / 100;
             number = text.substring(0, text.length() - 1);
+        } else if (text.endsWith("mm")) {
+            factor = 72 / 25.4;
+            number = text.substring(0, text.length() - 2);
+        } else if (text.endsWith("cm")) {
+            factor = 72 / 2.54;
+            number = text.substring(0, text.length() - 2);
+        } else if (text.endsWith("in")) {
+            factor = 72;
+            number = text.substring(0, text.length() - 2);
         } else {
             factor = 0.75;
             number = text;
@@ -308,10 +317,36 @@ final class HtmlStyles {
         return parseColor(value);
     }
 
+    /**
+     * The top, bottom and left margin of an element in points, from {@code margin} (one to four values, as in CSS) and
+     * {@code margin-top}/{@code -bottom}/{@code -left}, which win; null where none is given or the value is not a length
+     * ({@code auto}, percentages). Negative margins count as 0; em is measured against {@code fontSize}.
+     *
+     * @return {top, bottom, left}
+     */
+    static Double[] margins(HtmlNode element, double fontSize) {
+        Map<String, String> style = declarations(element.attribute("style"));
+        List<String> parts = style.containsKey("margin") ? words(style.get("margin")) : List.of();
+        String top = style.containsKey("margin-top") ? style.get("margin-top") : !parts.isEmpty() ? parts.get(0) : null;
+        String bottom = style.containsKey("margin-bottom") ? style.get("margin-bottom") : parts.size() >= 3 ? parts.get(2) : !parts.isEmpty() ? parts.get(0) : null;
+        String left = style.containsKey("margin-left") ? style.get("margin-left")
+                : parts.size() == 4 ? parts.get(3) : parts.size() >= 2 ? parts.get(1) : !parts.isEmpty() ? parts.get(0) : null;
+        return new Double[] {marginLength(top, fontSize), marginLength(bottom, fontSize), marginLength(left, fontSize)};
+    }
+
+    // A percent margin is of the containing block's width, which the reader does not know; it is left out.
+    private static Double marginLength(String value, double fontSize) {
+        if (value == null || value.stripTrailing().endsWith("%")) {
+            return null;
+        }
+        Double points = parseLength(value, fontSize);
+        return points != null && points < 5000 ? Math.max(0, points) : null;
+    }
+
     /** The paragraph style a block element asks for (alignment, left margin); null when it asks for none. */
     static ParagraphStyle paragraphOf(HtmlNode element, ParagraphStyle outer) {
         TextAlignment alignment = alignmentOf(element);
-        Double margin = parseLength(declarations(element.attribute("style")).get("margin-left"), 11);
+        Double margin = margins(element, 11)[2];
         if (alignment == null && (margin == null || margin <= 0)) {
             return outer;
         }

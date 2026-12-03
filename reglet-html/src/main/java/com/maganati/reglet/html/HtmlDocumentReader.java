@@ -29,6 +29,8 @@ import com.maganati.reglet.ListItem;
 import com.maganati.reglet.ListKind;
 import com.maganati.reglet.NumberingDefinition;
 import com.maganati.reglet.NumberingLevel;
+import com.maganati.reglet.PageMargins;
+import com.maganati.reglet.PageSize;
 import com.maganati.reglet.PageCountField;
 import com.maganati.reglet.PageNumberField;
 import com.maganati.reglet.Paragraph;
@@ -502,6 +504,18 @@ final class HtmlConverter {
         String name = element.name;
         HtmlFormat inner = HtmlStyles.apply(format, element, BASE_SIZE);
         ParagraphStyle style = HtmlStyles.paragraphOf(element, outerStyle);
+        if (Set.of("p", "h1", "h2", "h3", "h4", "h5", "h6").contains(name)) {
+            // Only the element's own paragraph takes its top and bottom margin (a div's would go to every paragraph in it).
+            Double[] margins = HtmlStyles.margins(element, inner.size() != null ? inner.size() : BASE_SIZE);
+            boolean heading = name.charAt(0) == 'h';
+            if (margins[0] != null || margins[1] != null) {
+                // A heading with one margin keeps the default of the other (the PDF takes both defaults only when neither is set).
+                style = (style != null ? style : ParagraphStyle.DEFAULT)
+                        .withSpaceBefore(margins[0] != null ? Length.fromPoints(margins[0]) : heading ? Typography.HEADING_SPACE_BEFORE : null)
+                        .withSpaceAfter(margins[1] != null ? Length.fromPoints(margins[1]) : heading ? Typography.HEADING_SPACE_AFTER : null);
+            }
+        }
+
         switch (name) {
             case "h1", "h2", "h3", "h4", "h5", "h6" -> {
                 Builder builder = new Builder(null);
@@ -511,7 +525,8 @@ final class HtmlConverter {
 
                 if (!builder.inlines.isEmpty()) {
                     count();
-                    output.add(new Heading(HeadingLevel.of(name.charAt(1) - '0'), List.copyOf(builder.inlines)));
+                    output.add(new Heading(HeadingLevel.of(name.charAt(1) - '0'), List.copyOf(builder.inlines))
+                            .withStyle(style != null ? style : ParagraphStyle.DEFAULT));
                 }
 
                 output.addAll(builder.images);
@@ -642,12 +657,16 @@ final class HtmlConverter {
             // As in a browser: no grid without a border attribute, columns sized by their content unless widths are given.
             ParagraphBorder border = width != null && width > 0 ? new ParagraphBorder() : ParagraphBorder.NONE;
             List<Double> percents = columnPercents(table, rows, tableRows);
-            Double tableWidth = percent(table);
+            // table-layout:fixed as in a browser: the widths of the first row (or col elements), the rest shared equally,
+            // whatever the content; a word wider than its column breaks inside.
+            String layout = HtmlStyles.declarations(table.attribute("style")).get("table-layout");
+            boolean fixedLayout = layout != null && HtmlStyles.trim(layout).equalsIgnoreCase("fixed");
             output.add(new TableBlock(tableRows)
                     .withBorder(border)
                     .withColumnWidthPercents(percents)
-                    .withAutoFit(percents == null)
-                    .withWidthPercent(tableWidth != null && tableWidth <= TableBlock.MAX_WIDTH_PERCENT ? tableWidth : null));
+                    .withAutoFit(percents == null && !fixedLayout)
+                    .withFixedColumnWidths(fixedLayout)
+                    .withWidthPercent(tableWidthPercent(table)));
         } catch (IllegalArgumentException exception) {
             // As in .NET, where DocumentValidationException is an ArgumentException: the block limit lands here too.
             warn("HTML: a table with inconsistent rows is read as text.");
@@ -717,6 +736,37 @@ final class HtmlConverter {
         }
 
         return declared.stream().map(percent -> percent != null ? percent : (100 - known) / missing).toList();
+    }
+
+    /**
+     * The width of a table in percent of the text width: a percent width as it is, an absolute one (cm, mm, in, pt, px)
+     * against the text width of the default page, at most 100 % (a table wider than the text shrinks to it, as Reglet
+     * does with wide tables).
+     */
+    // shortcut: an absolute width is measured against the default page (A4, 1 in margins), not the section's; a page set
+    // later with other margins changes the result only for tables narrower than the text.
+    private static Double tableWidthPercent(HtmlNode table) {
+        Double percent = percent(table);
+        if (percent != null) {
+            return percent <= TableBlock.MAX_WIDTH_PERCENT ? percent : null;
+        }
+
+        String value = HtmlStyles.declarations(table.attribute("style")).get("width");
+        if (value == null) {
+            value = table.attribute("width");
+        }
+        if (value == null) {
+            return null;
+        }
+
+        value = HtmlStyles.trim(value);
+        Double points = value.endsWith("%") || value.toLowerCase(Locale.ROOT).endsWith("em") ? null : HtmlStyles.parseLength(value, BASE_SIZE);
+        if (points == null || points <= 0) {
+            return null;
+        }
+
+        double textWidth = PageSize.A4.width().points() - PageMargins.NORMAL.left().points() - PageMargins.NORMAL.right().points();
+        return Math.min(100, Math.max(1, points / textWidth * 100));
     }
 
     /** A width in percent from the {@code style} or the {@code width} attribute; null for other units. */

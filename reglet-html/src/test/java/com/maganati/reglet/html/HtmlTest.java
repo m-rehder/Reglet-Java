@@ -304,6 +304,29 @@ class HtmlTest {
     }
 
     @Test
+    void readsMarginsAndTableLayout() throws IOException {
+        // margin on a paragraph or heading is its space before and after; a heading with one margin keeps the other default.
+        List<Block> blocks = blocks(read("<h1 style=\"margin:0\">A</h1><h2 style=\"margin-top:0\">B</h2><p style=\"margin:2pt 0 4pt\">c</p><p style=\"margin:1em 0 0 18pt;font-size:10pt\">d</p><h3>E</h3>"));
+        ParagraphStyle none = ((Heading) blocks.get(0)).style();
+        assertTrue(Length.ZERO.equals(none.spaceBefore()) && Length.ZERO.equals(none.spaceAfter()), "h1 margin:0: " + none.spaceBefore() + " " + none.spaceAfter());
+        ParagraphStyle top = ((Heading) blocks.get(1)).style();
+        assertTrue(Length.ZERO.equals(top.spaceBefore()) && Typography.HEADING_SPACE_AFTER.equals(top.spaceAfter()), "h2 margin-top:0 keeps the space after");
+        ParagraphStyle paragraph = ((Paragraph) blocks.get(2)).style();
+        assertTrue(paragraph.spaceBefore().points() == 2 && paragraph.spaceAfter().points() == 4, "p margin 2pt 0 4pt: " + paragraph.spaceBefore() + " " + paragraph.spaceAfter());
+        ParagraphStyle four = ((Paragraph) blocks.get(3)).style();
+        assertTrue(four.spaceBefore().points() == 10 && four.leftIndent().points() == 18, "em against the font size; the fourth value is the left margin: " + four.spaceBefore() + " " + four.leftIndent());
+        assertEquals(null, ((Heading) blocks.get(4)).style().spaceBefore(), "a heading without margin keeps the defaults of the writers");
+
+        // table-layout:fixed keeps the given (or equal) widths whatever the content; an absolute table width is a share of the text width.
+        List<Block> tables = blocks(read("<table style=\"table-layout:fixed;width:21cm\"><tr><td>a<td>b</table><table style=\"width:8cm\"><tr><td>a</table><table width=\"50%\"><tr><td>a</table>"));
+        TableBlock fixedTable = (TableBlock) tables.get(0);
+        assertTrue(fixedTable.fixedColumnWidths() && !fixedTable.autoFit() && fixedTable.widthPercent() == 100, "fixed layout, wider than the text: " + fixedTable.widthPercent());
+        TableBlock narrow = (TableBlock) tables.get(1);
+        assertTrue(narrow.autoFit() && Math.abs(narrow.widthPercent() - (80 / 159.2 * 100)) < 0.01, "8cm of the A4 text width: " + narrow.widthPercent());
+        assertEquals(50.0, ((TableBlock) tables.get(2)).widthPercent(), "percent width as before");
+    }
+
+    @Test
     void readsPageFields() throws IOException {
         // <span data-field="page|pages"> become page fields; the paragraph takes the font around the first field.
         String html = "<p><span style=\"font-size:8pt\">Seite <span data-field=\"page\">9</span> von <span data-field=\"pages\">9</span></span></p>";
