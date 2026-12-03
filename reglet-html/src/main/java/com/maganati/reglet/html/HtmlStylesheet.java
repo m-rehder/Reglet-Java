@@ -5,10 +5,12 @@ import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Comparator;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import com.maganati.reglet.internal.Cancellation;
 import com.maganati.reglet.internal.NetChar;
@@ -31,6 +33,9 @@ final class HtmlStylesheet {
 
     /** The most rule parts times elements the reader matches; a larger stylesheet on a larger document is left out. */
     private static final long MAX_WORK = 20_000_000;
+
+    /** The most declarations copied into the elements' styles (each matching element gets its own copy; a match counts at least 1). */
+    private static final long MAX_COPIES = 2_000_000;
 
     /** The most compounds in one selector; @media blocks nested deeper than {@link #MAX_NESTING} are left out. */
     private static final int MAX_PARTS = 32;
@@ -70,20 +75,33 @@ final class HtmlStylesheet {
             return;
         }
 
+        // The class words of each element, split once (not per rule: a long class attribute made that quadratic).
+        List<Set<String>> classes = new ArrayList<>(elements.size());
+        for (HtmlNode element : elements) {
+            String value = element.attribute("class");
+            classes.add(value == null ? Set.of() : new HashSet<>(HtmlStyles.words(value)));
+        }
+
         // Rule by rule (so in their order), each with its own memo of the ancestor searches.
         List<List<Rule>> matched = new ArrayList<>(elements.size());
         for (int i = 0; i < elements.size(); i++) {
             matched.add(null);
         }
+        long copies = 0;
         for (Rule rule : rules) {
             Cancellation.check();
-            Matcher matcher = new Matcher(rule.selector(), elements.size());
+            Matcher matcher = new Matcher(rule.selector(), elements.size(), classes);
             for (HtmlNode element : elements) {
                 if (matcher.matches(0, element)) {
                     if (matched.get(element.index) == null) {
                         matched.set(element.index, new ArrayList<>());
                     }
                     matched.get(element.index).add(rule);
+                    copies += Math.max(1, rule.declarations().size());
+                    if (copies > MAX_COPIES) {
+                        warn.accept("HTML: the stylesheet is too large for a document of this size; it is left out.");
+                        return;
+                    }
                 }
             }
         }
@@ -183,7 +201,7 @@ final class HtmlStylesheet {
         int i = 0;
         while (i < css.length()) {
             int open = css.indexOf('{', i);
-            int semicolon = css.indexOf(';', i);
+            int semicolon = css.indexOf(';', i, open < 0 ? css.length() : open); // only up to the block: a search to the end made many rules quadratic
             if (open < 0) {
                 return;
             }
@@ -350,10 +368,12 @@ final class HtmlStylesheet {
         private final int count;
         private final BitSet known;
         private final BitSet found;
+        private final List<Set<String>> classes;
 
-        Matcher(Selector selector, int count) {
+        Matcher(Selector selector, int count, List<Set<String>> classes) {
             this.selector = selector;
             this.count = count;
+            this.classes = classes;
             int size = Math.multiplyExact(selector.parts().length, count);
             this.known = new BitSet(size);
             this.found = new BitSet(size);
@@ -361,7 +381,7 @@ final class HtmlStylesheet {
 
         // Recursion is bounded by the selector's parts (at most 32), not by the tree.
         boolean matches(int index, HtmlNode element) {
-            if (!HtmlStylesheet.matches(selector.parts()[index], element)) {
+            if (!HtmlStylesheet.matches(selector.parts()[index], element, classes.get(element.index))) {
                 return false;
             }
 
@@ -401,17 +421,12 @@ final class HtmlStylesheet {
         }
     }
 
-    private static boolean matches(Compound compound, HtmlNode element) {
+    private static boolean matches(Compound compound, HtmlNode element, Set<String> classes) {
         if ((compound.tag() != null && !compound.tag().equals(element.name))
                 || (compound.id() != null && !compound.id().equals(element.attribute("id")))) {
             return false;
         }
 
-        if (compound.classes().isEmpty()) {
-            return true;
-        }
-
-        List<String> classes = HtmlStyles.words(element.attribute("class") != null ? element.attribute("class") : "");
         return classes.containsAll(compound.classes());
     }
 }

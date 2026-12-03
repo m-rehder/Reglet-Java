@@ -97,7 +97,8 @@ final class HtmlXhtml {
             switch (c) {
                 case '&' -> output.append("&amp;");
                 case '<' -> output.append("&lt;");
-                case '>' -> output.append(raw ? ">" : "&gt;");
+                // "]]>" is not allowed in XML text, not even in a style sheet.
+                case '>' -> output.append(raw && !(i >= 2 && text.charAt(i - 1) == ']' && text.charAt(i - 2) == ']') ? ">" : "&gt;");
                 case '"' -> output.append(attribute ? "&quot;" : "\"");
                 case '\t', '\n', '\r' -> {
                     if (attribute) {

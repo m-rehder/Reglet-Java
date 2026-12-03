@@ -306,6 +306,33 @@ class HtmlTest {
         assertTrue(huge.warnings().stream().anyMatch(warning -> warning.message().contains("too large")), "rules times elements past the limit leave the stylesheet out");
     }
 
+    @Test
+    void readsManyRulesQuickly() throws IOException {
+        // Review: this and the next two were quadratic or unbounded; the input is small, the work must stay so.
+        long start = System.nanoTime();
+        read("<style>" + "a{}".repeat(400_000) + "</style><p>x</p>"); // the search for ";" ran to the end for every rule
+        assertTrue(System.nanoTime() - start < 2_000_000_000L, "many rules without a semicolon");
+    }
+
+    @Test
+    void readsClassRulesOnALongClassQuickly() throws IOException {
+        long start = System.nanoTime();
+        read("<style>" + ".y{}".repeat(16_000) + "</style><p class=\"" + "z ".repeat(24_000) + "\">x</p>"); // the class was split per rule
+        assertTrue(System.nanoTime() - start < 2_000_000_000L, "many class rules on a long class attribute");
+    }
+
+    @Test
+    void boundsCopiedDeclarations() throws IOException {
+        StringBuilder wide = new StringBuilder("<style>*{");
+        for (int index = 0; index < 100_000; index++) {
+            wide.append('x').append(index).append(":1;");
+        }
+        long start = System.nanoTime();
+        ReadResult copies = read(wide.append("}</style>").append("<p>x</p>".repeat(2_000)).toString()); // every element got all declarations
+        assertTrue(System.nanoTime() - start < 2_000_000_000L, "one rule with many declarations on many elements");
+        assertTrue(copies.warnings().stream().anyMatch(warning -> warning.message().contains("too large")), "too many copied declarations leave the stylesheet out");
+    }
+
     /** Parses XHTML with the XML parser; its doctype is cut first, as the parser refuses any DTD. */
     private static XElement parseXhtml(String xhtml) {
         assertTrue(xhtml.startsWith("<!DOCTYPE html>\n"), xhtml);
@@ -342,6 +369,11 @@ class HtmlTest {
         assertTrue(fragment.name().localName().equals("html") && fragment.element(XName.of("body")).elements(XName.of("p")).size() == 2, "a fragment is wrapped: " + fragment);
         XElement trailing = parseXhtml(HtmlDocumentReader.toXhtml("<html><body><p>x</p></body></html>tail"));
         assertEquals("xtail", trailing.element(XName.of("body")).value(), "text after </html> goes into the body");
+
+        // "]]>" is not allowed in XML text, not even in a style sheet.
+        String cdataEnd = HtmlDocumentReader.toXhtml("<style>a[title=\"]]>\"]{color:red} div > p{}</style><p>x</p>");
+        assertTrue(cdataEnd.contains("]]&gt;") && cdataEnd.contains("div > p"), cdataEnd);
+        parseXhtml(cdataEnd);
 
         // The XHTML reads as the HTML did.
         assertEquals(texts(read(html)), texts(read(xhtml)), "the same document");
