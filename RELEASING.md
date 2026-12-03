@@ -45,8 +45,8 @@ Maven Central only grants a groupId if you own the domain behind it. For `com.ma
      <servers>
        <server>
          <id>central</id>
-         <username>TOKEN-BENUTZERNAME</username>
-         <password>TOKEN-PASSWORT</password>
+         <username>TOKEN-USERNAME</username>
+         <password>TOKEN-PASSWORD</password>
        </server>
      </servers>
    </settings>
@@ -62,8 +62,8 @@ Maven Central requires a signature for every file. `gpg` is installed (`/opt/hom
    validity e.g. `3y`, name `Maik Rehder`, the email that should appear publicly on the key, a passphrase.
 2. Show the key ID: `gpg --list-secret-keys --keyid-format long` (the string after `ed25519/`).
 3. Publish the public key so that Central can verify the signatures:
-   `gpg --keyserver keyserver.ubuntu.com --send-keys <SCHLÜSSEL-ID>` and
-   `gpg --keyserver keys.openpgp.org --send-keys <SCHLÜSSEL-ID>` (confirm there via the email link).
+   `gpg --keyserver keyserver.ubuntu.com --send-keys <KEY-ID>` and
+   `gpg --keyserver keys.openpgp.org --send-keys <KEY-ID>` (confirm there via the email link).
 4. `gpg` asks for the passphrase when signing (macOS: `brew install pinentry-mac` for an input window). The passphrase
    and an export of the private key (`gpg --export-secret-keys --armor <ID>`) belong in the keychain or a
    secure backup, not in the repo and not in the vault.

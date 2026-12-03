@@ -97,13 +97,13 @@ HyphenationLanguagesChecks, the parity files of the formats.
 
 ## Independent checkers (optional, as in C#)
 
-- `REGLET_PYHANKO=<python mit pyhanko>`: `PdfSignatureValidatorTest` has pyHanko check a B-T signature and a document timestamp
+- `REGLET_PYHANKO=<python with pyhanko>`: `PdfSignatureValidatorTest` has pyHanko check a B-T signature and a document timestamp
   (local TSA from pyHanko).
-- `REGLET_MSOFFCRYPTO=<python mit msoffcrypto-tool>`: `LineNumbersAndDocxEncryptionTest` has msoffcrypto-tool decrypt an
+- `REGLET_MSOFFCRYPTO=<python with msoffcrypto-tool>`: `LineNumbersAndDocxEncryptionTest` has msoffcrypto-tool decrypt an
   encrypted DOCX.
-- `REGLET_XMLDSIG=<python mit lxml und cryptography>`: `DocxSignatureTest` has lxml check the canonicalization, signature value and digests
+- `REGLET_XMLDSIG=<python with lxml and cryptography>`: `DocxSignatureTest` has lxml check the canonicalization, signature value and digests
   of a DOCX signature.
-- `REGLET_VERAPDF=<veraPDF-Starter>` (e.g. `/opt/homebrew/bin/verapdf`): `PdfATest` has veraPDF check eleven PDF/A-2b/3b samples
+- `REGLET_VERAPDF=<veraPDF launcher>` (e.g. `/opt/homebrew/bin/verapdf`): `PdfATest` has veraPDF check eleven PDF/A-2b/3b samples
   (written, annotated, extracted, merged, rewritten).
 - `REGLET_SOFFICE=<soffice>` (macOS: `/Applications/LibreOffice.app/Contents/MacOS/soffice`): `OfficeSmokeTest` has
   LibreOffice convert the round-trip corpus, a signed ODT, comments and changes, and reads the result back.

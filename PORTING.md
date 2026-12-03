@@ -122,7 +122,7 @@ Goal: the same features and, where possible, byte-identical output to .NET.
 - [x] MCP: `reglet-mcp` (JPMS `com.maganati.reglet.mcp`), Maik's decision 2026-11-28: **own JSON-RPC over stdio without
   dependencies** instead of the MCP Java SDK (`Json`, `McpServer` with initialize/ping/tools/list/tools/call), tools as in .NET
   (`DocumentTools`, `PathPolicy`, `DocumentText`, `MarkdownDocument`). Start:
-  `java -p <Modulpfad> -m com.maganati.reglet.mcp/com.maganati.reglet.mcp.McpServer [--root DIR]…`. Tests: `Reglet.Mcp.Tests`
+  `java -p <module-path> -m com.maganati.reglet.mcp/com.maganati.reglet.mcp.McpServer [--root DIR]…`. Tests: `Reglet.Mcp.Tests`
   complete (the stdio session over pipes in process, also checked once as a real process). Input schemas by hand,
   not byte-identical to the .NET SDK; requests are answered in order, `notifications/cancelled` cancels nothing
 - [x] C# compatibility tests as JUnit: module `reglet-compat` (tests only, classpath), mapping in `reglet-compat/README.md`; as of 2026-11-28: all 126 files (without Program, TestRunner, GoldenPaths; FidelityChecks and VisualRegressionChecks deliberately not, see README), without differences (golden files character-identical); found on the way: `CertificateChain` did not check the validity of the trust anchor, `XmlParser` counted the depth one off from `XmlReader.Depth` (both fixed)
@@ -145,7 +145,7 @@ Goal: the same features and, where possible, byte-identical output to .NET.
   the unqualified exported packages of the eleven library modules; `ApiReferenceTest` runs Javadoc and fails if
   the file is out of date (rewrite with `-Dapi.write=true`, command in the file header). As in .NET: one line per constructor, field
   and method with signature and the first paragraph of the docs; record components are in the declaration
-- `gen.py SPEC.py`: generates wither classes from a compact specification (`SPECS = [dict(name=…, fields=[(Typ, name, Doku, Default, Check, Assign, nonnull)], …)]`, examples in the Git history of the generated classes). The path `BASE` points to `reglet-core`; adjust it for other modules.
+- `gen.py SPEC.py`: generates wither classes from a compact specification (`SPECS = [dict(name=…, fields=[(type, name, doc, default, check, assign, nonnull)], …)]`, examples in the Git history of the generated classes). The path `BASE` points to `reglet-core`; adjust it for other modules.
 - `permits.py`: rewrites the `permits` lists of `Block` and `Inline`; run it after every new block/inline type.
 - `dotnet-ref/`: `ref.csproj` with `ProjectReference` to `$(REGLET_REFERENCE)/src/Reglet.Core` (set the environment variable to the .NET checkout, e.g. `export REGLET_REFERENCE=~/Projects/Reglet`); `Program.cs.example` shows reflection on internal types and `ReadOnlySpan` delegates. Copy it to the scratchpad, adjust `Program.cs`, `dotnet run -- out.txt`.
 

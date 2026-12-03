@@ -1,7 +1,7 @@
 #!/bin/sh
-# Baut reglet-mcp als eigenständiges Laufzeit-Abbild (jlink): target/reglet-mcp/bin/reglet-mcp braucht kein installiertes Java.
+# Builds reglet-mcp as a self-contained runtime image (jlink): target/reglet-mcp/bin/reglet-mcp needs no installed Java.
 #   tools/mcp-image.sh            -> reglet-mcp/target/reglet-mcp
-#   reglet-mcp/target/reglet-mcp/bin/reglet-mcp --root <Ordner>
+#   reglet-mcp/target/reglet-mcp/bin/reglet-mcp --root <folder>
 set -eu
 cd "$(dirname "$0")/.."
 mvn -q package -DskipTests -pl reglet-mcp -am
