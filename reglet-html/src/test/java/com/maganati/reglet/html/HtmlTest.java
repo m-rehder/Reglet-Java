@@ -57,6 +57,9 @@ import com.maganati.reglet.TextStrikethrough;
 import com.maganati.reglet.Typography;
 import com.maganati.reglet.WriteResult;
 import com.maganati.reglet.WriteWarning;
+import com.maganati.reglet.internal.xml.XDocument;
+import com.maganati.reglet.internal.xml.XElement;
+import com.maganati.reglet.internal.xml.XName;
 
 /** Ported from HtmlChecks (without the facade conversion) and the HTML parts of MalformedInputChecks. */
 class HtmlTest {
@@ -301,6 +304,61 @@ class HtmlTest {
         assertTrue(System.nanoTime() - start < 2_000_000_000L, "a long selector on a deep tree");
         ReadResult huge = read("<style>" + "p{color:#ff0000}".repeat(20_000) + "</style>" + "<p>x</p>".repeat(2_000));
         assertTrue(huge.warnings().stream().anyMatch(warning -> warning.message().contains("too large")), "rules times elements past the limit leave the stylesheet out");
+    }
+
+    /** Parses XHTML with the XML parser; its doctype is cut first, as the parser refuses any DTD. */
+    private static XElement parseXhtml(String xhtml) {
+        assertTrue(xhtml.startsWith("<!DOCTYPE html>\n"), xhtml);
+        return XDocument.parse(xhtml.substring("<!DOCTYPE html>\n".length())).root();
+    }
+
+    @Test
+    void writesXhtml() throws IOException {
+        // ADR-0050: HTML 4 as a program writes it becomes XML an XML parser reads, with the same text and style sheet.
+        String html = """
+            <!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN">
+            <HTML><head><meta http-equiv="content-type" content="text/html; charset=UTF-8">
+            <style type="text/css">div > p { color: red } /* a & b */</style><title>A &amp; B</title>
+            <script>alert(1)</script></head>
+            <body><!-- note --><p class=lead>One<br>two &nbsp;<o:p>kept</o:p><p title='say "hi"'>A < B
+            <table><tr><td>x<td colspan=2>y</table><img src="data:image/png;base64,AA" alt=pic></body></HTML>
+            """;
+        String xhtml = HtmlDocumentReader.toXhtml(html);
+        XElement root = parseXhtml(xhtml);
+        assertTrue(root.name().localName().equals("html") && root.name().namespaceName().isEmpty(), "html root without a namespace: " + root.name());
+        assertTrue(!xhtml.contains("<script") && !xhtml.contains("note"), "doctype, no script, no comment: " + xhtml);
+        assertTrue(xhtml.contains("<meta http-equiv=\"content-type\" content=\"text/html; charset=UTF-8\" />"), "a void element closes itself: " + xhtml);
+        assertTrue(xhtml.contains("div > p { color: red } /* a &amp; b */"), "the style sheet keeps its child combinator: " + xhtml);
+        List<XElement> paragraphs = root.descendants(XName.of("p"));
+        assertTrue(paragraphs.size() == 2 && paragraphs.get(0).attribute(XName.of("class")).value().equals("lead")
+                && paragraphs.get(1).attribute(XName.of("title")).value().equals("say \"hi\""), "implied end tags, attributes");
+        assertTrue(paragraphs.get(0).value().contains("kept") && !xhtml.contains("o:p"), "a tag XML cannot take keeps its content");
+        List<XElement> cells = root.descendants(XName.of("td"));
+        assertTrue(cells.size() == 2 && cells.get(1).attribute(XName.of("colspan")).value().equals("2"), "implied cell ends");
+        assertTrue(paragraphs.get(1).value().startsWith("A < B"), "a lone < is text");
+
+        // One root: a fragment and text after </html> go into the body.
+        XElement fragment = parseXhtml(HtmlDocumentReader.toXhtml("<p>a<p>b"));
+        assertTrue(fragment.name().localName().equals("html") && fragment.element(XName.of("body")).elements(XName.of("p")).size() == 2, "a fragment is wrapped: " + fragment);
+        XElement trailing = parseXhtml(HtmlDocumentReader.toXhtml("<html><body><p>x</p></body></html>tail"));
+        assertEquals("xtail", trailing.element(XName.of("body")).value(), "text after </html> goes into the body");
+
+        // The XHTML reads as the HTML did.
+        assertEquals(texts(read(html)), texts(read(xhtml)), "the same document");
+    }
+
+    private static String texts(ReadResult result) {
+        List<String> parts = new java.util.ArrayList<>();
+        for (Block block : blocks(result)) {
+            if (block instanceof Paragraph) {
+                parts.add(text(block));
+            } else if (block instanceof TableBlock table) {
+                parts.add(String.join(",", table.rows().stream().flatMap(row -> row.cells().stream()).map(cell -> text(cell.blocks().get(0))).toList()));
+            } else {
+                parts.add(block.getClass().getSimpleName());
+            }
+        }
+        return String.join("|", parts);
     }
 
     @Test

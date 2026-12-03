@@ -24,7 +24,7 @@ final class HtmlParser {
     /** The deepest nesting of the tree; deeper elements are attached to the deepest one. */
     static final int MAX_DEPTH = 256;
 
-    private static final Set<String> VOID = Set.of(
+    static final Set<String> VOID = Set.of(
         "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr");
 
     private static final Set<String> RAW_TEXT = Set.of("script", "style", "textarea", "title");

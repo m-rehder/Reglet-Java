@@ -71,6 +71,21 @@ public final class HtmlDocumentReader implements DocumentFormatReader {
         HtmlStylesheet.apply(root, message -> HtmlConverter.warn(warnings, message));
         return new HtmlConverter(warnings).convert(root);
     }
+
+    /**
+     * Writes HTML as XHTML, so an XML parser reads it: the tree as a browser builds it (implied end tags, void elements
+     * such as {@code <meta>} or {@code <br>}, unquoted attributes, any case) in XML syntax with lowercase names, under
+     * {@code <!DOCTYPE html>}. Comments, scripts and processing instructions are left out, and so are tags and
+     * attributes whose names XML cannot take (their content stays). The text and the style sheets are kept.
+     *
+     * @param html the HTML, for example HTML 4 written by a program
+     * @return the XHTML
+     * @throws DocumentValidationException the HTML has too many elements
+     */
+    public static String toXhtml(String html) {
+        Objects.requireNonNull(html, "html");
+        return HtmlXhtml.write(html);
+    }
 }
 
 /** Finds the character set of an HTML byte stream: a byte order mark, then a meta tag in the first 1,024 bytes. */
