@@ -3487,6 +3487,7 @@ final class PdfBlockRenderer {
         double[] minimum = new double[columns];
         double[] maximum = new double[columns];
         int[] covered = new int[columns];
+        List<double[]> spanned = new ArrayList<>(); // {column, span, maximum}
         for (TableRow row : table.rows()) {
             int column = 0;
             for (TableCell cell : row.cells()) {
@@ -3500,28 +3501,36 @@ final class PdfBlockRenderer {
                 for (int offset = 0; offset < span && cell.rowSpan() > 1; offset++) {
                     covered[column + offset] = cell.rowSpan() - 1;
                 }
-                // shortcut: cells spanning several columns, images and nested tables do not size the columns; measure them when a table needs it.
+                if (span > 1 && !withMaximum) {
+                    column += span;
+                    continue;
+                }
+
+                // shortcut: images and nested tables do not size the columns; measure them when a table needs it.
+                double padding = 2 * com.maganati.reglet.internal.TableLayout.cellPadding(table, cell).horizontal().points();
+                List<Block> textBlocks = cell.blocks().stream().filter(block -> block instanceof Paragraph || block instanceof Heading).toList();
+                List<TextAtom> atoms = extractAtoms(textBlocks, cell, null).stream().filter(atom -> atom.bookmark == null && atom.comment == null).toList();
+                double longestWord = 0;
+                for (TextAtom atom : atoms) {
+                    if (!atom.isTab && !atom.isHardBreak) {
+                        for (TextAtom part : splitAtSpaces(atom)) {
+                            longestWord = Math.max(longestWord, measureAtom(part));
+                        }
+                    }
+                }
+                double longestLine = 0;
+                if (withMaximum) {
+                    for (List<TextAtom> line : wrapAtoms(new ArrayList<>(atoms), Double.MAX_VALUE)) {
+                        longestLine = Math.max(longestLine, lineWidth(line));
+                    }
+                }
+                // 0.01 pt of slack: a column exactly as wide as its longest word lost it to rounding and split it ("Pos" | ".").
+                double cellMaximum = Math.max(longestWord, longestLine) + padding + 0.01;
                 if (span == 1) {
-                    double padding = 2 * com.maganati.reglet.internal.TableLayout.cellPadding(table, cell).horizontal().points();
-                    List<Block> textBlocks = cell.blocks().stream().filter(block -> block instanceof Paragraph || block instanceof Heading).toList();
-                    List<TextAtom> atoms = extractAtoms(textBlocks, cell, null).stream().filter(atom -> atom.bookmark == null && atom.comment == null).toList();
-                    double longestWord = 0;
-                    for (TextAtom atom : atoms) {
-                        if (!atom.isTab && !atom.isHardBreak) {
-                            for (TextAtom part : splitAtSpaces(atom)) {
-                                longestWord = Math.max(longestWord, measureAtom(part));
-                            }
-                        }
-                    }
-                    double longestLine = 0;
-                    if (withMaximum) {
-                        for (List<TextAtom> line : wrapAtoms(new ArrayList<>(atoms), Double.MAX_VALUE)) {
-                            longestLine = Math.max(longestLine, lineWidth(line));
-                        }
-                    }
-                    // 0.01 pt of slack: a column exactly as wide as its longest word lost it to rounding and split it ("Pos" | ".").
                     minimum[column] = Math.max(minimum[column], longestWord + padding + 0.01);
-                    maximum[column] = Math.max(maximum[column], Math.max(longestWord, longestLine) + padding + 0.01);
+                    maximum[column] = Math.max(maximum[column], cellMaximum);
+                } else {
+                    spanned.add(new double[] {column, span, cellMaximum});
                 }
                 column += span;
             }
@@ -3531,7 +3540,33 @@ final class PdfBlockRenderer {
                 }
             }
         }
+        // What a cell over several columns would like beyond them (its unbroken text) is shared by those columns, after the
+        // single-column cells (narrow spans first, so a wide one sees the columns they widened).
+        // shortcut: its longest word does not widen the minimums, so a word longer than the columns breaks inside (as
+        // before); a long unbroken value would otherwise squeeze every other column to a letter. Share the minimum too
+        // with a cap at the table's width when a table needs it.
+        spanned.sort(java.util.Comparator.comparingDouble(cell -> cell[1]));
+        for (double[] cell : spanned) {
+            widen(maximum, (int) cell[0], (int) cell[1], cell[2]);
+        }
+
         return new double[][] {minimum, maximum};
+    }
+
+    /** Widens the columns {@code first} to first + span − 1 to {@code needed} together, in proportion to their widths (evenly when they have none). */
+    private static void widen(double[] widths, int first, int span, double needed) {
+        double have = 0.0;
+        for (int column = first; column < first + span; column++) {
+            have += widths[column];
+        }
+
+        if (needed <= have) {
+            return;
+        }
+
+        for (int column = first; column < first + span; column++) {
+            widths[column] += (needed - have) * (have > 0 ? widths[column] / have : 1.0 / span);
+        }
     }
 
     private List<TextAtom> extractAtoms(List<Block> blocks, TableCell cell, com.maganati.reglet.TableStyleArea area) {

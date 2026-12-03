@@ -228,6 +228,18 @@ class SmallChecksTest {
         String text = DocumentReader.readPdfPages(new ByteArrayInputStream(Packages.write(table, DocumentFormat.PDF))).get(0);
         assertTrue(text.startsWith("Pos. B"), "an AutoFit column keeps its longest word: " + text);
 
+        // Cells over two columns size them too (all text of this table is in such cells; the columns were as narrow as
+        // their padding and broke every word into letters); the empty width:0% columns stay narrow, as in a browser.
+        PortableDocument spans = Packages.read(("<table><tr><th colspan=2>Kind<th style=\"width: 0%\"><th colspan=2>Reference<th style=\"width: 0%\">"
+                + "<tr><td colspan=2>X1<td><td colspan=2>REFERENCE_VALUE_1<td></table>").getBytes(StandardCharsets.UTF_8), DocumentFormat.HTML);
+        String spanText = DocumentReader.readPdfPages(new ByteArrayInputStream(Packages.write(spans, DocumentFormat.PDF))).get(0);
+        assertTrue(spanText.contains("Reference") && spanText.contains("REFERENCE_VALUE_1"), "cells over several columns size them: " + spanText);
+        // A long unbroken value over several columns breaks inside; the label beside it keeps its word whole.
+        PortableDocument longValue = Packages.read(("<table><tr><td>Description<td colspan=3>" + "A".repeat(600) + "<tr><td>a<td>b<td>c<td>d</table>")
+                .getBytes(StandardCharsets.UTF_8), DocumentFormat.HTML);
+        String longText = DocumentReader.readPdfPages(new ByteArrayInputStream(Packages.write(longValue, DocumentFormat.PDF))).get(0);
+        assertTrue(longText.startsWith("Description"), "a long value over several columns does not squeeze the label: " + longText.substring(0, Math.min(80, longText.length())));
+
         String html = "<p><span style=\"font-size:8pt\">Seite <span data-field=\"page\">9</span> von <span data-field=\"pages\">9</span></span></p>";
         Block footer = Packages.read(html.getBytes(StandardCharsets.UTF_8), DocumentFormat.HTML).sections().get(0).blocks().get(0);
         PortableDocument document = new PortableDocument(new DocumentMetadata(), new Section(List.of(
