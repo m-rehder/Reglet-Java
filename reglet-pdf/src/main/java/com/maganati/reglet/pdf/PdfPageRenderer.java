@@ -73,7 +73,7 @@ final class PdfPageRenderer {
 
     private record LinkAnnotation(String target, double x1, double y1, double x2, double y2) {}
 
-    private record Widget(FormField field, double x, double y, double width, double height) {}
+    private record Widget(FormField field, double x, double y, double width, double height, PdfStructureTree.Annotation tag, boolean inBand) {}
 
     private record PageFootnote(int number, List<String> lines, boolean continuation, List<String> bookmarks) {}
 
@@ -968,7 +968,11 @@ final class PdfPageRenderer {
 
     void addFormWidget(FormField field, double x, double y, double width, double height) {
         if (!suppressAnnotations) {
-            widgets.add(new Widget(field, x, y, width, height));
+            // PDF/UA: a Form element in the reading order where the field stands, its widget referenced once written.
+            // A field of a header or footer is tagged too (PDF/UA wants every visible annotation in the tree), where the page's
+            // reading order stands when the band is drawn.
+            widgets.add(new Widget(field, x, y, width, height,
+                    structure.addAnnotation("Form", field.toolTip() != null ? field.toolTip() : field.name(), pageObject), inBand));
         }
     }
 
@@ -1279,9 +1283,15 @@ final class PdfPageRenderer {
 
         // ADR-0024: the widgets of the form fields of this page.
         for (Widget widget : widgets) {
-            Integer formWidget = forms != null ? forms.writeWidget(widget.field(), widget.x(), widget.y(), widget.width(), widget.height(), currentPage) : null;
+            PdfStructureTree.Annotation tag = widget.tag();
+            Integer formWidget = forms != null
+                    ? forms.writeWidget(widget.field(), widget.x(), widget.y(), widget.width(), widget.height(), currentPage, tag.key(), widget.inBand())
+                    : null;
             if (formWidget != null) {
                 annotationObjects.add(formWidget);
+                structure.setReference(tag.element(), formWidget, currentPage);
+            } else {
+                structure.remove(tag.element(), tag.key());
             }
         }
         widgets.clear();
