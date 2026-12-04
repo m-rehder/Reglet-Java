@@ -6,7 +6,10 @@ import com.maganati.reglet.FormFieldKind;
 import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.UnsupportedFeatureHandler;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +35,24 @@ final class PdfFormWriter {
     private final PdfFontCatalog fonts;
     private final int resourcesObject;
     private final UnsupportedFeatureHandler handler;
+    /** A field of a header or footer: its parent field object and its widgets, one per page. */
+    private static final class BandField {
+        final FormField field;
+        final int object;
+        final List<Integer> kids = new ArrayList<>();
+
+        BandField(FormField field, int object) {
+            this.field = field;
+            this.object = object;
+        }
+    }
+
     private final Set<String> names = new HashSet<>();
+    private final Map<FormField, BandField> band = new IdentityHashMap<>();
+    /** The values of {@link #band} in the order they were added (C#: the dictionary's values, a shared field once per key). */
+    private final List<BandField> bandOrder = new ArrayList<>();
+    private final Set<FormField> bandSeen = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Map<String, BandField> bandNames = new HashMap<>();
     private final Map<String, RadioGroup> groups = new LinkedHashMap<>();
     private final List<Integer> fields = new ArrayList<>();
     private final boolean pdfA;
@@ -61,7 +81,14 @@ final class PdfFormWriter {
         return !fields.isEmpty() || !groups.isEmpty();
     }
 
-    Integer writeWidget(FormField field, double x, double y, double width, double height, int pageObject) {
+    /**
+     * Writes the widget of a field placed at the rectangle (bottom left corner x/y) and returns its annotation object, or
+     * null when the field is skipped (and reported); {@code structParent} is the key of its Form element (PDF/UA).
+     */
+    Integer writeWidget(FormField field, double x, double y, double width, double height, int pageObject, Integer structParent, boolean inBand) {
+        // A field of a header or footer is drawn on every page: the same field again is one more widget of it.
+        boolean again = inBand && !bandSeen.add(field);
+        BandField bandField = null;
         if (field.kind() == FormFieldKind.RADIO_BUTTON) {
             if (field.exportValue() == null || field.exportValue().isEmpty()) {
                 handler.report("PDF: the radio button '" + field.name() + "' has no export value and is skipped.");
@@ -69,6 +96,24 @@ final class PdfFormWriter {
             }
             if (names.contains(field.name()) && !groups.containsKey(field.name())) {
                 return duplicate(field);
+            }
+        } else if (inBand) {
+            bandField = band.get(field);
+            if (bandField == null) {
+                // A field of the same name and kind in another header (a first page's own) is the same field: one more widget.
+                BandField named = bandNames.get(field.name());
+                if (named != null && named.field.kind() == field.kind()) {
+                    bandField = named;
+                } else {
+                    if (!names.add(field.name())) {
+                        return duplicate(field);
+                    }
+                    bandField = new BandField(field, file.reserveObject());
+                    bandNames.put(field.name(), bandField);
+                    fields.add(bandField.object);
+                }
+                band.put(field, bandField);
+                bandOrder.add(bandField);
             }
         } else if (!names.add(field.name())) {
             return duplicate(field);
@@ -83,15 +128,19 @@ final class PdfFormWriter {
                 group = new RadioGroup(file.reserveObject());
                 groups.put(field.name(), group);
             }
-            if (group.values.contains(field.exportValue())) {
+            if (group.values.contains(field.exportValue()) && !again) {
                 handler.report("PDF: the radio button value '" + field.exportValue() + "' of '" + field.name() + "' is used twice; the second button is skipped.");
                 return null;
             }
-            group.values.add(field.exportValue());
+            if (!again) {
+                group.values.add(field.exportValue());
+            }
             group.kids.add(widget);
             if (field.checked() && group.selected == null) {
                 group.selected = field.exportValue();
             }
+        } else if (bandField != null) {
+            bandField.kids.add(widget);
         } else {
             fields.add(widget);
         }
@@ -100,6 +149,7 @@ final class PdfFormWriter {
         int[] appearances = writeAppearances(field, width, height); // single (or -1), on, off
         double fontSize = field.fontSize() != null ? field.fontSize().points() : 10;
         RadioGroup radio = group;
+        BandField parentField = bandField;
         boolean selected = field.kind() == FormFieldKind.RADIO_BUTTON ? field.checked() && field.exportValue().equals(radio.selected) : field.checked();
         file.writeObject(widget, tokens -> tokens.writeDictionary(dictionary -> {
             dictionary.writeName("Type");
@@ -115,12 +165,17 @@ final class PdfFormWriter {
             });
             dictionary.writeName("P");
             dictionary.writeReference(pageObject);
+            if (structParent != null) {
+                // Its Form element in the structure tree (PDF/UA).
+                dictionary.writeName("StructParent");
+                dictionary.writeInteger(structParent);
+            }
             // Print flag: the widget belongs to the printed output (required for PDF/A).
             dictionary.writeName("F");
             dictionary.writeInteger(4);
-            if (radio != null) {
+            if (radio != null || parentField != null) {
                 dictionary.writeName("Parent");
-                dictionary.writeReference(radio.object);
+                dictionary.writeReference(radio != null ? radio.object : parentField.object);
             } else {
                 writeFieldEntries(dictionary, field, fontSize, onName);
             }
@@ -161,7 +216,19 @@ final class PdfFormWriter {
         return widget;
     }
 
+    /** Writes the parent fields of the radio groups and of the fields of headers and footers; call once after the last page. */
     void complete() {
+        // As C#, a field shared by two headers is written once per header field (the later copy wins in the xref).
+        for (BandField parent : bandOrder) {
+            FormField field = parent.field;
+            file.writeObject(parent.object, tokens -> tokens.writeDictionary(dictionary -> {
+                writeFieldEntries(dictionary, field, field.fontSize() != null ? field.fontSize().points() : 10, "Yes");
+                dictionary.writeName("Kids");
+                dictionary.writeArray(kids -> parent.kids.forEach(kids::writeReference));
+            }));
+        }
+        band.clear();
+        bandOrder.clear();
         groups.forEach((name, group) -> {
             file.writeObject(group.object, tokens -> tokens.writeDictionary(dictionary -> {
                 dictionary.writeName("FT");

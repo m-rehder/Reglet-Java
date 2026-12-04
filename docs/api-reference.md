@@ -2809,6 +2809,73 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `PdfEncryptionOptions withPermissions(PdfPermissions value)` — Returns a copy with `permissions()` set.
 - `PdfEncryptionOptions withUserPassword(String value)` — Returns a copy with `userPassword()` set.
 
+#### PdfForm
+
+`final class PdfForm` — Reads, fills and flattens the AcroForm fields of an existing PDF (ADR-0052). Filling and flattening append an incremental update, so the original bytes, and a signature over them, stay as they are.
+
+- `static WriteResult fill(InputStream source, OutputStream destination, Map<String, String> values) throws IOException` — Fills fields with Helvetica only; see `fill(InputStream, OutputStream, Map, PdfFormFillOptions)`.
+- `static WriteResult fill(InputStream source, OutputStream destination, Map<String, String> values, PdfFormFillOptions options) throws IOException` — Fills fields by their fully qualified names and writes the form with the values and their appearances.
+- `static WriteResult flatten(InputStream source, OutputStream destination) throws IOException` — Flattens every field with Helvetica only; see `flatten(InputStream, OutputStream, Collection, PdfFormFillOptions)`.
+- `static WriteResult flatten(InputStream source, OutputStream destination, Collection<String> names, PdfFormFillOptions options) throws IOException` — Draws fields into the page content and removes them from the form, so the values cannot be changed any more.
+- `static PdfFormReadResult read(InputStream source) throws IOException` — Lists the fields of the form; see `read(InputStream, PdfReadOptions)`.
+- `static PdfFormReadResult read(InputStream source, PdfReadOptions options) throws IOException` — Lists the fields of the form.
+
+#### PdfFormField
+
+`record PdfFormField(String name, PdfFormFieldKind kind, String value, List<PdfFormOption> options, boolean readOnly, boolean required, boolean multiline, Integer maxLength, Integer page)` — A field of an existing PDF form (ADR-0052).
+
+- `new PdfFormField(String name, PdfFormFieldKind kind, String value, List<PdfFormOption> options, boolean readOnly, boolean required, boolean multiline, Integer maxLength, Integer page)` — Checks and copies the components.
+- `PdfFormFieldKind kind()`
+- `Integer maxLength()`
+- `boolean multiline()`
+- `String name()`
+- `List<PdfFormOption> options()`
+- `Integer page()`
+- `boolean readOnly()`
+- `boolean required()`
+- `String value()`
+
+#### PdfFormFieldKind
+
+`enum PdfFormFieldKind` — The kind of a field of an existing PDF form (ADR-0052).
+
+- `TEXT` — A text field (`/FT /Tx`).
+- `CHECK_BOX` — A check box (`/FT /Btn`).
+- `RADIO_BUTTON` — A group of radio buttons that share one value (`/FT /Btn` with the radio flag).
+- `COMBO_BOX` — A drop-down list, editable or not (`/FT /Ch` with the combo flag).
+- `LIST_BOX` — A list box (`/FT /Ch`).
+- `PUSH_BUTTON` — A push button; it has no value.
+- `SIGNATURE` — A signature field; it is not filled here.
+
+#### PdfFormFillOptions
+
+`final class PdfFormFillOptions implements Cloneable` — How `PdfForm.fill` draws the values (ADR-0052).
+
+- `new PdfFormFillOptions()` — Creates options with default values.
+- `static final PdfFormFillOptions DEFAULT` — The default options: Helvetica only, the empty password.
+- `String fontFamily()` — A family of `fonts()` that draws every value, also those Helvetica could show (for one look across the form); null to draw values Helvetica can show in Helvetica.
+- `FontCollection fonts()` — Fonts to embed for values Helvetica cannot show (Greek, Cyrillic, Chinese…): the first font of the collection (its default, then its families, then its fallbacks) that has every character of a value draws it, embedded as a subset. Null: such values are reported and not filled.
+- `String password()` — The password of an encrypted form (user or owner); null tries the empty password, as forms often have only an owner password. The update is encrypted with the form's own key and method.
+- `PdfFormFillOptions withFontFamily(String value)` — Returns a copy with `fontFamily()` set.
+- `PdfFormFillOptions withFonts(FontCollection value)` — Returns a copy with `fonts()` set.
+- `PdfFormFillOptions withPassword(String value)` — Returns a copy with `password()` set.
+
+#### PdfFormOption
+
+`record PdfFormOption(String text, String exportValue)` — An entry of a choice field or a state of a check box or radio group: what it shows and what it stores.
+
+- `new PdfFormOption(String text, String exportValue)` — Checks the components.
+- `String exportValue()`
+- `String text()`
+
+#### PdfFormReadResult
+
+`record PdfFormReadResult(List<PdfFormField> fields, List<ReadWarning> warnings)` — The fields of an existing PDF form and what the reader noticed (an XFA form, scripts).
+
+- `new PdfFormReadResult(List<PdfFormField> fields, List<ReadWarning> warnings)` — Copies the lists.
+- `List<PdfFormField> fields()`
+- `List<ReadWarning> warnings()`
+
 #### PdfHtmlOptions
 
 `final class PdfHtmlOptions implements Cloneable` — Options of the paged HTML (ADR-0039): the pages of the PDF writer as HTML, one element per page, drawn as SVG with real text and the embedded fonts as `@font-face`.

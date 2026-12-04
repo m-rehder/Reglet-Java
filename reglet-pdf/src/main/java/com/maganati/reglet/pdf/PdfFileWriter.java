@@ -7,7 +7,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 /** Writes a PDF 1.7: header, indirect objects, streams and the classic cross-reference table; records all byte offsets of the objects. */
-final class PdfFileWriter {
+final class PdfFileWriter implements PdfObjectSink {
     private static final byte[] BINARY_COMMENT = {0x25, (byte) 0xE2, (byte) 0xE3, (byte) 0xCF, (byte) 0xD3, 0x0A};
 
     private final PdfTokenWriter tokens;
@@ -52,7 +52,8 @@ final class PdfFileWriter {
     }
 
     /** Writes an indirect object and remembers its offset. */
-    void writeObject(int objectNumber, Consumer<PdfTokenWriter> body) {
+    @Override
+    public void writeObject(int objectNumber, Consumer<PdfTokenWriter> body) {
         Objects.requireNonNull(body, "body");
         ensureSlot(objectNumber);
         offsets.set(objectNumber, position());
@@ -71,12 +72,9 @@ final class PdfFileWriter {
         }
     }
 
-    void writeStreamObject(int objectNumber, byte[] data) {
-        writeStreamObject(objectNumber, data, null);
-    }
-
     /** Writes a stream object (e.g. content or image data). */
-    void writeStreamObject(int objectNumber, byte[] data, String extraDictionary) {
+    @Override
+    public void writeStreamObject(int objectNumber, byte[] data, String extraDictionary) {
         ensureSlot(objectNumber);
         offsets.set(objectNumber, position());
         byte[] bytes = security != null && objectNumber != encryptObject ? security.encrypt(data.clone(), objectNumber) : data;

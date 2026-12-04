@@ -28,7 +28,7 @@ Deliberate differences from C#: an undefined enum value (`(Kind)99`) becomes `nu
 | ImportFidelityChecks, OdtSignatureChecks | ImportFidelityAndOdtSignatureTest |
 | PdfAnnotationChecks, ProtectionChecks, SharedListStyleChecks | AnnotationsProtectionListsTest |
 | PdfFilterChecks | reglet-pdf: PdfFilterTest |
-| PdfFormChecks | PdfFormTest |
+| PdfFormChecks | PdfFormTest (writer, DOCX, ODT); the PDF form cases (ADR-0052, tagging, header fields) in reglet-pdf: PdfFormTest |
 | RevisionChecks | RevisionTest |
 | TableStyleChecks | TableStyleTest |
 | CoreModelChecks, EquationChecks | CoreModelAndEquationTest |

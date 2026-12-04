@@ -19,7 +19,7 @@ final class PdfTokenWriter {
     private final CountingOutputStream stream;
 
     /** The active security handler (phase AD); strings are encrypted with the current object number unless suppressed. */
-    PdfStandardSecurity security;
+    PdfEncryptor security;
     /** Object number used for the per-object key. */
     int objectNumber;
     /** Suppresses encryption for the current scope (default: no encryption). */
