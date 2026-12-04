@@ -4,7 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
-/** A vector shape or a text box (ADR-0022), inline or anchored like an {@link ImageBlock}. In version 1 the fill is a solid color, a text box holds paragraphs and headings only. */
+/** A vector shape or a text box (ADR-0022), inline or anchored like an {@link ImageBlock}. In version 1 the fill is a solid color, a text box holds paragraphs, headings and form fields. */
 public final class DrawingShape extends Block implements Cloneable {
     private Color fill;
     private Color outline;
@@ -34,10 +34,10 @@ public final class DrawingShape extends Block implements Cloneable {
     /**
      * Creates a shape.
      *
-     * @param content the paragraphs of a text box, otherwise null
+     * @param content the paragraphs, headings and form fields of a text box, otherwise null
      * @param path the path of a freeform, otherwise null
      * @throws IllegalArgumentException both sizes are zero (or one is zero for a kind other than a line), content or a
-     *     path is given for the wrong kind or missing, or the content has a block other than a paragraph or heading
+     *     path is given for the wrong kind or missing, or the content has a block other than a paragraph, heading or form field
      */
     public DrawingShape(ShapeKind kind, Length width, Length height, Collection<? extends Block> content, Collection<ShapePathStep> path) {
         Objects.requireNonNull(kind, "kind");
@@ -57,8 +57,9 @@ public final class DrawingShape extends Block implements Cloneable {
         this.width = width;
         this.height = height;
         this.content = content == null ? null : List.copyOf(content);
-        if (this.content != null && this.content.stream().anyMatch(block -> !(block instanceof Paragraph || block instanceof Heading))) {
-            throw new IllegalArgumentException("A text box holds paragraphs and headings only.");
+        // A form field in a text box places it in a positioned area (ADR-0051).
+        if (this.content != null && this.content.stream().anyMatch(block -> !(block instanceof Paragraph || block instanceof Heading || block instanceof FormField))) {
+            throw new IllegalArgumentException("A text box holds paragraphs, headings and form fields only.");
         }
         this.path = path == null ? null : List.copyOf(path);
         if (this.path != null && (this.path.isEmpty() || this.path.get(0).command() != ShapePathCommand.MOVE_TO

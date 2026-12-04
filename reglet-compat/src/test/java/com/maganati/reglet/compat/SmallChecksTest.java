@@ -33,12 +33,15 @@ import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.PortableDocumentBuilder;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.TableBlock;
+import com.maganati.reglet.WriteResult;
+import com.maganati.reglet.WriteWarning;
 import com.maganati.reglet.TableCell;
 import com.maganati.reglet.TableRow;
 import com.maganati.reglet.TextEffects;
 import com.maganati.reglet.TextRun;
 import com.maganati.reglet.facade.DocumentFormat;
 import com.maganati.reglet.facade.DocumentReader;
+import com.maganati.reglet.facade.DocumentWriter;
 import com.maganati.reglet.pdf.PdfPageLayout;
 import java.io.ByteArrayInputStream;
 import com.maganati.reglet.pdf.PdfPageMode;
@@ -219,6 +222,36 @@ class SmallChecksTest {
             assertTrue(Packages.write(Packages.read(html, DocumentFormat.HTML), format).length > 200, "convert " + format);
         }
         assertEquals(3, Packages.read(html, DocumentFormat.HTML).sections().get(0).blocks().size());
+    }
+
+    @Test
+    void htmlFormFieldsInPdfAndOdt() throws java.io.IOException {
+        // ADR-0051: the fields of an HTML form become AcroForm fields without reports.
+        PortableDocument form = Packages.read(("<p>Name: <input name=\"name\" value=\"Ada\"></p><p><input type=\"checkbox\" name=\"news\" checked></p>"
+                + "<select name=\"country\"><option>DE</option><option selected>CH</option></select><textarea name=\"note\">a\nb</textarea>").getBytes(StandardCharsets.UTF_8), DocumentFormat.HTML);
+        java.io.ByteArrayOutputStream pdf = new java.io.ByteArrayOutputStream();
+        WriteResult pdfReports = DocumentWriter.write(form, pdf, DocumentFormat.PDF);
+        assertTrue(pdfReports.warnings().isEmpty() && pdf.toString(StandardCharsets.ISO_8859_1).contains("/AcroForm"),
+                "fields in the PDF: " + pdfReports.warnings().stream().map(WriteWarning::message).toList());
+
+        // A box of a positioned area that holds only a field is the field's frame: the widget sits at the box.
+        PortableDocument area = Packages.read(("<div style=\"position:relative;width:100mm;height:20mm\"><p style=\"position:absolute;left:0mm;top:0mm;width:20mm;height:6mm\">City:</p>"
+                + "<div style=\"position:absolute;left:22mm;top:2mm;width:50mm;height:6mm\"><input name=\"city\" value=\"Hamburg\"></div></div>").getBytes(StandardCharsets.UTF_8), DocumentFormat.HTML);
+        java.util.regex.Matcher match = java.util.regex.Pattern.compile("/Rect\\s*\\[([^\\]]*)\\]").matcher(new String(Packages.write(area, DocumentFormat.PDF), StandardCharsets.ISO_8859_1));
+        assertTrue(match.find(), "a widget");
+        double[] rect = java.util.Arrays.stream(match.group(1).trim().split(" +")).mapToDouble(Double::parseDouble).toArray();
+        double areaTop = com.maganati.reglet.PageSize.A4.height().points() - 72;
+        assertTrue(rect.length == 4 && Math.abs(rect[0] - (72 + 22 * 72 / 25.4)) < 0.1 && Math.abs(rect[3] - (areaTop - 2 * 72 / 25.4)) < 0.1
+                && Math.abs(rect[2] - rect[0] - 50 * 72 / 25.4) < 0.1, "the widget at the box: " + java.util.Arrays.toString(rect));
+        // ODT writes it as a control of the group (LibreOffice drops a control in a text box of a group) and reads it back.
+        List<com.maganati.reglet.FormField> odtBack = new java.util.ArrayList<>();
+        for (Block block : Packages.read(Packages.write(area, DocumentFormat.ODT), DocumentFormat.ODT).sections().get(0).blocks()) {
+            List<Block> inner = block instanceof com.maganati.reglet.PositionedArea placed
+                    ? placed.items().stream().flatMap(item -> item.content() != null ? item.content().stream() : java.util.stream.Stream.<Block>empty()).toList()
+                    : List.of(block);
+            inner.stream().filter(com.maganati.reglet.FormField.class::isInstance).map(com.maganati.reglet.FormField.class::cast).forEach(odtBack::add);
+        }
+        assertTrue(odtBack.size() == 1 && odtBack.get(0).name().equals("city") && "Hamburg".equals(odtBack.get(0).value()), "ODT round trip of a field in an area: " + odtBack.size());
     }
 
     @Test

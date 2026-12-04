@@ -21,6 +21,8 @@ import com.maganati.reglet.DocumentMetadata;
 import com.maganati.reglet.DocumentFormatReader;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.DrawingShape;
+import com.maganati.reglet.FormField;
+import com.maganati.reglet.FormFieldKind;
 import com.maganati.reglet.Heading;
 import com.maganati.reglet.HeadingLevel;
 import com.maganati.reglet.Hyperlink;
@@ -92,6 +94,20 @@ public final class HtmlDocumentReader implements DocumentFormatReader {
     public static String toXhtml(String html) {
         Objects.requireNonNull(html, "html");
         return HtmlXhtml.write(html);
+    }
+
+    /**
+     * Writes HTML bytes as XHTML (see {@link #toXhtml(String)}), read in their character set as the reader reads
+     * them: a byte order mark, else the {@code charset} of a meta tag (Windows-1252, ISO-8859-1, UTF-16), else UTF-8. The
+     * XHTML is text, so its meta tags name UTF-8, the encoding it is saved in.
+     *
+     * @param html the HTML file's bytes
+     * @return the XHTML
+     * @throws DocumentValidationException the HTML has too many elements
+     */
+    public static String toXhtml(byte[] html) {
+        Objects.requireNonNull(html, "html");
+        return HtmlXhtml.write(HtmlEncoding.decode(html, warning -> { }), true);
     }
 }
 
@@ -452,7 +468,14 @@ final class HtmlConverter {
             }
 
             if (FORM_CONTROLS.contains(name)) {
-                warn("HTML: form controls are not mapped when reading.");
+                // A field is a block (ADR-0051): the paragraph so far ends before it, as DOCX and ODT place a field.
+                FormField formField = readField(child, format);
+                if (formField != null) {
+                    flush(builder, output);
+                    count();
+                    output.add(formField);
+                }
+
                 continue;
             }
 
@@ -583,6 +606,111 @@ final class HtmlConverter {
         }
     }
 
+    private int fields;
+
+    /** A text area drops one line break right after its start tag, as HTML does. */
+    private static String trimFirstBreak(String text) {
+        return text.startsWith("\r\n") ? text.substring(2) : text.startsWith("\n") ? text.substring(1) : text;
+    }
+
+    private static FormField resized(FormField field, Length width, Length height) {
+        return new FormField(field.kind(), field.name(), width, height, field.options())
+                .withValue(field.value())
+                .withChecked(field.checked())
+                .withExportValue(field.exportValue())
+                .withMultiline(field.multiline())
+                .withMaxLength(field.maxLength())
+                .withReadOnly(field.readOnly())
+                .withRequired(field.required())
+                .withFontSize(field.fontSize())
+                .withToolTip(field.toolTip());
+    }
+
+    /**
+     * A form control as a form field (ADR-0051): {@code input} of type text (and the other text types), checkbox or
+     * radio, {@code select} and {@code textarea}; the name from {@code name} (else {@code id}, else a number), the value,
+     * the checked state, the options, {@code maxlength}, {@code readonly} (or {@code disabled}), {@code required},
+     * {@code title} as tool tip, and the size from the CSS {@code width} and {@code height}. Buttons, hidden and file
+     * inputs are reported and left out.
+     */
+    private FormField readField(HtmlNode element, HtmlFormat format) {
+        String name = element.name;
+        String type = name.equals("input")
+                ? HtmlStyles.trim(Objects.requireNonNullElse(element.attribute("type"), "text")).toLowerCase(Locale.ROOT) : name;
+        FormFieldKind kind = switch (type) {
+            case "text", "email", "tel", "url", "number", "date", "search", "password", "textarea" -> FormFieldKind.TEXT;
+            case "checkbox" -> FormFieldKind.CHECK_BOX;
+            case "radio" -> FormFieldKind.RADIO_BUTTON;
+            case "select" -> FormFieldKind.DROP_DOWN;
+            default -> null;
+        };
+        if (kind == null) {
+            warn("HTML: a <" + name + (name.equals("input") ? " type=\"" + type + "\"" : "") + "> is not a form field Reglet writes; it is left out.");
+            return null;
+        }
+
+        // A field name has no period (it separates the levels of a PDF field name); empty names get a number.
+        String given = element.attribute("name") != null ? element.attribute("name") : element.attribute("id") != null ? element.attribute("id") : "";
+        String fieldName = HtmlStyles.trim(given).replace('.', '_');
+        if (fieldName.isEmpty()) {
+            fieldName = "Field" + (++fields);
+        }
+
+        Map<String, String> style = HtmlStyles.declarations(element.attribute("style"));
+        HtmlFormat own = HtmlStyles.apply(format, element, BASE_SIZE); // the control's own font size
+        double fontReference = own.size() != null ? own.size() : BASE_SIZE;
+        Function<String, Length> size = property -> {
+            Double points = HtmlStyles.parseLength(style.get(property), fontReference);
+            return points != null && points > 1 && points < 5000 && !HtmlStyles.trim(style.get(property)).endsWith("%") ? Length.fromPoints(points) : null;
+        };
+        List<HtmlNode> entries = new ArrayList<>();
+        for (HtmlNode child : element.children) {
+            for (HtmlNode entry : "optgroup".equals(child.name) ? child.children : List.of(child)) {
+                if ("option".equals(entry.name)) {
+                    entries.add(entry);
+                }
+            }
+        }
+        List<String> options = null;
+        if (kind == FormFieldKind.DROP_DOWN) {
+            options = entries.stream().map(option -> HtmlStyles.trim(collapse(option.textContent()))).filter(text -> !text.isEmpty()).toList();
+            if (options.isEmpty()) {
+                warn("HTML: a <select> without options is left out.");
+                return null;
+            }
+        }
+
+        try {
+            Integer limit = HtmlStyles.digits(element.attribute("maxlength"));
+            Integer maxLength = limit != null && limit > 0 && kind == FormFieldKind.TEXT ? limit : null;
+            String value = switch (kind) {
+                case TEXT -> name.equals("textarea") ? trimFirstBreak(element.textContent()) : element.attribute("value");
+                case DROP_DOWN -> entries.stream().filter(option -> option.attribute("selected") != null)
+                        .map(option -> HtmlStyles.trim(collapse(option.textContent()))).filter(text -> !text.isEmpty()).findFirst().orElse(null);
+                default -> null;
+            };
+            String title = element.attribute("title");
+            FormField field = new FormField(kind, fieldName, size.apply("width"), size.apply("height"), options)
+                    .withValue(value)
+                    .withChecked(element.attribute("checked") != null)
+                    .withExportValue(kind == FormFieldKind.RADIO_BUTTON ? Objects.requireNonNullElse(element.attribute("value"), "on") : null)
+                    .withMultiline(name.equals("textarea"))
+                    .withMaxLength(maxLength)
+                    .withReadOnly(element.attribute("readonly") != null || element.attribute("disabled") != null)
+                    .withRequired(element.attribute("required") != null)
+                    .withToolTip(title != null && !title.isEmpty() ? title : null)
+                    .withFontSize(own.size() != null ? Length.fromPoints(own.size()) : null);
+            if (type.equals("password") || type.equals("date") || type.equals("number")) {
+                warn("HTML: an <input type=\"" + type + "\"> is read as a plain text field.");
+            }
+
+            return field;
+        } catch (IllegalArgumentException exception) {
+            warn("HTML: the form field \"" + fieldName + "\" is left out: " + exception.getMessage());
+            return null;
+        }
+    }
+
     /** A box with a height and position:relative whose element children are placed absolutely (ADR-0048). */
     private static boolean isArea(HtmlNode element) {
         Map<String, String> style = HtmlStyles.declarations(element.attribute("style"));
@@ -654,9 +782,14 @@ final class HtmlConverter {
         Color fill = HtmlStyles.parseColor(style.get("background-color") != null ? style.get("background-color") : style.get("background"));
         List<Block> blocks = new ArrayList<>();
         container(child, HtmlStyles.apply(format, child, BASE_SIZE), HtmlStyles.paragraphOf(child, null), blocks, depth, listDepth);
-        if (blocks.stream().anyMatch(block -> !(block instanceof Paragraph || block instanceof Heading))) {
-            warn("HTML: a positioned box holds paragraphs and headings only; lists, tables and images in it are not read.");
-            blocks.removeIf(block -> !(block instanceof Paragraph || block instanceof Heading));
+        if (blocks.stream().anyMatch(block -> !(block instanceof Paragraph || block instanceof Heading || block instanceof FormField))) {
+            warn("HTML: a positioned box holds paragraphs, headings and form fields only; lists, tables and images in it are not read.");
+            blocks.removeIf(block -> !(block instanceof Paragraph || block instanceof Heading || block instanceof FormField));
+        }
+
+        // A box that holds only a field is the field's frame (ADR-0051): the field takes the box's size.
+        if (blocks.size() == 1 && blocks.get(0) instanceof FormField only && width > 1 && height > 1) {
+            blocks.set(0, resized(only, Length.fromPoints(width), Length.fromPoints(height)));
         }
 
         ShapeKind kind = !blocks.isEmpty() ? ShapeKind.TEXT_BOX

@@ -199,7 +199,6 @@ read: HTML: an image that is not a data: URI is not read (nothing is fetched).
 </body>
 </html>
 ### case 13
-read: HTML: form controls are not mapped when reading.
 read: HTML: <video> is not mapped when reading.
 read: HTML: <svg> is not mapped when reading.
 read: HTML: a horizontal rule is not mapped when reading.
@@ -212,6 +211,8 @@ read: HTML: a horizontal rule is not mapped when reading.
 </head>
 <body>
 <p>x</p>
+<div><input type="text" name="Field1" style="width:150pt;height:20pt"></div>
+<div><select name="Field2" style="width:150pt;height:20pt"><option>a</option><option>b</option></select></div>
 <p>&lt;&gt;&#39;&quot;</p>
 </body>
 </html>

@@ -5,7 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
-/** A fillable form field (ADR-0024), placed in the text flow like a shape and also allowed in table cells. Only the PDF writer writes it so far (an AcroForm widget); DOCX and ODT report it. */
+/** A fillable form field (ADR-0024), placed in the text flow like a shape and also allowed in table cells and text boxes (ADR-0051). PDF writes an AcroForm widget, DOCX a content control, ODT a form control and HTML the matching {@code input}, {@code select} or {@code textarea}. */
 public final class FormField extends Block implements Cloneable {
     private String value;
     private boolean checked;

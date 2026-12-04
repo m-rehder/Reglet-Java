@@ -1008,6 +1008,15 @@ final class OdtContentWriter {
         writer.writeAttributeString("text", "anchor-type", OdtNamespaces.TEXT, "as-char");
         writeAltText(writer, diagram.altText(), xmlBehavior);
         for (PlacedShape placed : OdtDiagrams.shapes(diagram)) {
+            // A box that holds only a field is the control itself (ADR-0051): LibreOffice drops a control inside a text
+            // box of a group, but takes a draw:control as a member of the group.
+            DrawingShape shape = placed.shape();
+            if (shape.kind() == ShapeKind.TEXT_BOX && shape.content().size() == 1 && shape.content().get(0) instanceof FormField field
+                    && state.forms.get(field) instanceof String controlId) {
+                OdtForms.writeGroupMember(writer, controlId, placed.x().points(), placed.y().points(), shape.width().points(), shape.height().points());
+                continue;
+            }
+
             writeShapeElement(writer, placed.shape(), textStyles, paragraphStyles, images, xmlBehavior, state, numbering, fields, placed, diagram.isFigure());
         }
         writer.writeEndElement();

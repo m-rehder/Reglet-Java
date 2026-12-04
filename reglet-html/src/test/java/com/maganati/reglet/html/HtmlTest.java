@@ -26,6 +26,8 @@ import com.maganati.reglet.DocumentMetadata;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.Equation;
 import com.maganati.reglet.Footnote;
+import com.maganati.reglet.FormField;
+import com.maganati.reglet.FormFieldKind;
 import com.maganati.reglet.Heading;
 import com.maganati.reglet.HeadingLevel;
 import com.maganati.reglet.Hyperlink;
@@ -375,8 +377,78 @@ class HtmlTest {
         assertTrue(cdataEnd.contains("]]&gt;") && cdataEnd.contains("div > p"), cdataEnd);
         parseXhtml(cdataEnd);
 
+        // Bytes in their character set: Windows-1252 read as the meta tag says, the XHTML names UTF-8.
+        String latin = HtmlDocumentReader.toXhtml(("<html><head><meta http-equiv=\"content-type\" content=\"text/html; charset=windows-1252\"><meta charset=\"ISO-8859-1\">"
+                + "</head><body><p>Grüße</p></body></html>").getBytes(StandardCharsets.ISO_8859_1));
+        assertTrue(latin.contains("Grüße") && latin.contains("content=\"text/html; charset=utf-8\"") && latin.contains("<meta charset=\"utf-8\" />"),
+                "a Windows-1252 file as XHTML in UTF-8: " + latin);
+
         // The XHTML reads as the HTML did.
         assertEquals(texts(read(html)), texts(read(xhtml)), "the same document");
+    }
+
+    @Test
+    void readsAndWritesFormFields() throws IOException {
+        // ADR-0051: form controls are form fields; a field in a paragraph ends it, as DOCX and ODT place a field.
+        ReadResult result = read("""
+            <p>Name: <input name="name" value="Ada" maxlength="20" required title="Your name" style="width:60mm;font-size:9pt"> rest</p>
+            <p><input type="checkbox" name="news" checked> <input type="radio" name="size" value="s"><input type="radio" name="size" value="l" checked></p>
+            <select name="country"><option>DE</option><optgroup label="x"><option selected>CH</option></optgroup></select>
+            <textarea name="note" readonly>Line 1
+            Line 2</textarea>
+            <table><tr><td>City</td><td><input name="a.b"></td></tr></table>
+            <input type="submit" value="Send"><select name="empty"></select><input>
+            """);
+        List<Block> blocks = blocks(result);
+        assertTrue(blocks.get(0) instanceof Paragraph && text(blocks.get(0)).stripTrailing().equals("Name:")
+                && blocks.get(2) instanceof Paragraph && text(blocks.get(2)).strip().equals("rest"),
+                "a field ends the paragraph: " + blocks.stream().map(block -> block.getClass().getSimpleName()).toList());
+        FormField name = (FormField) blocks.get(1);
+        assertTrue(name.kind() == FormFieldKind.TEXT && name.name().equals("name") && "Ada".equals(name.value()) && Integer.valueOf(20).equals(name.maxLength())
+                && name.required() && "Your name".equals(name.toolTip()) && Math.abs(name.width().points() - 60 * 72 / 25.4) < 0.01
+                && name.fontSize() != null && name.fontSize().points() == 9, "text field");
+        List<FormField> fields = blocks.stream().filter(FormField.class::isInstance).map(FormField.class::cast).toList();
+        FormField news = field(fields, "news");
+        assertTrue(news.kind() == FormFieldKind.CHECK_BOX && news.checked(), "check box");
+        List<FormField> sizes = fields.stream().filter(field -> field.name().equals("size")).toList();
+        assertTrue(sizes.size() == 2 && sizes.get(0).kind() == FormFieldKind.RADIO_BUTTON && "s".equals(sizes.get(0).exportValue()) && !sizes.get(0).checked()
+                && "l".equals(sizes.get(1).exportValue()) && sizes.get(1).checked(), "radio group");
+        FormField country = field(fields, "country");
+        assertTrue(List.of("DE", "CH").equals(country.options()) && "CH".equals(country.value()), "drop-down with an option group");
+        FormField note = field(fields, "note");
+        assertTrue(note.multiline() && note.readOnly() && note.value().startsWith("Line 1"), "text area: " + note.value());
+        FormField breaks = (FormField) blocks(read("<textarea name=\"t\">\n\nkeep</textarea>")).stream().filter(FormField.class::isInstance).findFirst().orElseThrow();
+        assertEquals("\nkeep", breaks.value(), "a text area drops one line break after its tag");
+        TableBlock table = (TableBlock) blocks.stream().filter(TableBlock.class::isInstance).findFirst().orElseThrow();
+        FormField cell = (FormField) table.rows().get(0).cells().get(1).blocks().stream().filter(FormField.class::isInstance).findFirst().orElseThrow();
+        assertEquals("a_b", cell.name(), "a field in a cell, its name without a period");
+        assertTrue(fields.stream().anyMatch(field -> field.name().equals("Field1")), "a nameless field is numbered");
+        assertTrue(result.warnings().stream().anyMatch(warning -> warning.message().contains("type=\"submit\""))
+                && result.warnings().stream().anyMatch(warning -> warning.message().contains("without options")), "buttons and empty lists are reported");
+
+        // Written as controls and read back the same.
+        List<WriteWarning> warnings = new java.util.ArrayList<>();
+        String html = write(result.document(), warnings);
+        List<String> again = blocks(read(html)).stream().filter(FormField.class::isInstance).map(field -> describe((FormField) field)).toList();
+        assertTrue(warnings.isEmpty(), "no warnings: " + warnings);
+        assertEquals(fields.stream().map(HtmlTest::describe).toList(), again, "round trip");
+
+        // A box of a positioned area that holds only a field is the field's frame: the field takes its size.
+        PortableDocument area = read("<div style=\"position:relative;width:100mm;height:20mm\"><p style=\"position:absolute;left:0mm;top:0mm;width:20mm;height:6mm\">City:</p>"
+                + "<div style=\"position:absolute;left:22mm;top:2mm;width:50mm;height:6mm\"><input name=\"city\" value=\"Hamburg\"></div></div>").document();
+        FormField boxed = (FormField) ((com.maganati.reglet.PositionedArea) area.sections().get(0).blocks().get(0)).items().get(1).content().get(0);
+        assertTrue(Math.abs(boxed.width().points() - 50 * 72 / 25.4) < 0.01 && Math.abs(boxed.height().points() - 6 * 72 / 25.4) < 0.01, "the field takes the box's size");
+    }
+
+    private static FormField field(List<FormField> fields, String name) {
+        return fields.stream().filter(field -> field.name().equals(name)).reduce((a, b) -> { throw new AssertionError("two fields " + name); }).orElseThrow();
+    }
+
+    private static String describe(FormField field) {
+        return field.kind() + " " + field.name() + " " + field.value() + " " + field.checked() + " " + field.exportValue() + " " + field.multiline() + " "
+                + field.maxLength() + " " + field.readOnly() + " " + field.required() + " " + field.toolTip() + " "
+                + com.maganati.reglet.internal.NetFormat.fixed(field.width().points(), 2) + " " + (field.fontSize() != null ? field.fontSize().points() : null)
+                + " " + (field.options() != null ? String.join(",", field.options()) : "");
     }
 
     private static String texts(ReadResult result) {

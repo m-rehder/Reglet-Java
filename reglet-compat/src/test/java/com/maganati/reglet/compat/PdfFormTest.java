@@ -208,18 +208,29 @@ class PdfFormTest {
         checkReadFields(read, DocumentFormat.ODT);
     }
 
-    /** LibreOffice writes a multi-line text as form:text with the line breaks in the value. */
+    /** LibreOffice reads a text area as one line unless it says MultiLine, and saves it as form:text with line breaks or the property. */
     @Test
     void readsLibreOfficeMultiline() {
         byte[] source = Packages.write(document(new FormField(FormFieldKind.TEXT, "note").withMultiline(true).withValue("a\nb")), DocumentFormat.ODT);
+        assertTrue(Packages.readText(source, "content.xml").contains("form:property-name=\"MultiLine\""), "a text area carries MultiLine for LibreOffice");
+        FormField broken = patchedTextArea(source, " form:current-value=\"a&#10;b\"/>");
+        assertTrue(broken.multiline() && "a\nb".equals(broken.value()), "A form:text with a line break in the value is a multi-line field.");
+        FormField marked = patchedTextArea(source, " form:current-value=\"ab\"><form:properties><form:property form:property-name=\"MultiLine\" office:value-type=\"boolean\""
+                + " office:boolean-value=\"true\"/></form:properties></form:text>");
+        assertTrue(marked.multiline() && "ab".equals(marked.value()), "A form:text with the MultiLine property is a multi-line field.");
+    }
+
+    /** The text area of {@code source} as a form:text with its attributes, then {@code replacement}, read back. */
+    private static FormField patchedTextArea(byte[] source, String replacement) {
         String data = Packages.readText(source, "content.xml");
         int start = data.indexOf("<form:textarea");
         int end = data.indexOf("</form:textarea>") + "</form:textarea>".length();
         String element = data.substring(start, end);
-        String attributes = element.substring(0, "<form:textarea".length()) + element.substring("<form:textarea".length(), element.indexOf('>'));
-        data = data.substring(0, start) + attributes.replace("<form:textarea", "<form:text") + " form:current-value=\"a&#10;b\"/>" + data.substring(end);
+        String attributes = "<form:text" + element.substring("<form:textarea".length(), element.indexOf('>'));
+        data = data.substring(0, start) + attributes + replacement + data.substring(end);
         List<FormField> fields = fields(Packages.read(Packages.replacePart(source, "content.xml", data), DocumentFormat.ODT).sections().get(0).blocks());
-        assertTrue(fields.size() == 1 && fields.get(0).multiline() && "a\nb".equals(fields.get(0).value()));
+        assertEquals(1, fields.size());
+        return fields.get(0);
     }
 
     @Test
