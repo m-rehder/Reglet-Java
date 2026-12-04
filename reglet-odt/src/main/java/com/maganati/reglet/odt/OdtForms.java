@@ -174,6 +174,17 @@ final class OdtForms {
         writer.writeEndElement();
     }
 
+    /** A control as a member of a group (a positioned area, ADR-0051), placed by its offset in the group. */
+    static void writeGroupMember(XmlWriter writer, String id, double x, double y, double width, double height) {
+        writer.writeStartElement("draw", "control", OdtNamespaces.DRAW);
+        writer.writeAttributeString("svg", "width", OdtNamespaces.SVG, centimeters(width));
+        writer.writeAttributeString("svg", "height", OdtNamespaces.SVG, centimeters(height));
+        writer.writeAttributeString("svg", "x", OdtNamespaces.SVG, centimeters(x));
+        writer.writeAttributeString("svg", "y", OdtNamespaces.SVG, centimeters(y));
+        writer.writeAttributeString("draw", "control", OdtNamespaces.DRAW, id);
+        writer.writeEndElement();
+    }
+
     private static String centimeters(double points) {
         return NetFormat.fixed(points * 2.54 / 72, 3) + "cm";
     }

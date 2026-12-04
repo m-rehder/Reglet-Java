@@ -20,6 +20,8 @@ import com.maganati.reglet.ColumnBreak;
 import com.maganati.reglet.DocumentFormatWriter;
 import com.maganati.reglet.DrawingShape;
 import com.maganati.reglet.Footnote;
+import com.maganati.reglet.FormField;
+import com.maganati.reglet.FormFieldKind;
 import com.maganati.reglet.Heading;
 import com.maganati.reglet.Hyperlink;
 import com.maganati.reglet.ImageBlock;
@@ -171,11 +173,69 @@ final class HtmlBuilder {
                 writeImage(image, false);
             } else if (block instanceof PositionedArea area) {
                 writeArea(area);
+            } else if (block instanceof FormField field) {
+                out.append("<div>");
+                writeField(field);
+                out.append("</div>\n");
             } else if (block instanceof PageBreak) {
                 out.append("<div style=\"page-break-after:always\"></div>\n");
             } else if (!(block instanceof ColumnBreak)) {
                 report(block.getClass().getSimpleName());
             }
+        }
+    }
+
+    /** A form field as the HTML control the reader reads back (ADR-0051), with its size as CSS. */
+    private void writeField(FormField field) {
+        String tag = field.kind() == FormFieldKind.DROP_DOWN ? "select"
+                : field.kind() == FormFieldKind.TEXT && field.multiline() ? "textarea"
+                : "input";
+        out.append('<').append(tag);
+        if (tag.equals("input")) {
+            out.append(" type=\"").append(switch (field.kind()) {
+                case CHECK_BOX -> "checkbox";
+                case RADIO_BUTTON -> "radio";
+                default -> "text";
+            }).append('"');
+        }
+
+        out.append(" name=\"").append(escape(field.name())).append('"');
+        if (field.kind() == FormFieldKind.RADIO_BUTTON && field.exportValue() != null) {
+            out.append(" value=\"").append(escape(field.exportValue())).append('"');
+        } else if (tag.equals("input") && field.kind() == FormFieldKind.TEXT && field.value() != null) {
+            out.append(" value=\"").append(escape(field.value())).append('"');
+        }
+
+        if (field.checked() && (field.kind() == FormFieldKind.CHECK_BOX || field.kind() == FormFieldKind.RADIO_BUTTON)) {
+            out.append(" checked");
+        }
+
+        if (field.maxLength() != null) {
+            out.append(" maxlength=\"").append(field.maxLength()).append('"');
+        }
+
+        if (field.readOnly()) {
+            out.append(tag.equals("input") && field.kind() != FormFieldKind.TEXT || tag.equals("select") ? " disabled" : " readonly");
+        }
+        if (field.required()) {
+            out.append(" required");
+        }
+        if (field.toolTip() != null) {
+            out.append(" title=\"").append(escape(field.toolTip())).append('"');
+        }
+
+        out.append(" style=\"width:").append(pt(field.width())).append(";height:").append(pt(field.height()));
+        if (field.fontSize() != null) {
+            out.append(";font-size:").append(pt(field.fontSize()));
+        }
+        out.append("\">");
+        if (tag.equals("textarea")) {
+            out.append(escape(field.value() != null ? field.value() : "")).append("</textarea>");
+        } else if (tag.equals("select")) {
+            for (String option : field.options()) {
+                out.append("<option").append(option.equals(field.value()) ? " selected" : "").append('>').append(escape(option)).append("</option>");
+            }
+            out.append("</select>");
         }
     }
 
