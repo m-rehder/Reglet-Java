@@ -116,6 +116,15 @@ final class OdtForms {
                 }
 
                 if (field.multiline()) {
+                    // LibreOffice reads form:textarea as a single-line field unless the control says MultiLine, and then
+                    // exports it to PDF without the multi-line flag (checked 2026-12-03).
+                    writer.writeStartElement("form", "properties", FORM_NAMESPACE);
+                    writer.writeStartElement("form", "property", FORM_NAMESPACE);
+                    writer.writeAttributeString("form", "property-name", FORM_NAMESPACE, "MultiLine");
+                    writer.writeAttributeString("office", "value-type", OdtNamespaces.OFFICE, "boolean");
+                    writer.writeAttributeString("office", "boolean-value", OdtNamespaces.OFFICE, "true");
+                    writer.writeEndElement();
+                    writer.writeEndElement();
                     for (String line : XmlText.clean(field.value() != null ? field.value() : "", xmlBehavior).split("\n", -1)) {
                         writer.writeElementString("text", "p", OdtNamespaces.TEXT, trimEndCarriageReturns(line));
                     }
@@ -189,6 +198,18 @@ final class OdtForms {
         return NetFormat.fixed(points * 2.54 / 72, 3) + "cm";
     }
 
+    private static boolean multiLineProperty(XElement control) {
+        for (XElement properties : control.elements(FORM.name("properties"))) {
+            for (XElement property : properties.elements(FORM.name("property"))) {
+                if ("MultiLine".equals(property.attributeValue(FORM.name("property-name")))
+                        && "true".equals(property.attributeValue(XName.of(OdtNamespaces.OFFICE, "boolean-value")))) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** The controls of {@code office:forms} by their id ({@code form:id} or {@code xml:id}). */
     static Map<String, XElement> readControls(XElement content) {
         Map<String, XElement> controls = new HashMap<>();
@@ -240,8 +261,8 @@ final class OdtForms {
                     }
                     return new FormField(FormFieldKind.TEXT, name, width, height, null)
                             .withValue(value == null || value.isEmpty() ? null : value)
-                            // LibreOffice saves a multi-line text as form:text with line breaks in the value.
-                            .withMultiline(value != null && value.indexOf('\n') >= 0)
+                            // LibreOffice saves a multi-line text as form:text with the MultiLine property (or line breaks in the value).
+                            .withMultiline(value != null && value.indexOf('\n') >= 0 || multiLineProperty(control))
                             .withMaxLength(maxLength).withReadOnly(readOnly).withToolTip(toolTip);
                 }
                 case "textarea": {
