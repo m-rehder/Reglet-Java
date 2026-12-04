@@ -3112,6 +3112,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `new HtmlDocumentReader()` — Creates the reader.
 - `ReadResult read(InputStream input) throws IOException`
 - `static String toXhtml(String html)` — Writes HTML as XHTML, so an XML parser reads it: the tree as a browser builds it (implied end tags, void elements such as `<meta>` or `<br>`, unquoted attributes, any case) in XML syntax with lowercase names, under `<!DOCTYPE html>`. Comments, scripts and processing instructions are left out, and so are tags and attributes whose names XML cannot take (their content stays). The text and the style sheets are kept.
+- `static String toXhtml(byte[] html)` — Writes HTML bytes as XHTML (see `toXhtml(String)`), read in their character set as the reader reads them: a byte order mark, else the `charset` of a meta tag (Windows-1252, ISO-8859-1, UTF-16), else UTF-8. The XHTML is text, so its meta tags name UTF-8, the encoding it is saved in.
 
 #### HtmlDocumentWriter
 

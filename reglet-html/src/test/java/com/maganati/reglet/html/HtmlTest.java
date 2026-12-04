@@ -377,6 +377,12 @@ class HtmlTest {
         assertTrue(cdataEnd.contains("]]&gt;") && cdataEnd.contains("div > p"), cdataEnd);
         parseXhtml(cdataEnd);
 
+        // Bytes in their character set: Windows-1252 read as the meta tag says, the XHTML names UTF-8.
+        String latin = HtmlDocumentReader.toXhtml(("<html><head><meta http-equiv=\"content-type\" content=\"text/html; charset=windows-1252\"><meta charset=\"ISO-8859-1\">"
+                + "</head><body><p>Grüße</p></body></html>").getBytes(StandardCharsets.ISO_8859_1));
+        assertTrue(latin.contains("Grüße") && latin.contains("content=\"text/html; charset=utf-8\"") && latin.contains("<meta charset=\"utf-8\" />"),
+                "a Windows-1252 file as XHTML in UTF-8: " + latin);
+
         // The XHTML reads as the HTML did.
         assertEquals(texts(read(html)), texts(read(xhtml)), "the same document");
     }

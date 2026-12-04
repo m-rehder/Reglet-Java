@@ -95,6 +95,20 @@ public final class HtmlDocumentReader implements DocumentFormatReader {
         Objects.requireNonNull(html, "html");
         return HtmlXhtml.write(html);
     }
+
+    /**
+     * Writes HTML bytes as XHTML (see {@link #toXhtml(String)}), read in their character set as the reader reads
+     * them: a byte order mark, else the {@code charset} of a meta tag (Windows-1252, ISO-8859-1, UTF-16), else UTF-8. The
+     * XHTML is text, so its meta tags name UTF-8, the encoding it is saved in.
+     *
+     * @param html the HTML file's bytes
+     * @return the XHTML
+     * @throws DocumentValidationException the HTML has too many elements
+     */
+    public static String toXhtml(byte[] html) {
+        Objects.requireNonNull(html, "html");
+        return HtmlXhtml.write(HtmlEncoding.decode(html, warning -> { }), true);
+    }
 }
 
 /** Finds the character set of an HTML byte stream: a byte order mark, then a meta tag in the first 1,024 bytes. */

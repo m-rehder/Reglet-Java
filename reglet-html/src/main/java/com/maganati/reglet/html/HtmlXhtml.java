@@ -1,8 +1,12 @@
 package com.maganati.reglet.html;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 import com.maganati.reglet.internal.NetChar;
 import com.maganati.reglet.internal.xml.XmlParser;
 
@@ -13,8 +17,18 @@ import com.maganati.reglet.internal.xml.XmlParser;
 final class HtmlXhtml {
     private HtmlXhtml() {}
 
+    private static final Pattern CHARSET = Pattern.compile("charset\\s*=\\s*[^;\\s\"']+", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CHARACTER_CLASS);
+
     static String write(String html) {
+        return write(html, false);
+    }
+
+    static String write(String html, boolean utf8) {
         HtmlNode root = HtmlParser.parse(html);
+        if (utf8) {
+            markUtf8(root);
+        }
+
         StringBuilder output = new StringBuilder("<!DOCTYPE html>\n");
         // XML has one root: what stands beside the html element (text after </html>, a fragment) goes into the body, as
         // a browser puts it there.
@@ -39,6 +53,28 @@ final class HtmlXhtml {
         body.children.addAll(stray);
         write(document, output, false);
         return output.toString();
+    }
+
+    /** The meta tags name UTF-8 ({@code charset}, or the {@code charset} in a content type), as the text is saved. */
+    private static void markUtf8(HtmlNode root) {
+        Deque<HtmlNode> stack = new ArrayDeque<>();
+        stack.push(root);
+        while (!stack.isEmpty()) {
+            HtmlNode node = stack.pop();
+            node.children.forEach(stack::push);
+            if (!"meta".equals(node.name)) {
+                continue;
+            }
+
+            if (node.attribute("charset") != null) {
+                node.attributes.put("charset", "utf-8");
+            }
+
+            String content = node.attribute("content");
+            if (content != null && content.toLowerCase(Locale.ROOT).contains("charset")) {
+                node.attributes.put("content", CHARSET.matcher(content).replaceAll("charset=utf-8"));
+            }
+        }
     }
 
     // Recursion is bounded by the parser's depth limit (256).
