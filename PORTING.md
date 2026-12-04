@@ -132,6 +132,7 @@ Goal: the same features and, where possible, byte-identical output to .NET.
   Found on the way: the validator rejected `xml:space` on the simple-typed `<t>` in `sharedStrings.xml` (Xerces), .NET allows
   `xml:space`/`xml:lang` on every element; and `XmlParser` accepted any `xml:space` value, `XmlReader` only `default`/`preserve`
   (both fixed, parity cases `xlsx-xmlattr-*`). `examples/LivePreview` (Blazor in the browser) not ported
+- [x] At .NET 1.13.0 (`3ad069b`, 2026-12-04): existing AcroForms (`PdfForm`, ADR-0052), tagged form fields, HTML form controls (ADR-0051), `toXhtml(byte[])`, ODT MultiLine. `PdfFormEditor` mimics .NET's `Dictionary` slot reuse (`NetDictionary`) to keep the bytes; the C# visual regression baselines have no Java counterpart
 
 ## Tools (`tools/port/`)
 
