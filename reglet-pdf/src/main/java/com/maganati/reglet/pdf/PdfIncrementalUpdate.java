@@ -13,9 +13,10 @@ import java.util.TreeMap;
 import java.util.function.Consumer;
 
 /** Appends objects to an existing PDF as a new revision (incremental update): the bytes before it stay untouched. */
-final class PdfIncrementalUpdate {
+final class PdfIncrementalUpdate implements PdfObjectSink {
     private record Entry(int number, byte[] body) {}
 
+    private final PdfDecryptor encryptor;
     private final PdfFile file;
     private final byte[] existing;
     private final List<Entry> objects = new ArrayList<>();
@@ -29,10 +30,10 @@ final class PdfIncrementalUpdate {
         if (!(file.trailer().get("Root") instanceof PdfReference)) {
             throw new DocumentValidationException("PDF catalog is missing.");
         }
-        if (file.isEncrypted()) {
-            throw new DocumentValidationException("An incremental update of an encrypted PDF is not supported; the appended objects would not be encrypted.");
-        }
         this.file = file;
+
+        // An encrypted file: the appended strings and streams are encrypted with its key and method (ADR-0052).
+        encryptor = file.isEncrypted() ? file.encryptor() : null;
         this.existing = existing;
         next = (int) (file.trailer().get("Size") instanceof PdfInteger size ? size.value() : 1);
         previousOffset = findStartXref(existing);
@@ -50,17 +51,25 @@ final class PdfIncrementalUpdate {
         return next++;
     }
 
-    void writeObject(int number, Consumer<PdfTokenWriter> body) {
+    @Override
+    public void writeObject(int number, Consumer<PdfTokenWriter> body) {
         Objects.requireNonNull(body, "body");
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         PdfTokenWriter tokens = new PdfTokenWriter(buffer);
         tokens.writeRaw(number + " 0 obj\n");
+        tokens.security = encryptor;
+        tokens.objectNumber = number;
+        tokens.suppressEncryption = encryptor == null;
         body.accept(tokens);
+        tokens.suppressEncryption = true;
         tokens.writeRaw("\nendobj\n");
         objects.add(new Entry(number, buffer.toByteArray()));
     }
 
     void writeRawObject(int number, byte[] body) {
+        if (encryptor != null) {
+            throw new DocumentValidationException("A prepared object cannot be appended to an encrypted PDF; its strings would not be encrypted.");
+        }
         Objects.requireNonNull(body, "body");
         ByteArrayOutputStream buffer = new ByteArrayOutputStream(body.length + 32);
         PdfTokenWriter tokens = new PdfTokenWriter(buffer);
@@ -78,7 +87,11 @@ final class PdfIncrementalUpdate {
         return offset;
     }
 
-    void writeStreamObject(int number, byte[] data, String extraDictionary) {
+    @Override
+    public void writeStreamObject(int number, byte[] data, String extraDictionary) {
+        if (encryptor != null) {
+            data = encryptor.encryptStream(data.clone(), number);
+        }
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         PdfTokenWriter tokens = new PdfTokenWriter(buffer);
         tokens.writeRaw(number + " 0 obj\n");
@@ -118,6 +131,11 @@ final class PdfIncrementalUpdate {
             if (info != null) {
                 writer.writeName("Info");
                 PdfPageOperations.writeValue(writer, info);
+            }
+            PdfValue encrypt = file.trailer().get("Encrypt");
+            if (encrypt != null) {
+                writer.writeName("Encrypt");
+                PdfPageOperations.writeValue(writer, encrypt);
             }
             PdfValue id = file.trailer().get("ID");
             if (id != null) {

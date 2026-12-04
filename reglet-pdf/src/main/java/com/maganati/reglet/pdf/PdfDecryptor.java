@@ -10,7 +10,7 @@ import javax.crypto.Cipher;
  * Decrypts strings and streams of an encrypted PDF. Supports the standard security handler with RC4 (R2/R3),
  * AES-128-CBC (R4/{@code AESV2}) and AES-256-CBC (V5/R5/R6/{@code AESV3}).
  */
-final class PdfDecryptor {
+final class PdfDecryptor implements PdfEncryptor {
     static final String WRONG_PASSWORD = "The PDF is encrypted and the password is wrong or missing.";
 
     private enum Method { NONE, RC4, AES128, AES256 }
@@ -21,8 +21,16 @@ final class PdfDecryptor {
     private final Method embeddedFiles;
     private final boolean encryptMetadata;
 
-    private PdfDecryptor(byte[] key, PdfDictionary encrypt, int revision, boolean encryptMetadata) {
+    /** Whether the file was opened with the owner password, which grants every right. */
+    private final boolean owner;
+
+    /** The permission bits of {@code /P} (ISO 32000-1, table 22); all set when the file names none. */
+    private final int permissions;
+
+    private PdfDecryptor(byte[] key, PdfDictionary encrypt, int revision, boolean encryptMetadata, boolean owner, int permissions) {
         this.key = key;
+        this.owner = owner;
+        this.permissions = permissions;
         this.streams = methodOf(encrypt, "StmF", revision);
         this.strings = methodOf(encrypt, "StrF", revision);
         this.embeddedFiles = revision >= 4 && encrypt.get("EFF") != null ? methodOf(encrypt, "EFF", revision) : streams;
@@ -99,13 +107,13 @@ final class PdfDecryptor {
         byte[] userKey = PdfStandardSecurity.computeEncryptionKey(PdfStandardSecurity.padPassword(password), owner, permissions, id, revision, keyLength,
                 encryptMetadata);
         if (verify(userKey, user, id, revision)) {
-            return new PdfDecryptor(userKey, encrypt, revision, encryptMetadata);
+            return new PdfDecryptor(userKey, encrypt, revision, encryptMetadata, false, permissions);
         }
 
         byte[] recovered = PdfStandardSecurity.recoverUserPassword(password != null ? password : "", owner, revision, keyLength);
         byte[] ownerKey = PdfStandardSecurity.computeEncryptionKey(recovered, owner, permissions, id, revision, keyLength, encryptMetadata);
         if (verify(ownerKey, user, id, revision)) {
-            return new PdfDecryptor(ownerKey, encrypt, revision, encryptMetadata);
+            return new PdfDecryptor(ownerKey, encrypt, revision, encryptMetadata, true, permissions);
         }
 
         throw new DocumentValidationException(WRONG_PASSWORD);
@@ -124,6 +132,45 @@ final class PdfDecryptor {
             return data;
         }
         return decrypt("EmbeddedFile".equals(type) ? embeddedFiles : streams, data, objectNumber, generation);
+    }
+
+    /** Whether the file was opened with the owner password, which grants every right. */
+    boolean owner() {
+        return owner;
+    }
+
+    /** The permission bits of {@code /P} (ISO 32000-1, table 22); all set when the file names none. */
+    int permissions() {
+        return permissions;
+    }
+
+    /**
+     * Encrypts a string of a new revision with the file's method (ADR-0052: an incremental update of an encrypted form):
+     * AES with a random IV (AES-256 with the file key, AES-128 with the object key), else RC4 with the object key.
+     */
+    @Override
+    public byte[] encrypt(byte[] data, int objectNumber) {
+        return encrypt(strings, data, objectNumber);
+    }
+
+    /** Encrypts the data of a stream of a new revision with the method of {@code /StmF}. */
+    @Override
+    public byte[] encryptStream(byte[] data, int objectNumber) {
+        return encrypt(streams, data, objectNumber);
+    }
+
+    private byte[] encrypt(Method method, byte[] data, int objectNumber) {
+        switch (method) {
+            case NONE:
+                return data;
+            case RC4:
+                return PdfStandardSecurity.rc4(PdfStandardSecurity.computeObjectKey(key, objectNumber, 0, false), data);
+            default:
+                break;
+        }
+        byte[] iv = PdfCrypto.random(16);
+        byte[] cipherKey = method == Method.AES256 ? key : PdfStandardSecurity.computeObjectKey(key, objectNumber, 0, true);
+        return PdfCrypto.concat(iv, PdfCrypto.aes(Cipher.ENCRYPT_MODE, "CBC", "PKCS5Padding", cipherKey, iv, data));
     }
 
     private byte[] decrypt(Method method, byte[] data, int objectNumber, int generation) {
@@ -152,19 +199,21 @@ final class PdfDecryptor {
         }
 
         boolean encryptMetadata = !(encrypt.get("EncryptMetadata") instanceof PdfBoolean flag && !flag.value());
+        Long p = integer(encrypt.get("P"));
+        int permissions = (int) (p != null ? p : -1);
         byte[] passwordBytes = PdfStandardSecurity.passwordBytes(password);
 
         // User password: validate against /U[0..32], recover the file key from /UE.
         if (Arrays.equals(Arrays.copyOf(hashV5(passwordBytes, PdfCrypto.slice(user, 32, 8), new byte[0], revision), 32), Arrays.copyOf(user, 32))) {
             byte[] intermediate = hashV5(passwordBytes, PdfCrypto.slice(user, 40, 8), new byte[0], revision);
-            return new PdfDecryptor(aes256DecryptNoPad(intermediate, userEncrypted), encrypt, revision, encryptMetadata);
+            return new PdfDecryptor(aes256DecryptNoPad(intermediate, userEncrypted), encrypt, revision, encryptMetadata, false, permissions);
         }
 
         // Owner password: the hash input additionally binds the first 48 bytes of /U.
         byte[] userVector = Arrays.copyOf(user, 48);
         if (Arrays.equals(Arrays.copyOf(hashV5(passwordBytes, PdfCrypto.slice(owner, 32, 8), userVector, revision), 32), Arrays.copyOf(owner, 32))) {
             byte[] intermediate = hashV5(passwordBytes, PdfCrypto.slice(owner, 40, 8), userVector, revision);
-            return new PdfDecryptor(aes256DecryptNoPad(intermediate, ownerEncrypted), encrypt, revision, encryptMetadata);
+            return new PdfDecryptor(aes256DecryptNoPad(intermediate, ownerEncrypted), encrypt, revision, encryptMetadata, true, permissions);
         }
 
         throw new DocumentValidationException(WRONG_PASSWORD);

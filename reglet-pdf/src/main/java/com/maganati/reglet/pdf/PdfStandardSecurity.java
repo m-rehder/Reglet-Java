@@ -13,7 +13,7 @@ import javax.crypto.Cipher;
  * entries from the hardened SHA-2 hash (Algorithm 2.B) and the encrypted {@code /Perms}. The older revisions (RC4,
  * AES-128 with the MD5-based key of Algorithm 2) are only derived for reading.
  */
-final class PdfStandardSecurity {
+final class PdfStandardSecurity implements PdfEncryptor {
     /** The 32-byte padding string of ISO 32000-1, Algorithm 2, step (a). */
     private static final byte[] PADDING = {
         0x28, (byte) 0xBF, 0x4E, 0x5E, 0x4E, 0x75, (byte) 0x8A, 0x41, 0x64, 0x00, 0x4E, 0x56, (byte) 0xFF, (byte) 0xFA, 0x01, 0x08,
@@ -160,8 +160,15 @@ final class PdfStandardSecurity {
         return PdfCrypto.aes(Cipher.ENCRYPT_MODE, "CBC", "NoPadding", key, new byte[16], data);
     }
 
+    /** Encrypts a stream (as a string: AESV3 has one method for both). */
+    @Override
+    public byte[] encryptStream(byte[] data, int objectNumber) {
+        return encrypt(data, objectNumber);
+    }
+
     /** Encrypts a string or stream: AES-256-CBC with the file key and a random IV (AESV3). */
-    byte[] encrypt(byte[] data, int objectNumber) {
+    @Override
+    public byte[] encrypt(byte[] data, int objectNumber) {
         Objects.requireNonNull(data, "data");
         byte[] iv = PdfCrypto.random(16);
         return PdfCrypto.concat(iv, PdfCrypto.aes(Cipher.ENCRYPT_MODE, "CBC", "PKCS5Padding", key, iv, data));

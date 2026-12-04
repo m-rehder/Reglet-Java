@@ -194,6 +194,21 @@ final class PdfFile {
         return offsets;
     }
 
+    /** The security handler of an encrypted file (opened with its password), which also encrypts an update. */
+    PdfDecryptor encryptor() {
+        return decryptor();
+    }
+
+    /** The generation of an object stored at an offset (0 for one in an object stream or unknown). */
+    int generationOf(int number) {
+        Integer offset = offsets.get(number);
+        if (offset == null || offset < 0 || offset >= data.length) {
+            return 0;
+        }
+        PdfObjectParser parser = new PdfObjectParser(new PdfLexer(data, offset));
+        return parser.peek(0).kind() == PdfTokenKind.INTEGER && parser.peek(1).kind() == PdfTokenKind.INTEGER ? (int) parser.peek(1).integer() : 0;
+    }
+
     private PdfDecryptor decryptor() {
         if (decryptor == null && encryptDictionary != null) {
             decryptor = PdfDecryptor.open(encryptDictionary, trailer, password);

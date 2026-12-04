@@ -75,16 +75,24 @@ final class PdfTrueTypeFontManager {
         }
         finished = true;
         for (PdfEmbeddedFont embedded : order) {
-            TrueTypeFont font = embedded.font;
-            byte[] subset = embedded.face.allowsSubsetting() ? TrueTypeSubsetter.trySubset(font, embedded.usedGlyphs()) : null;
-            // ISO 32000-1, 9.6.4: the name of a subset starts with a six-letter tag.
-            String name = subset == null ? font.postScriptName() : subsetTag(embedded.usedGlyphs()) + "+" + font.postScriptName();
-            writeFontFile(embedded.fontFileObject, subset != null ? subset : embedded.face.data());
-            writeDescriptor(embedded.descriptorObject, font, name, embedded.fontFileObject);
-            writeCidFont(embedded.cidFontObject, font, name, embedded.descriptorObject, subset == null ? null : embedded.usedGlyphs());
-            file.writeStreamObject(embedded.toUnicodeObject, PdfToUnicodeCmap.build(toUnicodeMappings(embedded)));
-            writeType0(embedded.type0Object, name, embedded.cidFontObject, embedded.toUnicodeObject);
+            write(file, embedded);
         }
+    }
+
+    /**
+     * Writes the objects of one embedded font (its numbers reserved before) to a new file or to an incremental update
+     * (ADR-0052, values of filled form fields): reduced to the drawn glyphs where the license allows it.
+     */
+    static void write(PdfObjectSink file, PdfEmbeddedFont embedded) {
+        TrueTypeFont font = embedded.font;
+        byte[] subset = embedded.face.allowsSubsetting() ? TrueTypeSubsetter.trySubset(font, embedded.usedGlyphs()) : null;
+        // ISO 32000-1, 9.6.4: the name of a subset starts with a six-letter tag.
+        String name = subset == null ? font.postScriptName() : subsetTag(embedded.usedGlyphs()) + "+" + font.postScriptName();
+        writeFontFile(file, embedded.fontFileObject, subset != null ? subset : embedded.face.data());
+        writeDescriptor(file, embedded.descriptorObject, font, name, embedded.fontFileObject);
+        writeCidFont(file, embedded.cidFontObject, font, name, embedded.descriptorObject, subset == null ? null : embedded.usedGlyphs());
+        file.writeStreamObject(embedded.toUnicodeObject, PdfToUnicodeCmap.build(toUnicodeMappings(embedded)));
+        writeType0(file, embedded.type0Object, name, embedded.cidFontObject, embedded.toUnicodeObject);
     }
 
     /** The recorded glyph texts; glyphs without a recorded text use the font's cmap. */
@@ -125,11 +133,11 @@ final class PdfTrueTypeFontManager {
         return new String(tag);
     }
 
-    private void writeFontFile(int objectNumber, byte[] fontData) {
+    private static void writeFontFile(PdfObjectSink file, int objectNumber, byte[] fontData) {
         file.writeStreamObject(objectNumber, PdfStreamCompressor.compress(fontData), "/Filter /FlateDecode /Length1 " + fontData.length);
     }
 
-    private void writeDescriptor(int objectNumber, TrueTypeFont font, String name, int fontFileObject) {
+    private static void writeDescriptor(PdfObjectSink file, int objectNumber, TrueTypeFont font, String name, int fontFileObject) {
         double scale = 1000.0 / font.unitsPerEm();
         file.writeObject(objectNumber, tokens -> tokens.writeDictionary(descriptor -> {
             descriptor.writeName("Type");
@@ -160,7 +168,7 @@ final class PdfTrueTypeFontManager {
         }));
     }
 
-    private void writeCidFont(int objectNumber, TrueTypeFont font, String name, int descriptorObject, Set<Integer> usedGlyphs) {
+    private static void writeCidFont(PdfObjectSink file, int objectNumber, TrueTypeFont font, String name, int descriptorObject, Set<Integer> usedGlyphs) {
         file.writeObject(objectNumber, tokens -> tokens.writeDictionary(cidFont -> {
             cidFont.writeName("Type");
             cidFont.writeName("Font");
@@ -185,7 +193,7 @@ final class PdfTrueTypeFontManager {
         }));
     }
 
-    private void writeType0(int objectNumber, String name, int cidFontObject, int toUnicodeObject) {
+    private static void writeType0(PdfObjectSink file, int objectNumber, String name, int cidFontObject, int toUnicodeObject) {
         file.writeObject(objectNumber, tokens -> tokens.writeDictionary(type0 -> {
             type0.writeName("Type");
             type0.writeName("Font");
