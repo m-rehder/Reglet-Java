@@ -2,13 +2,20 @@ package com.maganati.reglet.odt;
 
 import com.maganati.reglet.*;
 import com.maganati.reglet.internal.FloatPlacement;
+import com.maganati.reglet.internal.ImageReading;
+import com.maganati.reglet.internal.ListIndents;
+import com.maganati.reglet.internal.ListNumbers;
 import com.maganati.reglet.internal.NetChar;
 import com.maganati.reglet.internal.NetFormat;
+import com.maganati.reglet.internal.NetText;
 import com.maganati.reglet.internal.NetUri;
 import com.maganati.reglet.internal.ReaderGuard;
 import com.maganati.reglet.internal.RunFormat;
 import com.maganati.reglet.internal.SourcePreservation;
 import com.maganati.reglet.internal.StyleChain;
+import com.maganati.reglet.internal.SvgMetadata;
+import com.maganati.reglet.internal.TextBoxContent;
+import com.maganati.reglet.internal.WarningList;
 import com.maganati.reglet.internal.ZipReader;
 import com.maganati.reglet.internal.xml.XAttribute;
 import com.maganati.reglet.internal.xml.XElement;
@@ -95,14 +102,15 @@ public final class OdtDocumentReader implements DocumentFormatReader {
             byte[] packageBytes = decrypted != null ? decrypted : sourcePackage;
 
             ZipReader zip = new ZipReader(packageBytes);
-            List<ReadWarning> warnings = new ArrayList<>();
-            PortableDocument document = parse(zip, warnings, packageBytes);
+            WarningList warnings = new WarningList();
+            // ODF's paragraph indent replaces the list level's; the model's adds to it (ListIndents).
+            PortableDocument document = ListIndents.relative(parse(zip, warnings, packageBytes));
             SourcePreservation.markPristine(document);
             return ReadResult.of(document, warnings);
         });
     }
 
-    private static PortableDocument parse(ZipReader zip, List<ReadWarning> warnings, byte[] sourcePackage) throws IOException {
+    private static PortableDocument parse(ZipReader zip, WarningList warnings, byte[] sourcePackage) throws IOException {
         DocumentMetadata metadata = readMetadata(zip);
         XElement content = readXml(zip, "content.xml");
         if (content == null) {
@@ -124,6 +132,8 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         ReadContext context = new ReadContext(zip, paragraphStyles, textStyles, readListDefinitions(content, styles), readTableBreaks(content, styles), warnings);
         context.formats = new ParagraphFormatResolver(paragraphStyles, paragraphDefaults);
         context.controls = OdtForms.readControls(content);
+        context.bookmarkNames = bookmarkNamesOf(content);
+        context.datePictures = OdtDates.read(content, styles);
         context.comments = OdtComments.read(content, message -> warn(warnings, message));
         context.revisions = OdtRevisions.read(content);
         context.cellStyles = readCellStyles(content, styles, warnings);
@@ -171,7 +181,8 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                 .withSourcePackage(sourcePackage)
                 .withSourceBlockOrigins(context.blockOrigins.origins())
                 .withSourceHasUnmodelledContent(!warnings.isEmpty())
-                .withSourceUnmodelledWarnings(messages);
+                .withSourceUnmodelledWarnings(messages)
+                .withOdfStyleNames(true);
     }
 
     private static DocumentMetadata readMetadata(ZipReader zip) throws IOException {
@@ -251,7 +262,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         return element == null ? null : element.attributeValue(ns.name(name));
     }
 
-    private static Map<String, CellStyle> readCellStyles(XElement content, XElement styles, List<ReadWarning> warnings) {
+    private static Map<String, CellStyle> readCellStyles(XElement content, XElement styles, WarningList warnings) {
         Map<String, Link> links = new LinkedHashMap<>();
         for (XElement root : new XElement[] {styles, content}) {
             for (XElement style : stylesOf(root)) {
@@ -328,7 +339,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
     }
 
     /** Column widths from automatic and named styles, including inheritance. */
-    private static Map<String, ColumnStyle> readColumnStyles(XElement content, XElement styles, List<ReadWarning> warnings) {
+    private static Map<String, ColumnStyle> readColumnStyles(XElement content, XElement styles, WarningList warnings) {
         Map<String, Link> links = new LinkedHashMap<>();
         for (XElement root : new XElement[] {styles, content}) {
             for (XElement style : stylesOf(root)) {
@@ -374,7 +385,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
 
     private record RowValues(String height, boolean minimum, String optimal, String keep) {}
 
-    private static Map<String, RowStyle> readRowStyles(XElement content, XElement styles, List<ReadWarning> warnings) {
+    private static Map<String, RowStyle> readRowStyles(XElement content, XElement styles, WarningList warnings) {
         Map<String, Link> links = new LinkedHashMap<>();
         for (XElement root : new XElement[] {styles, content}) {
             for (XElement style : stylesOf(root)) {
@@ -436,7 +447,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         return null;
     }
 
-    private static Map<String, TableStyleInfo> readTableStyles(XElement content, XElement styles, List<ReadWarning> warnings) {
+    private static Map<String, TableStyleInfo> readTableStyles(XElement content, XElement styles, WarningList warnings) {
         Map<String, Link> links = new LinkedHashMap<>();
         for (XElement root : new XElement[] {styles, content}) {
             for (XElement style : stylesOf(root)) {
@@ -943,8 +954,13 @@ public final class OdtDocumentReader implements DocumentFormatReader {
             if (level.name() != TEXT.name("list-level-style-number") && !bullet) {
                 continue;
             }
-            Integer parsed = OdtComments.parseCount(attr(level, TEXT, "level"));
-            int number = parsed != null && parsed >= 1 && parsed <= NumberingDefinition.MAX_LEVELS ? parsed : 1;
+            String levelText = attr(level, TEXT, "level");
+            Integer number = levelText == null ? (Integer) 1 : OdtComments.parseCount(levelText);
+            if (number == null || number < 1 || number > NumberingDefinition.MAX_LEVELS) {
+                // A level the model has no room for (LibreOffice writes ten) is left out; it must not replace level 1.
+                continue;
+            }
+
             XElement properties = level.element(STYLE.name("text-properties"));
             String color = attr(properties, FO, "color");
             Integer parsedStart = OdtComments.parseCount(attr(level, TEXT, "start-value"));
@@ -953,7 +969,18 @@ public final class OdtDocumentReader implements DocumentFormatReader {
             XElement alignment = levelProperties != null ? levelProperties.element(STYLE.name("list-level-label-alignment")) : null;
             String followedBy = attr(alignment, TEXT, "label-followed-by");
             ListSuffix suffix = "space".equals(followedBy) ? ListSuffix.SPACE : "nothing".equals(followedBy) ? ListSuffix.NOTHING : ListSuffix.TAB;
+            LevelIndents indents = levelIndents(levelProperties);
+            boolean defaults = ListIndents.areDefault(indents.left() != null ? indents.left().points() : null,
+                    indents.firstLine() != null ? indents.firstLine().points() : null, number - 1);
+            String font = attr(properties, STYLE, "font-name");
+            if (font == null && attr(properties, FO, "font-family") != null) {
+                font = attr(properties, FO, "font-family").replaceAll("^['\"]+|['\"]+$", "");
+            }
             byLevel.put(number, new NumberingLevel()
+                    .withLeftIndent(defaults ? null : indents.left())
+                    .withFirstLineIndent(defaults ? null : indents.firstLine())
+                    .withLabel(bullet ? ListNumbers.bulletOrNull(attr(level, TEXT, "bullet-char"), font, number - 1)
+                            : ListNumbers.patternOrNull(labelPattern(level, number), number - 1))
                     .withKind(bullet ? ListKind.BULLET : ListKind.NUMBER)
                     .withFormat(numberFormatOf(attr(level, STYLE, "num-format")))
                     .withStart(start)
@@ -978,6 +1005,26 @@ public final class OdtDocumentReader implements DocumentFormatReader {
             levels.add(current);
         }
         return levels;
+    }
+
+    /**
+     * The label of a numbered ODT level as the model's pattern: num-prefix, the numbers of the display-levels last levels
+     * joined by dots, num-suffix ("Section " 2 levels "" is "Section %1.%2").
+     */
+    private static String labelPattern(XElement level, int number) {
+        Integer parsed = OdtComments.parseCount(attr(level, TEXT, "display-levels"));
+        int shown = parsed != null ? Math.clamp(parsed, 1, number) : 1;
+        String prefix = orElse(attr(level, STYLE, "num-prefix"), "");
+        String suffix = orElse(attr(level, STYLE, "num-suffix"), "");
+        String format = attr(level, STYLE, "num-format");
+        if (!(prefix + suffix).isEmpty() && (format == null || format.isEmpty())) {
+            return prefix + suffix; // an empty format shows no number, only the text around it
+        }
+        StringBuilder numbers = new StringBuilder();
+        for (int at = number - shown + 1; at <= number; at++) {
+            numbers.append(numbers.isEmpty() ? "%" : ".%").append(at);
+        }
+        return prefix + numbers + suffix;
     }
 
     /** A definition name that is free and a valid NCName. */
@@ -1009,6 +1056,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
             case "I" -> ListNumberFormat.UPPER_ROMAN;
             case "a" -> ListNumberFormat.LOWER_LETTER;
             case "A" -> ListNumberFormat.UPPER_LETTER;
+            case "01, 02, 03, ..." -> ListNumberFormat.DECIMAL_ZERO;
             default -> ListNumberFormat.DECIMAL;
         };
     }
@@ -1036,14 +1084,16 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                 height = PageSize.A4.height().points();
             }
 
+            // ODF states the page as it lies; the model turns the page size for landscape.
+            boolean landscape = "landscape".equals(attr(props, STYLE, "print-orientation")) || width > height;
             result.put(name, new SectionProps(
-                    new PageSize(Length.fromPoints(width), Length.fromPoints(height)),
+                    landscape ? new PageSize(Length.fromPoints(height), Length.fromPoints(width)) : new PageSize(Length.fromPoints(width), Length.fromPoints(height)),
                     new PageMargins(
                             Length.fromPoints(Math.max(0, points(attr(props, FO, "margin-top"), 72))),
                             Length.fromPoints(Math.max(0, points(attr(props, FO, "margin-right"), 72))),
                             Length.fromPoints(Math.max(0, points(attr(props, FO, "margin-bottom"), 72))),
                             Length.fromPoints(Math.max(0, points(attr(props, FO, "margin-left"), 72)))),
-                    "landscape".equals(attr(props, STYLE, "print-orientation")) || width > height ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT,
+                    landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT,
                     readPageBorders(props)));
         }
         return result;
@@ -1121,14 +1171,21 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                 masterContext.availableWidth = contentWidth(layout.pageSize(), layout.margins(), layout.orientation());
             }
             result.put(name, new MasterBands(
-                    readBand(master.element(STYLE.name("header")), masterContext),
-                    readBand(master.element(STYLE.name("footer")), masterContext),
+                    readBand(generalBand(master, "header"), masterContext),
+                    readBand(generalBand(master, "footer"), masterContext),
                     readBand(master.element(STYLE.name("header-first")), masterContext),
                     readBand(master.element(STYLE.name("footer-first")), masterContext),
                     readBand(master.element(STYLE.name("header-left")), masterContext),
                     readBand(master.element(STYLE.name("footer-left")), masterContext)));
         }
         return result;
+    }
+
+    /** The header or footer of all pages; a hidden one that only stands before a first or left one is none. */
+    private static XElement generalBand(XElement master, String name) {
+        XElement band = master.element(STYLE.name(name));
+        boolean others = master.element(STYLE.name(name + "-first")) != null || master.element(STYLE.name(name + "-left")) != null;
+        return band != null && "false".equals(attr(band, STYLE, "display")) && others ? null : band;
     }
 
     private static HeaderFooter readBand(XElement band, ReadContext context) {
@@ -1636,9 +1693,17 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         return RunFormat.of(named != null ? named : context.paragraphRunDefault);
     }
 
-    private static ParagraphStyle resolveParagraphStyleBase(XElement element, ReadContext context) {
-        String name = attr(element, TEXT, "style-name");
-        return name != null ? resolveParagraphStyle(name, context) : context.paragraphDefaults.toStyle();
+    /**
+     * The named style a paragraph's style stands for: the style itself when it is a named one, else the named style its
+     * automatic style is made from (Word and LibreOffice give most paragraphs an automatic style, P1, whose parent is the
+     * style the user chose). Null when neither is a named style the model keeps (Standard, say).
+     */
+    private static String namedStyleOf(String name, ReadContext context) {
+        if (name == null || context.namedStyleNames.contains(name)) {
+            return name;
+        }
+        ParagraphStyleLink link = context.paragraphStyles.get(name);
+        return link != null && link.parent() != null && context.namedStyleNames.contains(link.parent()) ? link.parent() : null;
     }
 
     /**
@@ -1729,7 +1794,26 @@ public final class OdtDocumentReader implements DocumentFormatReader {
     }
 
     private static final XName DRAW_FRAME = DRAW.name("frame");
-    private static final Set<XName> BASIC_SHAPES = Set.of(DRAW.name("rect"), DRAW.name("ellipse"), DRAW.name("line"), DRAW.name("path"));
+    private static final XName DRAW_GROUP = DRAW.name("g");
+    private static final Set<String> BASIC_SHAPES = Set.of("rect", "ellipse", "circle", "line", "path", "polygon", "polyline", "connector", "measure", "custom-shape");
+
+    /** The indexes other than the table of contents (ODF 1.3, 8.4 to 8.9). */
+    private static final Set<String> OTHER_INDEXES = Set.of("illustration-index", "table-index", "object-index", "user-index", "alphabetical-index", "bibliography");
+
+    /** A frame, a shape or a group of them. */
+    private static boolean isDrawing(XElement element) {
+        return element.name() == DRAW_FRAME || element.name() == DRAW_GROUP || element.name().namespace() == DRAW && BASIC_SHAPES.contains(element.name().localName());
+    }
+
+    /** Whether a condition holds for an ancestor of the element below {@code root}. */
+    private static boolean hasAncestor(XElement element, XElement root, java.util.function.Predicate<XElement> condition) {
+        for (XElement ancestor = element.parent(); ancestor != null && ancestor != root; ancestor = ancestor.parent()) {
+            if (condition.test(ancestor)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
     private static void readBlock(ReadContext context, XElement element, List<Block> blocks, String listStyle) {
         ReaderGuard.ensureStack();
@@ -1753,72 +1837,302 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                     paragraphStyle.fontSize() != null ? paragraphStyle.fontSize() : context.defaultFontSize);
             if (isPageBreakParagraph(element)) {
                 blocks.add(new PageBreak());
-            } else if (!inlines.isEmpty()) {
-                boolean keepsReference = paragraphStyleName != null && context.namedStyleNames.contains(paragraphStyleName);
+            } else if ("ColumnBreak".equals(paragraphStyleName) && inlines.isEmpty()) {
+                blocks.add(new ColumnBreak());
+            } else if (!inlines.isEmpty() || isEmptyLine(element)) {
+                String namedStyleName = namedStyleOf(paragraphStyleName, context);
                 blocks.add(new Paragraph(inlines)
-                        .withStyle(keepsReference ? paragraphStyle.withStyleName(paragraphStyleName) : paragraphStyle)
+                        .withStyle(namedStyleName != null ? paragraphStyle.withStyleName(namedStyleName) : paragraphStyle)
                         // ADR-0011: the formatting of the named style is kept apart, so a later edit of the style reaches
                         // this paragraph and the writer writes a reference.
-                        .withSourceStyleBase(keepsReference ? withoutBreak(resolveParagraphStyleBase(element, context)) : null));
+                        .withSourceStyleBase(namedStyleName != null ? withoutBreak(resolveParagraphStyle(namedStyleName, context)) : null));
             }
             readFrames(context, element, blocks);
         } else if (element.name() == TEXT.name("list")) {
-            blocks.add(readList(context, element, listStyle));
+            blocks.addAll(readList(context, element, listStyle));
+        } else if (element.name() == TEXT.name("table-of-content")) {
+            blocks.add(readTableOfContents(context, element));
+        } else if (element.name() == TEXT.name("section")) {
+            // A section inside another one, a list or a table cell: its content in place (the page layout belongs to the
+            // outer section).
+            blocks.addAll(readBlocks(context, element.elements(), listStyle, null));
+        } else if (element.name().namespace() == TEXT && OTHER_INDEXES.contains(element.name().localName())) {
+            // An index the model keeps no field for: its title and entries as the document showed them.
+            warn(context.warnings, "ODT: the index 'text:" + element.name().localName() + "' is read as its entries; the index itself is not kept.");
+            XElement body = element.element(TEXT.name("index-body"));
+            List<XElement> children = new ArrayList<>();
+            for (XElement child : body != null ? body.elements() : List.<XElement>of()) {
+                children.addAll(child.name() == TEXT.name("index-title") ? child.elements() : List.of(child));
+            }
+            blocks.addAll(readBlocks(context, children, listStyle, null));
         } else if (element.name() == TABLE.name("table")) {
             blocks.add(readTable(context, element));
-        } else if (element.name() == DRAW_FRAME) {
-            Block frameBlock = readFrame(context, element);
-            if (frameBlock != null) {
-                blocks.add(frameBlock);
-            }
+        } else if (isDrawing(element)) {
+            readDrawing(context, element, blocks);
         }
     }
 
     /**
-     * Images and shapes are anchored to paragraphs in ODT; they are read as block-level images and shapes. A frame or
-     * shape inside another one, or inside a group (a diagram, ADR-0030), belongs to it and is not read on its own.
+     * A table of contents: the levels its source names, its title and its entries as the document showed them. The page
+     * number of an entry linked to a heading's bookmark becomes a page reference to it, as Word writes its own entries, so
+     * an update keeps it right.
+     */
+    private static TableOfContents readTableOfContents(ReadContext context, XElement toc) {
+        Integer level = OdtComments.parseCount(attr(toc.element(TEXT.name("table-of-content-source")), TEXT, "outline-level"));
+        TableOfContents result = new TableOfContents().withMaxLevel(level != null ? Math.clamp(level, 1, 6) : 3);
+        XElement body = toc.element(TEXT.name("index-body"));
+        if (body == null) {
+            return result;
+        }
+
+        // The title is in text:index-title, or (as Reglet writes it) a first paragraph in the contents heading style.
+        List<XElement> titleElements = new ArrayList<>();
+        body.elements(TEXT.name("index-title")).forEach(title -> titleElements.addAll(title.elements()));
+        List<XElement> children = body.elements();
+        if (titleElements.isEmpty() && !children.isEmpty() && children.get(0).name() == TEXT.name("p")) {
+            String style = attr(children.get(0), TEXT, "style-name");
+            String named = namedStyleOf(style, context);
+            if (Set.of("TOCHeading", "Contents_20_Heading", "Contents Heading").contains(orElse(named, orElse(style, "")))) {
+                titleElements.add(children.get(0));
+            }
+        }
+
+        List<Block> titleBlocks = new ArrayList<>();
+        titleElements.forEach(element -> readBlock(context, element, titleBlocks, null));
+        List<String> titles = new ArrayList<>();
+        for (Block block : titleBlocks) {
+            if (block instanceof Paragraph paragraph) {
+                StringBuilder text = new StringBuilder();
+                paragraph.inlines().forEach(inline -> text.append(inline instanceof TextRun run ? run.text() : ""));
+                titles.add(NetText.trim(text.toString()));
+            }
+        }
+        titles.removeIf(String::isEmpty);
+
+        List<Block> entryBlocks = new ArrayList<>();
+        for (XElement entry : children) {
+            if (entry.name() != TEXT.name("index-title") && !titleElements.contains(entry)) {
+                readBlock(context, entry, entryBlocks, null);
+            }
+        }
+        List<Paragraph> entries = new ArrayList<>();
+        for (Block block : entryBlocks) {
+            if (block instanceof Paragraph paragraph && !paragraph.inlines().isEmpty()) {
+                entries.add(withPageReference(paragraph, context.bookmarkNames));
+            }
+        }
+        return result.withTitle(titles.isEmpty() ? null : String.join(" ", titles)).withEntries(entries.isEmpty() ? null : entries);
+    }
+
+    /**
+     * The entry with the page number after its last tab as a page reference to the bookmark its link names; unchanged when
+     * the link names no bookmark of the document.
+     */
+    private static Paragraph withPageReference(Paragraph entry, Set<String> bookmarks) {
+        List<Inline> inlines = new ArrayList<>(entry.inlines());
+        for (int index = 0; index < inlines.size(); index++) {
+            if (inlines.get(index) instanceof Hyperlink link && link.target().startsWith("#") && bookmarks.contains(link.target().substring(1))) {
+                List<Inline> linked = pageReferenceOf(link.inlines(), link.target().substring(1));
+                if (linked != null) {
+                    inlines.set(index, new Hyperlink(link.target(), linked));
+                    return new Paragraph(inlines).withStyle(entry.style()).withSourceStyleBase(entry.sourceStyleBase());
+                }
+            }
+        }
+        return entry;
+    }
+
+    /** The inlines with the text after the last tab as a page reference; null when that text is no page number. */
+    private static List<Inline> pageReferenceOf(List<Inline> inlines, String bookmark) {
+        int tabRun = inlines.size() - 1;
+        StringBuilder after = new StringBuilder();
+        while (tabRun >= 0 && inlines.get(tabRun) instanceof TextRun run && run.text().indexOf('\t') < 0) {
+            after.insert(0, run.text());
+            tabRun--;
+        }
+        if (tabRun < 0 || !(inlines.get(tabRun) instanceof TextRun withTab)) {
+            return null;
+        }
+
+        int cut = withTab.text().lastIndexOf('\t') + 1;
+        String page = NetText.trim(withTab.text().substring(cut) + after);
+        // A page number is short and one word (1, iv, A-3).
+        if (page.isEmpty() || page.length() > 12 || page.chars().anyMatch(character -> NetChar.isWhiteSpace((char) character))) {
+            return null;
+        }
+
+        List<Inline> result = new ArrayList<>(inlines.subList(0, tabRun));
+        result.add(DocumentSearch.copy(withTab, withTab.text().substring(0, cut)));
+        result.add(new PageRefField(bookmark).withResult(page));
+        return result;
+    }
+
+    /** The names of the bookmarks (points and starts) of {@code content.xml}. */
+    private static Set<String> bookmarkNamesOf(XElement content) {
+        Set<String> names = new HashSet<>();
+        for (XElement element : content.descendants()) {
+            if ((element.name() == TEXT.name("bookmark") || element.name() == TEXT.name("bookmark-start")) && attr(element, TEXT, "name") != null) {
+                names.add(attr(element, TEXT, "name"));
+            }
+        }
+        return names;
+    }
+
+    /**
+     * Images and shapes are anchored to paragraphs in ODT; they are read as block-level images and shapes. A frame or shape
+     * inside another one, or inside a group, belongs to it and is not read on its own.
      */
     private static void readFrames(ReadContext context, XElement paragraph, List<Block> blocks) {
         // ADR-0024: a form control placed in the paragraph becomes a form field block.
         for (XElement control : paragraph.descendants(DRAW.name("control"))) {
+            if (hasAncestor(control, paragraph, OdtDocumentReader::isDrawing)) {
+                continue;
+            }
             FormField formField = OdtForms.toField(control, context.controls);
             if (formField != null) {
                 blocks.add(formField);
             } else {
-                warn(context.warnings, "ODT: a form control that is not a text, check box, list box or radio button is not mapped when reading.");
+                warn(context.warnings, UNMAPPED_CONTROL);
             }
         }
 
-        for (XElement frame : paragraph.descendants()) {
-            if (frame.name() != DRAW_FRAME && !BASIC_SHAPES.contains(frame.name())) {
+        for (XElement drawing : paragraph.descendants()) {
+            if (isDrawing(drawing) && !hasAncestor(drawing, paragraph, OdtDocumentReader::isDrawing)) {
+                readDrawing(context, drawing, blocks);
+            }
+        }
+    }
+
+    private static final String UNMAPPED_CONTROL = "ODT: a form control that is not a text, check box, list box or radio button is not mapped when reading.";
+
+    /** Reads a frame, a shape or a group. */
+    private static void readDrawing(ReadContext context, XElement drawing, List<Block> blocks) {
+        Block block = drawing.name() == DRAW_GROUP ? readGroup(context, drawing)
+                : drawing.name() != DRAW_FRAME || drawing.element(DRAW.name("text-box")) != null ? readShape(context, drawing, null)
+                : readFrame(context, drawing);
+        if (block != null) {
+            blocks.add(block);
+        }
+    }
+
+    private static final int MAX_GROUP_DEPTH = 32;
+
+    private record GroupMember(XElement element, OdtShapeGeometry.Place place) {}
+
+    /**
+     * Reads a group ({@code draw:g}) as a {@link PositionedArea} (ADR-0048). A group has no place or size of its own: the area
+     * is the box around its members, whose offsets hold the place of a floating group.
+     */
+    private static PositionedArea readGroup(ReadContext context, XElement group) {
+        WarningList warnings = context.warnings;
+        List<GroupMember> members = new ArrayList<>();
+        collectMembers(group, 0, members, warnings);
+        if (members.size() > PositionedArea.MAX_ITEMS) {
+            warn(warnings, "ODT: only the first " + PositionedArea.MAX_ITEMS + " shapes of a shape group are mapped when reading.");
+            members = members.subList(0, PositionedArea.MAX_ITEMS);
+        }
+
+        double left = Double.MAX_VALUE;
+        double top = Double.MAX_VALUE;
+        double right = -Double.MAX_VALUE;
+        double bottom = -Double.MAX_VALUE;
+        for (GroupMember member : members) {
+            // A turned shape keeps the offset of its unturned box, so the area holds both.
+            OdtShapeGeometry.Place place = member.place();
+            double cx = place.x() + (place.width() / 2);
+            double cy = place.y() + (place.height() / 2);
+            for (int corner = 0; corner < 4; corner++) {
+                double x = corner == 1 || corner == 2 ? place.x() + place.width() : place.x();
+                double y = corner >= 2 ? place.y() + place.height() : place.y();
+                double[] turned = OdtShapes.rotate(x, y, cx, cy, place.rotation());
+                left = Math.min(left, Math.min(x, turned[0]));
+                right = Math.max(right, Math.max(x, turned[0]));
+                top = Math.min(top, Math.min(y, turned[1]));
+                bottom = Math.max(bottom, Math.max(y, turned[1]));
+            }
+        }
+
+        List<DrawingShape> items = new ArrayList<>();
+        for (GroupMember member : members) {
+            OdtShapeGeometry.Place place = member.place();
+            DrawingShape item = readMember(context, member.element(),
+                    new OdtShapeGeometry.Place(place.x() - left, place.y() - top, place.width(), place.height(), place.rotation()));
+            if (item != null) {
+                items.add(item);
+            }
+        }
+        if (items.isEmpty()) {
+            return null;
+        }
+
+        Wrapping wrapping = readWrap(context, group);
+        boolean inLine = wrapping.wrap() == ImageWrap.NONE;
+        XElement title = group.element(SVG.name("title"));
+        return new PositionedArea(Length.fromPoints(Math.max(1, right - left)), Length.fromPoints(Math.max(1, bottom - top)), items)
+                .withAltText(title != null ? title.value() : null)
+                .withWrap(wrapping.wrap())
+                .withOffsetX(inLine ? null : Length.fromPoints(left))
+                .withOffsetY(inLine ? null : Length.fromPoints(top))
+                .withHorizontalRelativeTo(wrapping.placement().horizontalRelativeTo())
+                .withVerticalRelativeTo(wrapping.placement().verticalRelativeTo())
+                .withHorizontalAlignment(wrapping.placement().horizontalAlignment())
+                .withVerticalAlignment(wrapping.placement().verticalAlignment());
+    }
+
+    private static void collectMembers(XElement parent, int depth, List<GroupMember> members, WarningList warnings) {
+        for (XElement member : parent.elements()) {
+            String name = member.name().localName();
+            if (member.name().namespace() != DRAW) {
                 continue;
             }
-            boolean nested = false;
-            for (XElement ancestor : frame.ancestors()) {
-                if (ancestor == paragraph) {
-                    break;
+            if (member.name() == DRAW_GROUP || name.equals("a")) {
+                if (depth < MAX_GROUP_DEPTH) {
+                    collectMembers(member, depth + 1, members, warnings);
+                } else {
+                    warn(warnings, "ODT: shape groups nested too deep are not mapped when reading.");
                 }
-                if (ancestor.name() == DRAW_FRAME || BASIC_SHAPES.contains(ancestor.name()) || ancestor.name() == DRAW.name("g")) {
-                    nested = true;
-                    break;
-                }
-            }
-            if (nested) {
                 continue;
             }
 
-            if (frame.name() != DRAW_FRAME || frame.element(DRAW.name("text-box")) != null) {
-                DrawingShape shape = readShape(context, frame);
-                if (shape != null) {
-                    blocks.add(shape);
-                }
-            } else {
-                Block frameBlock = readFrame(context, frame);
-                if (frameBlock != null) {
-                    blocks.add(frameBlock);
-                }
+            boolean mapped = isDrawing(member) || name.equals("control");
+            OdtShapeGeometry.Place place = mapped ? readPlace(member, warnings) : null;
+            if (place != null) {
+                members.add(new GroupMember(member, place));
+            } else if (!name.equals("glue-point")) {
+                warnUnmapped(warnings, member);
             }
         }
+    }
+
+    private static DrawingShape readMember(ReadContext context, XElement element, OdtShapeGeometry.Place place) {
+        Block content;
+        if (element.name().localName().equals("control")) {
+            content = OdtForms.toField(element, context.controls);
+            if (content == null) {
+                warn(context.warnings, UNMAPPED_CONTROL);
+            }
+        } else if (element.name() != DRAW_FRAME || element.element(DRAW.name("text-box")) != null) {
+            return readShape(context, element, place);
+        } else {
+            Block read = readFrame(context, element);
+            content = read instanceof ImageBlock image ? new Paragraph(List.of(new InlineImage(image))) : null;
+            if (read != null && content == null) {
+                warn(context.warnings, "ODT: a chart, formula or other object in a shape group is not mapped when reading.");
+            }
+        }
+
+        // A picture or a form field is the content of a text box.
+        return content == null || place.width() <= 0 || place.height() <= 0 ? null
+                : new DrawingShape(ShapeKind.TEXT_BOX, Length.fromPoints(place.width()), Length.fromPoints(place.height()), List.of(content), null)
+                        .withOffsetX(Length.fromPoints(place.x()))
+                        .withOffsetY(Length.fromPoints(place.y()))
+                        .withRotation(place.rotation());
+    }
+
+    private static void warnUnmapped(WarningList warnings, XElement element) {
+        String name = attr(element, DRAW, "name");
+        warn(warnings, "ODT: the drawing object 'draw:" + element.name().localName() + "'" + (NetChar.isNullOrWhiteSpace(name) ? "" : " ('" + name + "')")
+                + " is not mapped when reading.");
     }
 
     private static boolean inStyles(XElement element) {
@@ -1838,149 +2152,246 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         return ImageWrap.SQUARE;
     }
 
-    private static final Pattern TRANSFORM = Pattern.compile("^\\s*rotate\\s*\\(\\s*(\\S+?)\\s*\\)\\s*translate\\s*\\(\\s*(\\S+)\\s+(\\S+?)\\s*\\)\\s*$");
-
-    /**
-     * Reads a shape or text box (ADR-0022): {@code draw:rect}, {@code draw:ellipse}, {@code draw:line},
-     * {@code draw:path} and a frame with a text box. Solid fill and outline are mapped; a rotated line comes back as an
-     * unrotated line between its end points.
-     */
-    private static DrawingShape readShape(ReadContext context, XElement element) {
-        List<ReadWarning> warnings = context.warnings;
+    private static XElement graphicProperties(ReadContext context, XElement element) {
         String name = attr(element, DRAW, "style-name");
-        Map<String, XElement> graphicStyles = inStyles(element) ? context.bandGraphicStyles : context.graphicStyles;
-        XElement properties = name != null ? graphicStyles.get(name) : null;
-        String anchorType = attr(element, TEXT, "anchor-type");
-        boolean anchored = anchorType != null && !anchorType.equals("as-char");
-        FloatPlacement placement = anchored ? readFramePlacement(properties, warnings) : DEFAULT_PLACEMENT;
-        ImageWrap shapeWrap = wrapOf(anchored, attr(properties, STYLE, "wrap"), attr(properties, STYLE, "run-through"));
+        return name != null ? (inStyles(element) ? context.bandGraphicStyles : context.graphicStyles).get(name) : null;
+    }
 
-        Length width;
-        Length height;
-        double x;
-        double y;
-        boolean isLine = element.name().localName().equals("line");
-        if (isLine) {
-            Double[] points = new Double[4];
-            String[] names = {"x1", "y1", "x2", "y2"};
-            for (int index = 0; index < 4; index++) {
-                Length value = readImageLength(attr(element, SVG, names[index]), false, warnings);
-                points[index] = value != null ? value.points() : null;
+    private record Wrapping(ImageWrap wrap, FloatPlacement placement) {}
+
+    /** The wrapping and the anchors of a shape or group; none for one that stands in the line. */
+    private static Wrapping readWrap(ReadContext context, XElement element) {
+        String anchor = attr(element, TEXT, "anchor-type");
+        if (anchor == null || anchor.equals("as-char")) {
+            return new Wrapping(ImageWrap.NONE, DEFAULT_PLACEMENT);
+        }
+        XElement properties = graphicProperties(context, element);
+        return new Wrapping(wrapOf(true, attr(properties, STYLE, "wrap"), attr(properties, STYLE, "run-through")), readFramePlacement(properties, context.warnings));
+    }
+
+    private static Double svgPoints(XElement element, String name, WarningList warnings) {
+        Length length = readImageLength(attr(element, SVG, name), false, warnings);
+        return length != null ? length.points() : null;
+    }
+
+    private static Double least(XElement box, String name) {
+        Length length = parseLength(attr(box, FO, name));
+        return length != null ? length.points() : null;
+    }
+
+    private static boolean isLine(String shape) {
+        return shape.equals("line") || shape.equals("connector") || shape.equals("measure");
+    }
+
+    /** The unturned box of a shape, in points, and its clockwise rotation; null without a size or end points. */
+    private static OdtShapeGeometry.Place readPlace(XElement element, WarningList warnings) {
+        if (isLine(element.name().localName())) {
+            OdtShapeGeometry.Route route = OdtShapeGeometry.connector(element);
+            if (route != null) {
+                return route.place();
             }
-            for (Double point : points) {
-                if (point == null) {
-                    warn(warnings, "ODT: a line without end points is not mapped when reading.");
-                    return null;
-                }
-            }
-            width = Length.fromPoints(Math.abs(points[2] - points[0]));
-            height = Length.fromPoints(Math.abs(points[3] - points[1]));
-            x = Math.min(points[0], points[2]);
-            y = Math.min(points[1], points[3]);
-            if ((points[2] - points[0]) * (points[3] - points[1]) < 0) {
-                warn(warnings, "ODT: a line that rises from left to right is approximated when reading.");
-            }
-        } else {
-            width = readImageLength(attr(element, SVG, "width"), true, warnings);
-            height = readImageLength(attr(element, SVG, "height"), true, warnings);
-            Length xLength = readImageLength(attr(element, SVG, "x"), false, warnings);
-            Length yLength = readImageLength(attr(element, SVG, "y"), false, warnings);
-            x = xLength != null ? xLength.points() : 0;
-            y = yLength != null ? yLength.points() : 0;
+            Double x1 = svgPoints(element, "x1", warnings);
+            Double y1 = svgPoints(element, "y1", warnings);
+            Double x2 = svgPoints(element, "x2", warnings);
+            Double y2 = svgPoints(element, "y2", warnings);
+            return x1 == null || y1 == null || x2 == null || y2 == null ? null
+                    : new OdtShapeGeometry.Place(Math.min(x1, x2), Math.min(y1, y2), Math.abs(x2 - x1), Math.abs(y2 - y1), 0);
         }
 
-        if (width == null || height == null) {
-            String drawingName = attr(element, DRAW, "name");
-            warn(warnings, NetChar.isNullOrWhiteSpace(drawingName)
-                    ? "ODT: the drawing object 'draw:" + element.name().localName() + "' is not mapped when reading."
-                    : "ODT: the drawing object 'draw:" + element.name().localName() + "' ('" + drawingName + "') is not mapped when reading.");
+        // A text frame that grows with its text states the least size in the text box; readShape makes it fit.
+        XElement box = element.element(DRAW.name("text-box"));
+        Double width = svgPoints(element, "width", warnings);
+        width = width != null ? width : least(box, "min-width");
+        if (width == null || width < 0) {
+            return null;
+        }
+        Double height = svgPoints(element, "height", warnings);
+        height = height != null ? height : least(box, "min-height");
+        if (height == null || height < 0) {
             return null;
         }
 
-        // "rotate (a) translate (tx ty)": the shape turns about its top left corner, then moves by t.
-        double rotation = 0.0;
+        Double x = svgPoints(element, "x", warnings);
+        Double y = svgPoints(element, "y", warnings);
+        OdtShapeGeometry.Place place = new OdtShapeGeometry.Place(x != null ? x : 0, y != null ? y : 0, width, height, 0);
         String transform = attr(element, DRAW, "transform");
-        if (!isLine && transform != null) {
-            Matcher match = TRANSFORM.matcher(transform);
-            Double radians = match.matches() ? NetFormat.tryParseDouble(match.group(1)) : null;
-            Length tx = radians != null && Double.isFinite(radians) ? readImageLength(match.group(2), false, warnings) : null;
-            Length ty = tx != null ? readImageLength(match.group(3), false, warnings) : null;
-            if (ty != null) {
-                rotation = -radians * 180.0 / Math.PI;
-                double halfWidth = width.points() / 2;
-                double halfHeight = height.points() / 2;
-                double[] r = OdtShapes.rotate(halfWidth, halfHeight, 0, 0, rotation);
-                x = tx.points() + r[0] - halfWidth;
-                y = ty.points() + r[1] - halfHeight;
-            } else {
-                warn(warnings, "ODT: a shape transform other than rotate and translate is not mapped when reading.");
+        if (transform != null) {
+            OdtShapeGeometry.Transformed turned = OdtShapeGeometry.transform(transform, width, height, value -> {
+                Length length = readImageLength(value, false, warnings);
+                return length != null ? length.points() : Double.NaN;
+            });
+            place = turned.place() != null ? turned.place() : place;
+            if (turned.place() == null || !turned.exact()) {
+                warn(warnings, "ODT: a shape transform other than move, turn and scale is not mapped when reading.");
             }
         }
+        return place;
+    }
 
-        String fillKind = attr(properties, DRAW, "fill");
-        Color fill = null;
-        java.util.Optional<Color> fillColor = "solid".equals(fillKind) ? tryParseHex(attr(properties, DRAW, "fill-color")) : java.util.Optional.empty();
-        if (fillColor.isPresent()) {
-            fill = fillColor.get();
-        } else if (fillKind != null && !fillKind.equals("none") && !fillKind.equals("solid")) {
+    private static String look(XElement properties, XElement defaults, XNamespace ns, String name) {
+        return orElse(attr(properties, ns, name), attr(defaults, ns, name));
+    }
+
+    private static double signed(XElement element, String from, String to) {
+        Length end = parseLength(attr(element, SVG, to));
+        Length start = parseLength(attr(element, SVG, from));
+        return (end != null ? end.points() : 0) - (start != null ? start.points() : 0);
+    }
+
+    /**
+     * Reads a shape or text box (ADR-0022): the drawing objects of {@link #BASIC_SHAPES} and a frame with a text box. Solid
+     * fill and outline are mapped; a rotated line comes back as an unrotated line between its end points. The member of a
+     * group has the place worked out for it and no wrapping.
+     */
+    private static DrawingShape readShape(ReadContext context, XElement element, OdtShapeGeometry.Place inGroup) {
+        WarningList warnings = context.warnings;
+        XElement properties = graphicProperties(context, element);
+        OdtShapeGeometry.Place place = inGroup != null ? inGroup : readPlace(element, warnings);
+        if (place == null) {
+            warnUnmapped(warnings, element);
+            return null;
+        }
+
+        Wrapping wrapping = inGroup == null ? readWrap(context, element) : new Wrapping(ImageWrap.NONE, DEFAULT_PLACEMENT);
+        FloatPlacement placement = wrapping.placement();
+        boolean hasOffset = inGroup != null || wrapping.wrap() != ImageWrap.NONE;
+        boolean hasArea = place.width() > 0 && place.height() > 0;
+        Length width = Length.fromPoints(place.width());
+        Length height = Length.fromPoints(place.height());
+
+        // LibreOffice states the colors of a shape among the defaults and leaves out that it is filled and outlined.
+        String shape = element.name().localName();
+        XElement defaults = shape.equals("frame") ? null : context.graphicStyles.get("");
+        String fillText = look(properties, defaults, DRAW, "fill-color");
+        String fillKind = orElse(look(properties, defaults, DRAW, "fill"), defaults != null && fillText != null ? "solid" : null);
+        Color fill = "solid".equals(fillKind) ? tryParseHex(fillText).orElse(null) : null;
+        if (fillKind != null && !fillKind.equals("none") && !fillKind.equals("solid")) {
             warn(warnings, "ODT: the shape fill '" + fillKind + "' is not mapped when reading.");
         }
 
-        String strokeKind = attr(properties, DRAW, "stroke");
+        String strokeText = look(properties, defaults, SVG, "stroke-color");
+        String strokeKind = orElse(look(properties, defaults, DRAW, "stroke"), defaults != null && strokeText != null ? "solid" : null);
         Color outline = null;
         ShapeDash dash = ShapeDash.SOLID;
         Length outlineWidth = Length.fromPoints(1);
         if ("solid".equals(strokeKind) || "dash".equals(strokeKind)) {
-            outline = tryParseHex(attr(properties, SVG, "stroke-color")).orElse(Color.BLACK);
-            Length strokeWidth = parseLength(attr(properties, SVG, "stroke-width"));
+            outline = tryParseHex(strokeText).orElse(Color.BLACK);
+            Length strokeWidth = parseLength(look(properties, defaults, SVG, "stroke-width"));
             if (strokeWidth != null && strokeWidth.points() > 0) {
                 outlineWidth = strokeWidth;
             }
             if (strokeKind.equals("dash")) {
-                String strokeDash = attr(properties, DRAW, "stroke-dash");
+                String strokeDash = look(properties, defaults, DRAW, "stroke-dash");
                 dash = strokeDash != null && strokeDash.toLowerCase(Locale.ROOT).contains("dot") ? ShapeDash.DOT : ShapeDash.DASH;
             }
         } else if (strokeKind != null && !strokeKind.equals("none")) {
             warn(warnings, "ODT: the shape outline '" + strokeKind + "' is not mapped when reading.");
         }
 
+        // A text frame has a border and a background like a paragraph.
+        if (shape.equals("frame")) {
+            if (fill == null && fillKind == null) {
+                fill = tryParseHex(attr(properties, FO, "background-color")).orElse(null);
+            }
+            ParagraphBorder border = outline == null ? parseBorder(attr(properties, FO, "border")) : null;
+            if (border != null && border.style() != BorderStyle.NONE) {
+                outline = border.color();
+                outlineWidth = border.width();
+                dash = border.style() == BorderStyle.DOTTED ? ShapeDash.DOT : border.style() == BorderStyle.DASHED ? ShapeDash.DASH : ShapeDash.SOLID;
+            }
+        }
+
         ShapeKind kind;
         List<Block> content = null;
         List<ShapePathStep> steps = null;
-        switch (element.name().localName()) {
-            case "frame" -> {
-                kind = ShapeKind.TEXT_BOX;
-                content = new ArrayList<>();
-                for (XElement child : element.element(DRAW.name("text-box")).elements()) {
-                    List<Block> read = new ArrayList<>();
-                    readBlock(context, child, read, null);
-                    boolean other = false;
-                    for (Block block : read) {
-                        if (block instanceof Paragraph || block instanceof Heading) {
-                            content.add(block);
-                        } else {
-                            other = true;
-                        }
-                    }
-                    if (other) {
-                        warn(warnings, "ODT: a text box holds only paragraphs when read; other content in it is not mapped.");
-                    }
-                }
+        XElement geometry = element.element(DRAW.name("enhanced-geometry"));
+        String type = attr(geometry, DRAW, "type");
+        List<XElement> shapeText = element.elements().stream().filter(child -> child.name().namespace() == TEXT).toList();
+        boolean hasText = shapeText.stream().anyMatch(child -> !child.value().isEmpty());
+        if (shape.equals("frame") || hasText && !isLine(shape) && hasArea) {
+            // A shape with text is a text box, as in DOCX; the model has text in no other outline.
+            kind = ShapeKind.TEXT_BOX;
+            if (type != null && type.startsWith("fontwork") || "true".equals(attr(geometry, DRAW, "text-path"))) {
+                warn(warnings, "ODT: the text of a Fontwork object is read as plain text.");
+                fill = null; // they belong to the letters
+                outline = null;
+            } else if (!shape.equals("frame") && !shape.equals("rect") && (fill != null || outline != null)
+                    && !Set.of("rectangle", "ooxml-rect", "round-rectangle", "ooxml-roundRect", "flowchart-process").contains(orElse(type, ""))) {
+                warn(warnings, "ODT: a shape with text is read as a rectangular text box.");
             }
-            case "ellipse" -> kind = ShapeKind.ELLIPSE;
-            case "line" -> kind = ShapeKind.LINE;
-            case "path" -> {
+
+            List<Block> blocks = new ArrayList<>();
+            XElement box = element.element(DRAW.name("text-box"));
+            for (XElement child : box != null ? box.elements() : shapeText) {
+                List<Block> read = new ArrayList<>();
+                readBlock(context, child, read, null);
+                // A picture at the start of a paragraph, as in a frame with a caption, stands above the text.
+                if (child.firstNode() instanceof XElement first && (isDrawing(first) || first.name() == DRAW.name("a"))) {
+                    read.sort(java.util.Comparator.comparingInt(block -> block instanceof ImageBlock ? 0 : 1));
+                }
+                blocks.addAll(read);
+            }
+
+            TextBoxContent.Flat flat = TextBoxContent.flatten(blocks);
+            content = flat.blocks();
+            if (flat.simplified()) {
+                warn(warnings, "ODT: a text box holds only paragraphs when read; lists, tables and boxes in it give their paragraphs, other content is not mapped.");
+            }
+
+            if (shape.equals("frame") && attr(element, SVG, "width") == null) {
+                width = Length.fromPoints(Math.min(context.availableWidth, Math.max(width.points(), naturalWidth(context, content))));
+            }
+            if (shape.equals("frame") && attr(element, SVG, "height") == null) {
+                height = Length.fromPoints(Math.max(height.points(), TextBoxContent.estimateHeight(content, width.points(), context.defaultFontSize)));
+            }
+        } else {
+            if (hasText) {
+                warn(warnings, "ODT: the text of a line is not mapped when reading.");
+            }
+
+            OdtShapeGeometry.Route route = hasArea ? OdtShapeGeometry.connector(element) : null;
+            if (shape.equals("ellipse") || shape.equals("circle")) {
+                kind = ShapeKind.ELLIPSE;
+            } else if (route != null && route.steps().size() > 2) {
                 kind = ShapeKind.FREEFORM;
-                steps = readShapePath(element, width, height);
+                steps = route.steps();
+                fill = null;
+            } else if (isLine(shape)) {
+                if (shape.equals("connector") && !"line".equals(attr(element, DRAW, "type")) && hasArea) {
+                    warn(warnings, "ODT: a connector is read as a straight line.");
+                }
+
+                // A line of the model falls to the right; one that rises is a path.
+                boolean rises = signed(element, "x1", "x2") * signed(element, "y1", "y2") < 0;
+                kind = rises ? ShapeKind.FREEFORM : ShapeKind.LINE;
+                steps = rises ? List.of(new ShapePathStep(ShapePathCommand.MOVE_TO, Length.ZERO, height), new ShapePathStep(ShapePathCommand.LINE_TO, width, Length.ZERO)) : null;
+            } else if (shape.equals("rect")) {
+                Length radius = parseLength(attr(element, DRAW, "corner-radius"));
+                kind = radius != null && radius.points() > 0 ? ShapeKind.ROUND_RECTANGLE : ShapeKind.RECTANGLE;
+            } else if (shape.equals("custom-shape") && (place.width() == 0 || place.height() == 0)) {
+                kind = ShapeKind.LINE;
+            } else {
+                kind = shape.equals("custom-shape") && type != null ? switch (type) {
+                    case "rectangle", "ooxml-rect", "flowchart-process" -> ShapeKind.RECTANGLE;
+                    case "round-rectangle", "ooxml-roundRect", "flowchart-alternate-process" -> ShapeKind.ROUND_RECTANGLE;
+                    case "ellipse", "circle", "ooxml-ellipse", "flowchart-connector" -> ShapeKind.ELLIPSE;
+                    default -> ShapeKind.FREEFORM;
+                } : ShapeKind.FREEFORM;
+            }
+
+            if (kind == ShapeKind.FREEFORM && steps == null) {
+                if (!shape.equals("custom-shape")) {
+                    steps = OdtShapeGeometry.path(element, width, height);
+                    fill = shape.equals("polyline") ? null : fill;
+                } else if (geometry != null) {
+                    OdtShapeGeometry.Enhanced path = OdtShapeGeometry.enhanced(geometry, width, height);
+                    steps = path != null ? path.steps() : null;
+                    fill = path != null && path.filled() ? fill : null;
+                }
                 if (steps == null) {
-                    warn(warnings, "ODT: a path other than absolute M, L, C and Z commands is not mapped when reading.");
+                    warn(warnings, "ODT: the outline of a shape ('" + orElse(type, "draw:" + shape) + "') is not mapped when reading.");
                     return null;
                 }
-            }
-            default -> {
-                XAttribute radius = element.attribute(DRAW.name("corner-radius"));
-                Length radiusLength = radius != null ? parseLength(radius.value()) : null;
-                kind = radiusLength != null && radiusLength.points() > 0 ? ShapeKind.ROUND_RECTANGLE : ShapeKind.RECTANGLE;
             }
         }
 
@@ -1991,10 +2402,10 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                     .withOutline(outline)
                     .withOutlineWidth(outlineWidth)
                     .withDash(dash)
-                    .withRotation(rotation)
-                    .withWrap(shapeWrap)
-                    .withOffsetX(anchored ? Length.fromPoints(x) : null)
-                    .withOffsetY(anchored ? Length.fromPoints(y) : null)
+                    .withRotation(place.rotation())
+                    .withWrap(wrapping.wrap())
+                    .withOffsetX(hasOffset ? Length.fromPoints(place.x()) : null)
+                    .withOffsetY(hasOffset ? Length.fromPoints(place.y()) : null)
                     .withHorizontalRelativeTo(placement.horizontalRelativeTo())
                     .withVerticalRelativeTo(placement.verticalRelativeTo())
                     .withHorizontalAlignment(placement.horizontalAlignment())
@@ -2006,75 +2417,30 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         }
     }
 
+    /** The width a frame that grows with its text needs: its widest picture or longest paragraph (0.6 em a character). */
+    private static double naturalWidth(ReadContext context, List<Block> content) {
+        double widest = 0;
+        for (Block block : content) {
+            if (!(block instanceof Paragraph paragraph)) {
+                continue;
+            }
+            double text = 0;
+            for (Inline inline : paragraph.inlines()) {
+                if (inline instanceof InlineImage picture && picture.image().width() != null) {
+                    widest = Math.max(widest, picture.image().width().points());
+                } else if (inline instanceof TextRun run) {
+                    Length size = run.fontSize() != null ? run.fontSize() : paragraph.style().fontSize() != null ? paragraph.style().fontSize() : context.defaultFontSize;
+                    text += run.text().length() * size.points() * 0.6;
+                }
+            }
+            widest = Math.max(widest, text);
+        }
+        return widest;
+    }
+
     /** {@code Color.TryParseHex}; a null text is no color. */
     private static java.util.Optional<Color> tryParseHex(String text) {
         return text == null ? java.util.Optional.empty() : Color.tryParseHex(text);
-    }
-
-    private static final Pattern PATH_TOKEN = Pattern.compile("[A-Za-z]|[-+]?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?");
-
-    /** The steps of {@code svg:d} (absolute M, L, C, Z), scaled from the view box to the shape's size. */
-    private static List<ShapePathStep> readShapePath(XElement element, Length width, Length height) {
-        String viewBox = attr(element, SVG, "viewBox");
-        List<Double> box = new ArrayList<>();
-        for (String part : (viewBox != null ? viewBox : "").split("[ ,\\t]")) {
-            if (!part.isEmpty()) {
-                Double value = NetFormat.tryParseDouble(part);
-                box.add(value != null ? value : Double.NaN);
-            }
-        }
-        if (box.size() != 4 || box.stream().anyMatch(value -> !Double.isFinite(value)) || box.get(2) <= 0 || box.get(3) <= 0) {
-            return null;
-        }
-
-        String data = attr(element, SVG, "d");
-        List<String> tokens = new ArrayList<>();
-        Matcher matcher = PATH_TOKEN.matcher(data != null ? data : "");
-        while (matcher.find()) {
-            tokens.add(matcher.group());
-        }
-        double scaleX = width.points() / box.get(2);
-        double scaleY = height.points() / box.get(3);
-        List<ShapePathStep> steps = new ArrayList<>();
-        int[] index = {0};
-        while (index[0] < tokens.size()) {
-            String command = tokens.get(index[0]++);
-            Length[] values;
-            switch (command) {
-                case "M", "L" -> {
-                    values = take(tokens, index, 2, box, scaleX, scaleY);
-                    if (values == null) {
-                        return null;
-                    }
-                    steps.add(new ShapePathStep(command.equals("M") ? ShapePathCommand.MOVE_TO : ShapePathCommand.LINE_TO, values[0], values[1]));
-                }
-                case "C" -> {
-                    values = take(tokens, index, 6, box, scaleX, scaleY);
-                    if (values == null) {
-                        return null;
-                    }
-                    steps.add(new ShapePathStep(ShapePathCommand.CUBIC_TO, values[4], values[5], values[0], values[1], values[2], values[3]));
-                }
-                case "Z", "z" -> steps.add(new ShapePathStep(ShapePathCommand.CLOSE, Length.ZERO, Length.ZERO));
-                default -> {
-                    return null;
-                }
-            }
-        }
-        return steps.isEmpty() ? null : steps;
-    }
-
-    private static Length[] take(List<String> tokens, int[] index, int count, List<Double> box, double scaleX, double scaleY) {
-        Length[] values = new Length[count];
-        for (int i = 0; i < count; i++) {
-            Double number = index[0] < tokens.size() ? NetFormat.tryParseDouble(tokens.get(index[0])) : null;
-            if (number == null || !Double.isFinite(number)) {
-                return null;
-            }
-            index[0]++;
-            values[i] = Length.fromPoints(i % 2 == 0 ? (number - box.get(0)) * scaleX : (number - box.get(1)) * scaleY);
-        }
-        return values;
     }
 
     /** The break before a paragraph is represented by a separate page break block. */
@@ -2103,7 +2469,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         Map<String, TextStyle> textStyles;
         final Map<String, NumberingDefinition> listDefinitions;
         final Set<String> tableBreaks;
-        final List<ReadWarning> warnings;
+        final WarningList warnings;
         TableReadBudget tableBudget = new TableReadBudget();
         /** The media budget of this read (shared by copies). */
         ReaderGuard.MediaBudget media = new ReaderGuard.MediaBudget();
@@ -2133,6 +2499,10 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         ParagraphFormatResolver formats = new ParagraphFormatResolver(Map.of(), ParagraphFormat.EMPTY);
         /** The paragraph style names that exist in the model; a body paragraph keeps a reference only to one of them (ADR-0011). */
         Set<String> namedStyleNames = Set.of();
+        /** The date styles of the package as Word date pictures, by style name. */
+        Map<String, String> datePictures = Map.of();
+        /** The bookmark names of {@code content.xml}: a table of contents entry linked to one gets a page reference. */
+        Set<String> bookmarkNames = Set.of();
         /** The document font size, the last fallback for a numeric baseline shift. */
         Length defaultFontSize = DocumentDefaults.DEFAULT.fontSize();
         /** The width of the text area of the current section in points. */
@@ -2142,7 +2512,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         private Map<String, String> listNames = new HashMap<>();
 
         ReadContext(ZipReader zip, Map<String, ParagraphStyleLink> paragraphStyles, Map<String, TextStyle> textStyles,
-                Map<String, NumberingDefinition> listDefinitions, Set<String> tableBreaks, List<ReadWarning> warnings) {
+                Map<String, NumberingDefinition> listDefinitions, Set<String> tableBreaks, WarningList warnings) {
             this.zip = zip;
             this.paragraphStyles = paragraphStyles;
             this.textStyles = textStyles;
@@ -2164,23 +2534,25 @@ public final class OdtDocumentReader implements DocumentFormatReader {
          * The name of the numbering definition of a list style with the given start value of its first item; the
          * definition is created once, so all lists that use the style share it (OF-B01).
          */
-        String listName(String styleName, int start) {
-            String key = styleName + "\u0000" + start;
+        String listName(String styleName, int start, int level) {
+            NumberingDefinition template = listDefinitions.get(styleName);
+            if (template == null) {
+                template = fallbackDefinition(styleName);
+            }
+            // The style as it is has one name for all its levels; only another start value belongs to a level.
+            boolean asIs = start == template.levels().get(level).start();
+            String key = asIs ? styleName : styleName + "\u0000" + level + "\u0000" + start;
             String existing = listNames.get(key);
             if (existing != null) {
                 return existing;
             }
 
-            NumberingDefinition template = listDefinitions.get(styleName);
-            if (template == null) {
-                template = fallbackDefinition(styleName);
-            }
             NumberingDefinition definition;
-            if (start == template.levels().get(0).start()) {
+            if (asIs) {
                 definition = new NumberingDefinition(uniqueName(template.name()), template.levels());
             } else {
                 List<NumberingLevel> levels = new ArrayList<>(template.levels());
-                levels.set(0, levels.get(0).withStart(start));
+                levels.set(level, levels.get(level).withStart(start));
                 definition = new NumberingDefinition(uniqueName(template.name() + "_" + start), levels);
             }
             numbering.add(definition);
@@ -2220,7 +2592,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         }
     }
 
-    private static Map<String, XElement> readGraphicStyles(XElement content, XElement styles, List<ReadWarning> warnings) {
+    private static Map<String, XElement> readGraphicStyles(XElement content, XElement styles, WarningList warnings) {
         Map<String, Link> links = new LinkedHashMap<>();
         for (XElement document : new XElement[] {styles, content}) {
             for (XElement style : stylesOf(document)) {
@@ -2238,6 +2610,16 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         for (String name : links.keySet()) {
             if (resolved.get(name) != null) {
                 result.put(name, resolved.get(name));
+            }
+        }
+
+        // Under the empty name, which no style has: the defaults of shapes.
+        for (XElement style : styles != null ? styles.descendants(STYLE.name("default-style")) : List.<XElement>of()) {
+            if ("graphic".equals(attr(style, STYLE, "family"))) {
+                if (style.element(STYLE.name("graphic-properties")) != null) {
+                    result.put("", style.element(STYLE.name("graphic-properties")));
+                }
+                break;
             }
         }
         return result;
@@ -2312,18 +2694,6 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         return href != null && !href.isEmpty() && !href.contains("://") ? localPath(href) : null;
     }
 
-    private static boolean startsWith(byte[] bytes, int... prefix) {
-        if (bytes.length < prefix.length) {
-            return false;
-        }
-        for (int index = 0; index < prefix.length; index++) {
-            if ((bytes[index] & 0xFF) != prefix[index]) {
-                return false;
-            }
-        }
-        return true;
-    }
-
     /** A frame with {@code draw:object-ole} becomes an {@link EmbeddedObject} (ADR-0029). */
     private static Block readEmbeddedObject(ReadContext context, XElement frame, XElement ole) {
         String name = partOf(ole);
@@ -2357,12 +2727,11 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         if (previewEntry != null && previewEntry.length() > 0) {
             try {
                 byte[] bytes = context.media.read(previewEntry, ResourceLimits.DEFAULT.maxImageBytes());
-                if (startsWith(bytes, 0x89, 0x50, 0x4E, 0x47)) {
-                    preview = new ImageBlock(bytes, ImageMediaType.PNG);
-                } else if (startsWith(bytes, 0xFF, 0xD8, 0xFF)) {
-                    preview = new ImageBlock(bytes, ImageMediaType.JPEG);
-                } else {
-                    warn(context.warnings, "ODT: the preview of the embedded object '" + name + "' is not a PNG or JPEG and is dropped.");
+                // PNG and JPEG as they are, BMP, GIF and TIFF as PNG, EMF and WMF as SVG, an SVG as it is; other bytes (SVM) are reported.
+                ImageMediaType declared = SvgMetadata.read(bytes) != null ? ImageMediaType.SVG : ImageMediaType.PNG;
+                ImageReading.Picture picture = ImageReading.forReading(bytes, declared, "ODT", previewName, message -> warn(context.warnings, message), context.media);
+                if (picture != null) {
+                    preview = new ImageBlock(picture.data(), picture.type());
                 }
             } catch (DocumentValidationException | IOException exception) {
                 warn(context.warnings, "ODT: the preview of the embedded object '" + name + "' exceeds the size limit and is dropped.");
@@ -2373,7 +2742,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
     }
 
     private static ImageBlock readImage(ReadContext context, XElement frame) {
-        List<ReadWarning> warnings = context.warnings;
+        WarningList warnings = context.warnings;
         XElement image = frame.element(DRAW.name("image"));
         String href = attr(image, XLINK, "href");
         if (href == null || href.isEmpty()) {
@@ -2404,6 +2773,12 @@ public final class OdtDocumentReader implements DocumentFormatReader {
             return null;
         }
 
+        // The bytes decide the type: BMP, GIF and TIFF become PNG, a picture under another name is taken as it is.
+        ImageReading.Picture picture = ImageReading.forReading(bytes, mediaType, "ODT", href, message -> warn(warnings, message), context.media);
+        if (picture == null) {
+            return null;
+        }
+
         String name = attr(frame, DRAW, "style-name");
         Map<String, XElement> graphicStyles = inStyles(frame) ? context.bandGraphicStyles : context.graphicStyles;
         XElement properties = name != null ? graphicStyles.get(name) : null;
@@ -2423,7 +2798,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         Length height = readImageLength(attr(frame, SVG, "height"), true, warnings);
         String clip = orElse(attr(properties, FO, "clip"), attr(frame, FO, "clip"));
         XElement title = frame.element(SVG.name("title"));
-        return new ImageBlock(bytes, mediaType)
+        return new ImageBlock(picture.data(), picture.type())
                 .withAltText(title != null ? title.value() : attr(frame, DRAW, "name"))
                 .withWidth(width)
                 .withHeight(height)
@@ -2441,7 +2816,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
     private static final FloatPlacement DEFAULT_PLACEMENT = new FloatPlacement(HorizontalAnchor.COLUMN, VerticalAnchor.PARAGRAPH, null, null, null, null);
 
     /** The anchor and alignment of a frame from its graphic style; the offsets are svg:x and svg:y. */
-    private static FloatPlacement readFramePlacement(XElement properties, List<ReadWarning> warnings) {
+    private static FloatPlacement readFramePlacement(XElement properties, WarningList warnings) {
         String horizontalPos = attr(properties, STYLE, "horizontal-pos");
         String verticalPos = attr(properties, STYLE, "vertical-pos");
         String horizontalRel = attr(properties, STYLE, "horizontal-rel");
@@ -2481,7 +2856,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                 horizontalAlignment, verticalAlignment, null, null);
     }
 
-    private static Length readImageLength(String value, boolean positive, List<ReadWarning> warnings) {
+    private static Length readImageLength(String value, boolean positive, WarningList warnings) {
         if (value == null) {
             return null;
         }
@@ -2501,7 +2876,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
 
     private static final Pattern CLIP = Pattern.compile("^rect\\(\\s*([^,\\s]+)[,\\s]+([^,\\s]+)[,\\s]+([^,\\s]+)[,\\s]+([^,\\s]+)\\s*\\)$");
 
-    private static ImageCrop readImageCrop(String clip, Length width, Length height, List<ReadWarning> warnings) {
+    private static ImageCrop readImageCrop(String clip, Length width, Length height, WarningList warnings) {
         if (clip == null || clip.isEmpty() || clip.equals("auto")) {
             return null;
         }
@@ -2536,6 +2911,8 @@ public final class OdtDocumentReader implements DocumentFormatReader {
             case ".png" -> ImageMediaType.PNG;
             case ".jpg", ".jpeg" -> ImageMediaType.JPEG;
             case ".svg" -> ImageMediaType.SVG;
+            // Converted when read (ADR-0053): rasters to PNG, metafiles to SVG; the bytes decide.
+            case ".gif", ".bmp", ".dib", ".tif", ".tiff", ".emf", ".wmf" -> ImageMediaType.PNG;
             default -> null;
         };
     }
@@ -2543,7 +2920,8 @@ public final class OdtDocumentReader implements DocumentFormatReader {
     /** Whether an element of the body carries content (instead of, e.g., variable declarations). */
     private static boolean isContent(XElement element) {
         XName name = element.name();
-        return name == TEXT.name("p") || name == TEXT.name("h") || name == TEXT.name("list") || name == TABLE.name("table") || name == DRAW_FRAME;
+        return name == TEXT.name("p") || name == TEXT.name("h") || name == TEXT.name("list") || name == TABLE.name("table") || isDrawing(element)
+                || name == TEXT.name("table-of-content") || name.namespace() == TEXT && OTHER_INDEXES.contains(name.localName());
     }
 
     /** Outline level of a heading (1–6); missing or invalid values yield 1. */
@@ -2553,10 +2931,21 @@ public final class OdtDocumentReader implements DocumentFormatReader {
     }
 
     /** Adds a warning if the same message is not already present. */
-    private static void warn(List<ReadWarning> warnings, String message) {
-        if (warnings.stream().noneMatch(warning -> warning.message().equals(message))) {
-            warnings.add(new ReadWarning(message));
+    private static void warn(WarningList warnings, String message) {
+        warnings.addOnce(message);
+    }
+
+    /**
+     * Whether a paragraph is empty in the file and so a line of its own. One whose drawing or field was not mapped is not,
+     * and neither is the bare paragraph an empty cell, header or footer holds.
+     */
+    private static boolean isEmptyLine(XElement p) {
+        if (!p.value().isEmpty() || !p.descendants().stream().allMatch(child -> child.name() == TEXT.name("span") || child.name() == TEXT.name("soft-page-break"))) {
+            return false;
         }
+        XElement parent = p.parent();
+        return attr(p, TEXT, "style-name") != null || !(parent != null && (parent.name() == TABLE.name("table-cell") || parent.name().namespace() == STYLE))
+                || parent.elements().size() > 1;
     }
 
     private static boolean isPageBreakParagraph(XElement p) {
@@ -2568,29 +2957,95 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         return p.value().isEmpty() && (styleName.equals("PageBreak") || styleName.startsWith("SectBreak"));
     }
 
-    private static ListBlock readList(ReadContext context, XElement list, String parentStyle) {
+    private record LevelIndents(Length left, Length firstLine) {}
+
+    /**
+     * The text indent and the first-line indent of a list level ({@code style:list-level-properties}): in the
+     * label-alignment mode LibreOffice writes, {@code fo:margin-left} and {@code fo:text-indent} of
+     * {@code style:list-level-label-alignment}; in the older mode the label starts at {@code text:space-before} and the text
+     * {@code text:min-label-width} after it. Null for what the level does not set.
+     */
+    private static LevelIndents levelIndents(XElement properties) {
+        if (properties == null) {
+            return new LevelIndents(null, null);
+        }
+
+        if ("label-alignment".equals(attr(properties, TEXT, "list-level-position-and-space-mode"))) {
+            XElement alignment = properties.element(STYLE.name("list-level-label-alignment"));
+            return new LevelIndents(parseLength(attr(alignment, FO, "margin-left")), parseLength(attr(alignment, FO, "text-indent")));
+        }
+
+        Length before = parseLength(attr(properties, TEXT, "space-before"));
+        Length width = parseLength(attr(properties, TEXT, "min-label-width"));
+        double label = width != null ? width.points() : 0;
+        return before == null && width == null ? new LevelIndents(null, null)
+                : new LevelIndents(Length.fromPoints((before != null ? before.points() : 0) + label), Length.fromPoints(-label));
+    }
+
+    /**
+     * Reads a list. ODF puts a list that starts below level 1 into lists whose items hold nothing but the next list (they
+     * take no number): the inner list is read with its level. Paragraphs of a {@code text:list-header} have no number either
+     * and stand between the parts of the list, which continue each other.
+     */
+    private static List<Block> readList(ReadContext context, XElement list, String parentStyle) {
         ReaderGuard.ensureStack();
+        List<Block> result = new ArrayList<>();
+        int depth = 0;
+        for (XElement ancestor = list.parent(); ancestor != null && ancestor.name() != TABLE.name("table-cell") && !isDrawing(ancestor); ancestor = ancestor.parent()) {
+            depth += ancestor.name() == TEXT.name("list") ? 1 : 0;
+        }
         // A nested list without a style name continues the list of its parent.
         String own = attr(list, TEXT, "style-name");
         String styleName = own != null ? own : parentStyle == null || parentStyle.isEmpty() ? "" : parentStyle;
         List<ListItem> items = new ArrayList<>();
+        int level = Math.min(depth, NumberingDefinition.MAX_LEVELS - 1);
         NumberingDefinition definition = context.listDefinitions.get(styleName);
-        int start = definition != null ? definition.levels().get(0).start() : 1;
+        int start = definition != null ? definition.levels().get(level).start() : 1;
         boolean startRead = false;
-        for (XElement item : list.elements(TEXT.name("list-item"))) {
+        for (XElement item : list.elements()) {
+            if (item.name() == TEXT.name("list-header")) {
+                items = closeList(context, result, items, styleName, start, level);
+                result.addAll(readBlocks(context, item.elements(), styleName, null));
+                continue;
+            }
+            if (item.name() != TEXT.name("list-item")) {
+                continue;
+            }
+
             Integer parsedStart = startRead ? null : OdtComments.parseCount(attr(item, TEXT, "start-value"));
             if (parsedStart != null && parsedStart >= 1) {
                 start = parsedStart;
                 startRead = true;
             }
+
             List<Block> itemBlocks = readBlocks(context, item.elements(), styleName, null);
-            if (!itemBlocks.isEmpty()) {
+            if (!itemBlocks.isEmpty() && itemBlocks.stream().allMatch(block -> block instanceof ListBlock)) {
+                items = closeList(context, result, items, styleName, start, level);
+                for (Block block : itemBlocks) {
+                    ListBlock inner = (ListBlock) block;
+                    result.add(new ListBlock(inner.numberingName(), inner.items())
+                            .withNestingLevel(Math.clamp(Math.max(inner.nestingLevel(), depth + 2), 1, ListBlock.MAX_NESTING_LEVEL)));
+                }
+            } else if (!itemBlocks.isEmpty()) {
                 items.add(new ListItem(itemBlocks));
             }
         }
 
-        // OF-B01: lists that use the same list style share one definition; the level follows from the nesting depth.
-        return new ListBlock(context.listName(styleName, start), items);
+        closeList(context, result, items, styleName, start, level);
+        return result;
+    }
+
+    /**
+     * Adds the items read so far as a list and returns the collection for the next ones. OF-B01: lists that use the same
+     * list style share one definition; the level follows from the nesting depth. Continuing a numbering across two lists
+     * needs {@code text:continue-list}, which stays a documented gap.
+     */
+    private static List<ListItem> closeList(ReadContext context, List<Block> result, List<ListItem> items, String styleName, int start, int level) {
+        if (items.isEmpty()) {
+            return items;
+        }
+        result.add(new ListBlock(context.listName(styleName, start, level), items));
+        return new ArrayList<>();
     }
 
     private static TableBlock readTable(ReadContext context, XElement table) {
@@ -2865,10 +3320,12 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                 inlines.add(new PageCountField());
             } else if (name == TEXT.name("date")) {
                 flush(format);
-                inlines.add(new DateField(OdtDates.tryParseLocal(attr(element, TEXT, "date-value"))));
+                String dataStyle = attr(element, STYLE, "data-style-name");
+                inlines.add(new DateField(OdtDates.tryParseLocal(attr(element, TEXT, "date-value")))
+                        .withFormat(dataStyle != null ? context.datePictures.get(dataStyle) : null));
             } else if (name == TEXT.name("user-defined")) {
                 flush(format);
-                inlines.add(new DocPropertyField(orElse(attr(element, META, "name"), "")));
+                inlines.add(new DocPropertyField(orElse(attr(element, TEXT, "name"), orElse(attr(element, META, "name"), ""))));
             } else if (name == TEXT.name("user-field-get")) {
                 flush(format);
                 inlines.add(new DocVariableField(orElse(attr(element, TEXT, "name"), "")));
@@ -2877,9 +3334,12 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                 // displayed text as the cached result.
                 flush(format);
                 inlines.add(new Field(OdtFields.instructionOf(element), element.value()));
-            } else if (name == TEXT.name("bookmark-ref")) {
+            } else if (name == TEXT.name("bookmark-ref") && orElse(attr(element, TEXT, "reference-format"), "page").equals("page")) {
                 flush(format);
-                inlines.add(new PageRefField(orElse(attr(element, TEXT, "ref-name"), "")));
+                inlines.add(new PageRefField(orElse(attr(element, TEXT, "ref-name"), "")).withResult(element.value().isEmpty() ? null : element.value()));
+            } else if (name == TEXT.name("bookmark-ref")) {
+                // A reference format Word has no switch for (chapter, caption, value): its text is kept.
+                appendNodes(element.nodes(), format, inheritedSize);
             } else if (name.namespace() == TEXT && UNMAPPED_FIELD_ELEMENTS.contains(name.localName())) {
                 // An ODF field the model cannot represent: keep its displayed text.
                 warn(context.warnings, "ODT: the field 'text:" + name.localName() + "' is not mapped when reading; its text is kept.");
@@ -2912,13 +3372,10 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                 } else {
                     inlines.addAll(inner);
                 }
-            } else if (name == DRAW_FRAME || BASIC_SHAPES.contains(name) || name == DRAW.name("control")) {
-                // read as a block-level image, shape or form field by readBlock.
+            } else if (isDrawing(element) || name == DRAW.name("control")) {
+                // read as a block-level image, shape, group or form field by readBlock.
             } else if (name.namespace() == DRAW) {
-                String drawingName = attr(element, DRAW, "name");
-                warn(context.warnings, NetChar.isNullOrWhiteSpace(drawingName)
-                        ? "ODT: the drawing object 'draw:" + name.localName() + "' is not mapped when reading."
-                        : "ODT: the drawing object 'draw:" + name.localName() + "' ('" + drawingName + "') is not mapped when reading.");
+                warnUnmapped(context.warnings, element);
             } else if (name == TEXT.name("note")) {
                 // AF-E: a footnote/endnote becomes a Footnote inline with its body.
                 flush(format);
@@ -2926,8 +3383,13 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                 List<Block> blocks = new ArrayList<>();
                 XElement body = element.element(TEXT.name("note-body"));
                 if (body != null) {
-                    for (XElement child : body.elements()) {
-                        if (child.name() == TEXT.name("p") || child.name() == TEXT.name("h")) {
+                    // Paragraphs in lists, tables or indexes of the note are read as paragraphs.
+                    for (XElement child : body.descendants()) {
+                        if (child.name() == TEXT.name("list") || child.name() == TABLE.name("table")) {
+                            warn(context.warnings, "ODT: a list or table in a note is read as its paragraphs.");
+                        }
+                        if ((child.name() == TEXT.name("p") || child.name() == TEXT.name("h"))
+                                && !hasAncestor(child, body, ancestor -> ancestor.name() == TEXT.name("p") || ancestor.name() == TEXT.name("h"))) {
                             // A note body is its own text flow: the style of the note's paragraph counts, not the style
                             // of the paragraph with the note.
                             ParagraphStyle noteStyle = withoutBreak(resolveParagraphStyle(child, context));

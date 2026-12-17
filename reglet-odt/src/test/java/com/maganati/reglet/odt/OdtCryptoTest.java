@@ -149,7 +149,9 @@ class OdtCryptoTest {
                 .withEncryption(new OdtEncryptionOptions("geheim").withIterationCount(1000)));
         assertTrue(OdtSignatureReader.read(both.toByteArray()).get(0).isValid());
         PortableDocument bothBack = new OdtDocumentReader().read(new ByteArrayInputStream(both.toByteArray()), OdtReadOptions.DEFAULT.withPassword("geheim")).document();
-        assertSameContent(pristine(signedEncrypted), pristine(bothBack));
+        assertTrue(!signedEncrypted.sections().get(0).blocks().isEmpty());
+        assertSameContent(pristine(new OdtDocumentReader().read(new ByteArrayInputStream(OdtReaderTest.resource("enc-net.odt")),
+                OdtReadOptions.DEFAULT.withPassword("geheim")).document()), pristine(bothBack));
         Files.write(Path.of("target", "signed-enc-java.odt"), both.toByteArray());
 
         // A changed part breaks the signature; a package without one has none.

@@ -139,7 +139,7 @@ class ParagraphFormattingTest {
         String content = Packages.readText(odt, "content.xml");
         for (String expected : List.of("fo:line-height=\"150%\"", "fo:border-top=\"1pt double #0000FF\"", "fo:background-color=\"#EEEEEE\"", "fo:keep-with-next=\"always\"",
                 "fo:keep-together=\"always\"", "fo:break-before=\"page\"", "style:tab-stops", "style:leader-text=\".\"", "style:tab-stop style:position=\"100pt\"",
-                "style:writing-mode=\"rl-tb\"", "text:br text:type=\"column\"")) {
+                "style:writing-mode=\"rl-tb\"", "fo:break-before=\"column\"")) {
             assertTrue(content.contains(expected), "ODT: " + expected);
         }
         assertTrue(Packages.readText(odt, "styles.xml").contains("fo:column-count=\"2\""));

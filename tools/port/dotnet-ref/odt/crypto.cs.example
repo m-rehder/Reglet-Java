@@ -1,14 +1,15 @@
 using System.Security.Cryptography.X509Certificates;
 using Reglet;
 var dir = args[0];
-var sample = File.ReadAllBytes(Path.Combine(dir, "sample.odt"));
-var cert = X509CertificateLoader.LoadPkcs12FromFile(Path.Combine(dir, "signer.pfx"), "test");
+var sample = File.ReadAllBytes(Path.Combine(dir, "read-sample.odt"));
 var doc = new OdtDocumentReader().Read(new MemoryStream(sample)).Document;
 if (args.Length > 1 && args[1] == "make")
 {
     using var e = new MemoryStream();
     new OdtDocumentWriter().WriteAsync(doc, e, new OdtWriteOptions { Encryption = new OdtEncryptionOptions("geheim") { IterationCount = 1000 } }).Wait();
     File.WriteAllBytes(Path.Combine(dir, "enc-net.odt"), e.ToArray());
+    // Needs a keychain on macOS, which a sandbox denies: the encrypted file above is made without it.
+    var cert = X509CertificateLoader.LoadPkcs12FromFile(Path.Combine(dir, "signer.pfx"), "test");
     using var s = new MemoryStream();
     new OdtDocumentWriter().WriteAsync(doc, s, new OdtWriteOptions { Signature = new OdtSignatureOptions(cert) }).Wait();
     File.WriteAllBytes(Path.Combine(dir, "signed-net.odt"), s.ToArray());

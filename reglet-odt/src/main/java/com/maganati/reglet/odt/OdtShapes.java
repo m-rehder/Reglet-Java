@@ -9,6 +9,7 @@ import com.maganati.reglet.Length;
 import com.maganati.reglet.ListBlock;
 import com.maganati.reglet.ListItem;
 import com.maganati.reglet.PortableDocument;
+import com.maganati.reglet.PositionedArea;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.ShapeDash;
 import com.maganati.reglet.ShapeKind;
@@ -16,6 +17,7 @@ import com.maganati.reglet.ShapePathStep;
 import com.maganati.reglet.TableBlock;
 import com.maganati.reglet.TableCell;
 import com.maganati.reglet.TableRow;
+import com.maganati.reglet.internal.BlockScan;
 import com.maganati.reglet.internal.FloatPlacement;
 import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.NetMath;
@@ -87,7 +89,19 @@ final class OdtShapes {
             default -> "S";
         };
         String kind = shape.kind() == ShapeKind.TEXT_BOX ? "B" : "G";
-        return "PDShape_" + kind + "_" + fill + "_" + outline + "_" + dash + "_" + shape.wrap().ordinal() + (centered ? "_M" : "");
+        return "PDShape_" + kind + "_" + fill + "_" + outline + "_" + dash + "_" + wrapName(shape.wrap(), FloatPlacement.of(shape)) + (centered ? "_M" : "");
+    }
+
+    /** The graphic style name of a floating group; it holds only the wrapping and the position. */
+    static String groupStyleName(ShapeGroup group) {
+        return "PDGroup_" + wrapName(group.wrap(), group.placement());
+    }
+
+    /** The wrapping and, when it is not the default, what the position counts from and the alignment. */
+    private static String wrapName(ImageWrap wrap, FloatPlacement at) {
+        String place = "" + at.horizontalRelativeTo().ordinal() + at.verticalRelativeTo().ordinal()
+                + (at.horizontalAlignment() != null ? at.horizontalAlignment().ordinal() : 9) + (at.verticalAlignment() != null ? at.verticalAlignment().ordinal() : 9);
+        return wrap == ImageWrap.NONE || place.equals("0099") ? Integer.toString(wrap.ordinal()) : wrap.ordinal() + "_" + place;
     }
 
     private static String hex(Color color) {
@@ -134,17 +148,39 @@ final class OdtShapes {
                 }
             }
 
-            if (shape.wrap() != ImageWrap.NONE) {
-                // As for images (OF-B06): ODF has no top-and-bottom wrap, so no wrap does that.
-                writer.writeAttributeString("style", "wrap", OdtNamespaces.STYLE, wrapValue(shape.wrap()));
-                if (runsThrough(shape.wrap())) {
-                    writer.writeAttributeString("style", "run-through", OdtNamespaces.STYLE, shape.wrap() == ImageWrap.IN_FRONT ? "foreground" : "background");
-                }
-                OdtContentWriter.writeFramePosition(writer, FloatPlacement.of(shape));
-            }
+            writeWrap(writer, shape.wrap(), FloatPlacement.of(shape));
+            writer.writeEndElement();
+            writer.writeEndElement();
+        }
 
-            writer.writeEndElement();
-            writer.writeEndElement();
+        for (Section section : document.sections()) {
+            List<Block> blocks = new ArrayList<>();
+            for (HeaderFooter band : OdtBands.of(section)) {
+                blocks.addAll(band.blocks());
+            }
+            blocks.addAll(section.blocks());
+            for (PositionedArea group : BlockScan.enumerate(PositionedArea.class, blocks)) {
+                if (group.wrap() != ImageWrap.NONE && written.add(groupStyleName(group))) {
+                    writer.writeStartElement("style", "style", OdtNamespaces.STYLE);
+                    writer.writeAttributeString("style", "name", OdtNamespaces.STYLE, groupStyleName(group));
+                    writer.writeAttributeString("style", "family", OdtNamespaces.STYLE, "graphic");
+                    writer.writeStartElement("style", "graphic-properties", OdtNamespaces.STYLE);
+                    writeWrap(writer, group.wrap(), group.placement());
+                    writer.writeEndElement();
+                    writer.writeEndElement();
+                }
+            }
+        }
+    }
+
+    private static void writeWrap(XmlWriter writer, ImageWrap wrap, FloatPlacement placement) {
+        if (wrap != ImageWrap.NONE) {
+            // As for images (OF-B06): ODF has no top-and-bottom wrap, so no wrap does that.
+            writer.writeAttributeString("style", "wrap", OdtNamespaces.STYLE, wrapValue(wrap));
+            if (runsThrough(wrap)) {
+                writer.writeAttributeString("style", "run-through", OdtNamespaces.STYLE, wrap == ImageWrap.IN_FRONT ? "foreground" : "background");
+            }
+            OdtContentWriter.writeFramePosition(writer, placement);
         }
     }
 

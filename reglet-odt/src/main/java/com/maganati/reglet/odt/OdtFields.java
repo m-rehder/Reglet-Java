@@ -10,7 +10,7 @@ import java.util.Map;
 
 /**
  * General fields that ODF can express (OF-C02): {@code SEQ} → {@code text:sequence}, {@code REF} →
- * {@code text:bookmark-ref} (text), {@code TITLE}/{@code SUBJECT}/{@code AUTHOR}/{@code KEYWORDS}/{@code FILENAME} →
+ * {@code text:bookmark-ref} (text, paragraph number, above/below), {@code TITLE}/{@code SUBJECT}/{@code AUTHOR}/{@code KEYWORDS}/{@code FILENAME} →
  * the document information fields, {@code PAGE}/{@code NUMPAGES} → page number and count. Other fields and switches
  * ODF cannot express keep only their result as text; the writer reports that.
  */
@@ -29,6 +29,16 @@ final class OdtFields {
 
     private static final XNamespace TEXT = XNamespace.get(OdtNamespaces.TEXT);
     private static final XNamespace STYLE = XNamespace.get(OdtNamespaces.STYLE);
+
+    /**
+     * The REF switches ODF expresses as a reference format: the paragraph number in relative context (\r), without its
+     * superior levels (\n), in full context (\w), and above/below (\p).
+     */
+    private static final Map<String, String> REFERENCE_FORMATS = Map.of(
+            "\\r", "number",
+            "\\n", "number-no-superior",
+            "\\w", "number-all-superior",
+            "\\p", "direction");
 
     private static final Map<String, String> INFO_FIELDS = Map.of(
             "TITLE", "title",
@@ -81,8 +91,13 @@ final class OdtFields {
             };
         }
 
-        if (command.equals("REF") && tokens.size() >= 2 && tokens.subList(2, tokens.size()).stream().allMatch(token -> token.equals("\\h"))) {
-            return new Mapping("bookmark-ref", List.of(text("reference-format", "text"), text("ref-name", tokens.get(1))));
+        if (command.equals("REF") && tokens.size() >= 2) {
+            // At most one switch that names what is shown (the paragraph number, above/below); \h is the link.
+            List<String> shown = tokens.subList(2, tokens.size()).stream().filter(token -> !token.equals("\\h")).toList();
+            String format = shown.isEmpty() ? "text" : shown.size() == 1 ? REFERENCE_FORMATS.get(shown.get(0)) : null;
+            if (format != null) {
+                return new Mapping("bookmark-ref", List.of(text("reference-format", format), text("ref-name", tokens.get(1))));
+            }
         }
 
         if (command.equals("SEQ") && tokens.size() >= 2 && isSequenceName(tokens.get(1))) {
@@ -137,8 +152,20 @@ final class OdtFields {
             }
             case "bookmark-ref": {
                 String reference = element.attributeValue(TEXT.name("ref-name"));
-                return "text".equals(element.attributeValue(TEXT.name("reference-format"))) && reference != null && !reference.isEmpty()
-                        ? "REF " + reference + " \\h" : null;
+                String format = element.attributeValue(TEXT.name("reference-format"));
+                if (reference == null || reference.isEmpty()) {
+                    return null;
+                }
+                if ("text".equals(format)) {
+                    return "REF " + reference + " \\h";
+                }
+                // (the page format is a PageRefField; chapter, caption and value have no Word switch)
+                for (Map.Entry<String, String> pair : REFERENCE_FORMATS.entrySet()) {
+                    if (pair.getValue().equals(format)) {
+                        return "REF " + reference + " " + pair.getKey() + " \\h";
+                    }
+                }
+                return null;
             }
             case "title":
                 return "TITLE";

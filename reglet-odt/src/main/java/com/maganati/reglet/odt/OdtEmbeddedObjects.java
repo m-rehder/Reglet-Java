@@ -3,7 +3,6 @@ package com.maganati.reglet.odt;
 import com.maganati.reglet.Block;
 import com.maganati.reglet.EmbeddedObject;
 import com.maganati.reglet.EmbeddedObjectKind;
-import com.maganati.reglet.ImageMediaType;
 import com.maganati.reglet.Length;
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.Section;
@@ -55,8 +54,8 @@ final class OdtEmbeddedObjects {
     static void writeParts(OdtPackageWriter packageWriter, Map<EmbeddedObject, String> objects) {
         objects.forEach((obj, name) -> {
             packageWriter.addBinaryPart(name, OLE_MEDIA_TYPE, obj.rawData());
-            boolean jpeg = obj.preview() != null && obj.preview().mediaType() == ImageMediaType.JPEG;
-            packageWriter.addBinaryPart("ObjectReplacements/" + name, jpeg ? "image/jpeg" : "image/png",
+            packageWriter.addBinaryPart("ObjectReplacements/" + name,
+                    obj.preview() != null ? OdtImageResources.media(obj.preview().mediaType()).mediaType() : OdtNamespaces.PNG_CONTENT_TYPE,
                     obj.preview() != null ? obj.preview().rawData() : EmbeddedObject.PLACEHOLDER_PREVIEW_PNG);
         });
     }

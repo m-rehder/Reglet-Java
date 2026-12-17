@@ -1,10 +1,14 @@
 package com.maganati.reglet.odt;
 
 import com.maganati.reglet.Block;
+import com.maganati.reglet.DrawingShape;
+import com.maganati.reglet.Footnote;
 import com.maganati.reglet.HeaderFooter;
 import com.maganati.reglet.Heading;
+import com.maganati.reglet.Hyperlink;
 import com.maganati.reglet.ImageBlock;
 import com.maganati.reglet.ImageMediaType;
+import com.maganati.reglet.Inline;
 import com.maganati.reglet.InlineImage;
 import com.maganati.reglet.ListBlock;
 import com.maganati.reglet.ListItem;
@@ -17,6 +21,8 @@ import com.maganati.reglet.TableCell;
 import com.maganati.reglet.TableRow;
 import com.maganati.reglet.internal.Cancellation;
 import com.maganati.reglet.internal.ImageGuard;
+import com.maganati.reglet.internal.PlacedShape;
+import com.maganati.reglet.internal.ShapeGroup;
 import com.maganati.reglet.internal.ZipReader;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -97,30 +103,46 @@ final class OdtImageResources {
         return result;
     }
 
-    static List<ImageBlock> enumerateImages(List<Block> blocks) {
+    static List<ImageBlock> enumerateImages(List<? extends Block> blocks) {
         List<ImageBlock> result = new ArrayList<>();
         collect(blocks, result);
         return result;
     }
 
-    private static void collect(List<Block> blocks, List<ImageBlock> result) {
+    private static void collect(List<? extends Block> blocks, List<ImageBlock> result) {
         for (Block block : blocks) {
             if (block instanceof ImageBlock image) {
                 result.add(image);
             } else if (block instanceof Paragraph paragraph) {
                 result.addAll(InlineImage.in(paragraph.inlines()));
+                collectNotes(paragraph.inlines(), result);
             } else if (block instanceof Heading heading) {
                 result.addAll(InlineImage.in(heading.inlines()));
+                collectNotes(heading.inlines(), result);
             } else if (block instanceof ListBlock list) {
                 for (ListItem item : list.items()) {
                     collect(item.blocks(), result);
                 }
+            } else if (block instanceof DrawingShape shape && shape.content() != null) {
+                collect(shape.content(), result);
+            } else if (block instanceof ShapeGroup group) {
+                collect(group.shapes().stream().map(PlacedShape::shape).toList(), result);
             } else if (block instanceof TableBlock table) {
                 for (TableRow row : table.rows()) {
                     for (TableCell cell : row.cells()) {
                         collect(cell.blocks(), result);
                     }
                 }
+            }
+        }
+    }
+
+    private static void collectNotes(List<Inline> inlines, List<ImageBlock> result) {
+        for (Inline inline : inlines) {
+            if (inline instanceof Footnote note) {
+                collect(note.blocks(), result);
+            } else if (inline instanceof Hyperlink link) {
+                collectNotes(link.inlines(), result);
             }
         }
     }

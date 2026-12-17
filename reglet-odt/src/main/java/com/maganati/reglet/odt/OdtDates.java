@@ -1,18 +1,87 @@
 package com.maganati.reglet.odt;
 
+import com.maganati.reglet.internal.DatePicture;
+import com.maganati.reglet.internal.xml.XElement;
+import com.maganati.reglet.internal.xml.XNamespace;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 
 /** Dates of ODF attributes and metadata. */
 final class OdtDates {
     private static final DateTimeFormatter UTC_SECONDS = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss'Z'", Locale.ROOT);
 
+    private static final XNamespace NUMBER = XNamespace.get(OdtNamespaces.NUMBER);
+    private static final XNamespace STYLE = XNamespace.get(OdtNamespaces.STYLE);
+
     private OdtDates() {}
+
+    /**
+     * The date styles ({@code number:date-style}) of the parts as Word date pictures, by style name, so a date field keeps
+     * how the document shows it; content.xml wins over styles.xml.
+     */
+    static Map<String, String> read(XElement content, XElement styles) {
+        Map<String, String> result = new HashMap<>();
+        for (XElement root : new XElement[] {styles, content}) {
+            if (root == null) {
+                continue;
+            }
+            for (XElement dateStyle : root.descendants(NUMBER.name("date-style"))) {
+                String name = dateStyle.attributeValue(STYLE.name("name"));
+                String picture = name != null ? pictureOf(dateStyle) : null;
+                if (picture != null) {
+                    result.put(name, picture);
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * The Word picture of a date style, or null when it uses a part Word has no picture for (era, quarter, week) or is too
+     * long.
+     */
+    static String pictureOf(XElement dateStyle) {
+        boolean twelveHours = dateStyle.element(NUMBER.name("am-pm")) != null;
+        StringBuilder picture = new StringBuilder();
+        for (XElement part : dateStyle.elements()) {
+            if (part.name().namespace() != NUMBER) {
+                continue;
+            }
+            boolean isLong = "long".equals(part.attributeValue(NUMBER.name("style")));
+            switch (part.name().localName()) {
+                case "day" -> picture.append(isLong ? "dd" : "d");
+                case "month" -> {
+                    boolean textual = "true".equals(part.attributeValue(NUMBER.name("textual")));
+                    picture.append(textual ? isLong ? "MMMM" : "MMM" : isLong ? "MM" : "M");
+                }
+                case "year" -> picture.append(isLong ? "yyyy" : "yy");
+                case "day-of-week" -> picture.append(isLong ? "dddd" : "ddd");
+                case "hours" -> picture.append(twelveHours ? isLong ? "hh" : "h" : isLong ? "HH" : "H");
+                case "minutes" -> picture.append(isLong ? "mm" : "m");
+                case "seconds" -> picture.append(isLong ? "ss" : "s");
+                case "am-pm" -> picture.append("AM/PM");
+                case "text" -> {
+                    // Literal text: letters in single quotes (a letter is a date part in a picture).
+                    String text = part.value();
+                    if (text.indexOf('\'') >= 0 || text.indexOf('"') >= 0) {
+                        return null;
+                    }
+                    picture.append(text.chars().anyMatch(Character::isLetter) ? "'" + text + "'" : text);
+                }
+                default -> {
+                    return null;
+                }
+            }
+        }
+        return !picture.isEmpty() && picture.length() <= DatePicture.MAX_LENGTH ? picture.toString() : null;
+    }
 
     /** {@code date.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'")}. */
     static String utc(OffsetDateTime date) {

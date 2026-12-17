@@ -160,7 +160,7 @@ class BookmarkTest {
         String odtContent = Packages.readText(odt.bytes(), "content.xml");
         assertTrue(odtContent.contains("<text:bookmark-ref") && odtContent.contains("text:ref-name=\"Range\""));
         PortableDocument cached = new PortableDocument(new DocumentMetadata(), new Section(new Paragraph(new Field("REF Range", "range text"))));
-        assertTrue(Packages.readText(write(cached, DocumentFormat.ODT).bytes(), "content.xml").contains("range<text:s />text"));
+        assertTrue(Packages.readText(write(cached, DocumentFormat.ODT).bytes(), "content.xml").contains(">range text</text:bookmark-ref>"));
         Written pdf = write(document, DocumentFormat.PDF);
         assertTrue(PdfStreams.decompress(pdf.bytes()).contains("(range text) Tj") || pdf.pages().stream().anyMatch(page -> page.contains("range text")));
         assertTrue(any(pdf.messages(), "the REF field to the bookmark 'Missing' has no target"));

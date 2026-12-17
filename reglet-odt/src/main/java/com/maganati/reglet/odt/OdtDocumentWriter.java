@@ -7,6 +7,8 @@ import com.maganati.reglet.WriteResult;
 import com.maganati.reglet.WriteWarning;
 import com.maganati.reglet.internal.AlignmentTabs;
 import com.maganati.reglet.internal.Cancellation;
+import com.maganati.reglet.internal.DocumentLimits;
+import com.maganati.reglet.internal.ListIndents;
 import com.maganati.reglet.internal.SourcePreservation;
 import com.maganati.reglet.internal.UnsupportedFeatureHandler;
 import com.maganati.reglet.internal.WriterOutput;
@@ -39,9 +41,12 @@ public final class OdtDocumentWriter implements DocumentFormatWriter {
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(output, "output");
         Cancellation.check();
-        PortableDocument expanded = AlignmentTabs.expand(document);
-
         OdtWriteOptions effective = options != null ? options : OdtWriteOptions.DEFAULT;
+        // Checked before the walks below, which recurse as deep as the document nests.
+        DocumentLimits.enforce(document, effective.limits());
+        // ODF's paragraph indent replaces the list level's: the list paragraphs' own indents are stated whole.
+        PortableDocument expanded = ListIndents.whole(AlignmentTabs.expand(document));
+
         List<WriteWarning> warnings = new ArrayList<>();
         UnsupportedFeatureHandler handler = new UnsupportedFeatureHandler(effective.unsupportedContent(), warnings);
         return WriterOutput.write(output, stream -> {

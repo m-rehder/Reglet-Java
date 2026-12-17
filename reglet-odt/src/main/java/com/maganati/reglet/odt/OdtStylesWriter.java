@@ -76,7 +76,6 @@ final class OdtStylesWriter {
             writer.writeAttributeString("fo", "margin-top", OdtNamespaces.FO, pointsText(paragraphDefaults.spaceBefore()));
         }
 
-        OdtContentWriter.writeParagraphFormat(writer, paragraphDefaults);
         if (paragraphDefaults.widowControl() == null) {
             // On unless switched off, as in Word; LibreOffice takes missing fo:widows/fo:orphans as none.
             OdtContentWriter.writeWidowControl(writer, true);
@@ -84,6 +83,8 @@ final class OdtStylesWriter {
         if (autoHyphenation) {
             writer.writeAttributeString("fo", "hyphenate", OdtNamespaces.FO, "true");
         }
+        // (last: it may write child elements, after which no attribute can follow)
+        OdtContentWriter.writeParagraphFormat(writer, paragraphDefaults);
 
         writer.writeEndElement();
         writer.writeStartElement("style", "text-properties", OdtNamespaces.STYLE);
@@ -176,7 +177,7 @@ final class OdtStylesWriter {
     static void writeNamedCharacterStyles(XmlWriter writer, List<CharacterStyle> styles, double defaultFontSize) {
         for (CharacterStyle style : styles) {
             writer.writeStartElement("style", "style", OdtNamespaces.STYLE);
-            writer.writeAttributeString("style", "name", OdtNamespaces.STYLE, style.name());
+            OdtStyleNames.write(writer, style.name());
             writer.writeAttributeString("style", "family", OdtNamespaces.STYLE, "text");
             writer.writeStartElement("style", "text-properties", OdtNamespaces.STYLE);
             writeTextProperties(writer, RunFormat.of(style), defaultFontSize);
@@ -296,7 +297,7 @@ final class OdtStylesWriter {
             }
 
             writer.writeStartElement("style", "style", OdtNamespaces.STYLE);
-            writer.writeAttributeString("style", "name", OdtNamespaces.STYLE, style.styleName());
+            OdtStyleNames.write(writer, style.styleName());
             writer.writeAttributeString("style", "family", OdtNamespaces.STYLE, "paragraph");
             writer.writeStartElement("style", "paragraph-properties", OdtNamespaces.STYLE);
             OdtContentWriter.writeNullableLengthIfDifferent(writer, "margin-top", style.spaceBefore(), null);
@@ -442,12 +443,28 @@ final class OdtStylesWriter {
         writer.writeStartElement("style", "master-page", OdtNamespaces.STYLE);
         writer.writeAttributeString("style", "name", OdtNamespaces.STYLE, OdtSectionNames.masterPage(index));
         writer.writeAttributeString("style", "page-layout-name", OdtNamespaces.STYLE, OdtSectionNames.pageLayout(index));
+        // The bands of the first and the left pages are only allowed after the general one; LibreOffice drops them without it.
+        if (section.header() == null && (section.evenHeader() != null || section.firstHeader() != null)) {
+            writeHiddenBand(writer, "header");
+        }
         writeBand(writer, "header", section.header(), section, bandStyles, images, xmlBehavior, state, fields);
         writeBand(writer, "header-left", section.evenHeader(), section, bandStyles, images, xmlBehavior, state, fields);
         writeBand(writer, "header-first", section.firstHeader(), section, bandStyles, images, xmlBehavior, state, fields);
+        if (section.footer() == null && (section.evenFooter() != null || section.firstFooter() != null)) {
+            writeHiddenBand(writer, "footer");
+        }
         writeBand(writer, "footer", section.footer(), section, bandStyles, images, xmlBehavior, state, fields);
         writeBand(writer, "footer-left", section.evenFooter(), section, bandStyles, images, xmlBehavior, state, fields);
         writeBand(writer, "footer-first", section.firstFooter(), section, bandStyles, images, xmlBehavior, state, fields);
+        writer.writeEndElement();
+    }
+
+    /** The general header or footer of a section that has none: hidden, with the paragraph LibreOffice needs to keep the others. */
+    private static void writeHiddenBand(XmlWriter writer, String localName) {
+        writer.writeStartElement("style", localName, OdtNamespaces.STYLE);
+        writer.writeAttributeString("style", "display", OdtNamespaces.STYLE, "false");
+        writer.writeStartElement("text", "p", OdtNamespaces.TEXT);
+        writer.writeEndElement();
         writer.writeEndElement();
     }
 

@@ -34,8 +34,8 @@ public final class NetFormat {
 
     /**
      * .NET {@code double.ToString("R")} (and {@code ToString()} since .NET Core 3.0): the shortest text
-     * that round-trips, in scientific form {@code 1E+20} / {@code 1E-07} when the exponent is at least 15
-     * or below -5.
+     * that round-trips, in scientific form {@code 1E+20} / {@code 1E-07} when the exponent is at least 17
+     * or below -4.
      */
     public static String roundTrip(double value) {
         if (Double.isNaN(value)) {
@@ -52,7 +52,7 @@ public final class NetFormat {
         String digits = exact.unscaledValue().abs().toString();
         int exponent = digits.length() - 1 - exact.scale();
         String sign = value < 0 ? "-" : "";
-        if (exponent >= 15 || exponent < -5) {
+        if (exponent >= 17 || exponent < -4) {
             String mantissa = digits.length() == 1 ? digits : digits.charAt(0) + "." + digits.substring(1);
             String exp = String.format("%02d", Math.abs(exponent));
             return sign + mantissa + "E" + (exponent < 0 ? "-" : "+") + exp;

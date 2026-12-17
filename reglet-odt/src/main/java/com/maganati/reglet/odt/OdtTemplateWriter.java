@@ -1,6 +1,7 @@
 package com.maganati.reglet.odt;
 
 import com.maganati.reglet.Block;
+import com.maganati.reglet.ColumnBreak;
 import com.maganati.reglet.DocumentTemplate;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.ImageBlock;
@@ -516,7 +517,7 @@ final class OdtTemplateWriter {
     }
 
     private static boolean containsPageBreak(Block block) {
-        if (block instanceof PageBreak) {
+        if (block instanceof PageBreak || block instanceof ColumnBreak) {
             return true;
         }
         if (block instanceof ListBlock list) {

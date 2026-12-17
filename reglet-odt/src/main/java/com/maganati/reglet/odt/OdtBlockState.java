@@ -12,11 +12,12 @@ import java.util.Map;
  * written, so a later list with the same numbering definition continues it through {@code text:continue-list}.
  */
 final class OdtBlockState {
-    private record ListKey(String name, int level) {}
-
-    private final Map<ListKey, String> lastListIds = new HashMap<>();
+    private final Map<String, String> lastListIds = new HashMap<>();
     private int listId;
     private int tableIndex;
+
+    /** How many lists are open around the block being written. */
+    int listDepth;
 
     /** The control ids of the form fields of the body (ADR-0024). */
     Map<FormField, String> forms = Map.of();
@@ -46,13 +47,13 @@ final class OdtBlockState {
         return "List" + (++listId);
     }
 
-    /** The id of the last list with the given definition and level, or null when this is the first list of that definition. */
-    String lastListId(String definitionName, int level) {
-        return lastListIds.get(new ListKey(definitionName, level));
+    /** The id of the last outermost list with the given definition, or null when this is the first list of that definition. */
+    String lastListId(String definitionName) {
+        return lastListIds.get(definitionName);
     }
 
     /** Remembers the id of a written list, so the next one can continue it. */
-    void setLastListId(String definitionName, int level, String id) {
-        lastListIds.put(new ListKey(definitionName, level), id);
+    void setLastListId(String definitionName, String id) {
+        lastListIds.put(definitionName, id);
     }
 }

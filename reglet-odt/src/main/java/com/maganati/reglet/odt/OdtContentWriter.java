@@ -71,11 +71,14 @@ import com.maganati.reglet.Typography;
 import com.maganati.reglet.WriteProgress;
 import com.maganati.reglet.internal.BookmarkScan;
 import com.maganati.reglet.internal.Cancellation;
+import com.maganati.reglet.internal.DatePicture;
 import com.maganati.reglet.internal.FieldScan;
 import com.maganati.reglet.internal.FigureIndexScan;
 import com.maganati.reglet.internal.FloatPlacement;
 import com.maganati.reglet.internal.HeadingScan;
 import com.maganati.reglet.internal.ImageLayout;
+import com.maganati.reglet.internal.ListIndents;
+import com.maganati.reglet.internal.ListNumbers;
 import com.maganati.reglet.internal.ListScan;
 import com.maganati.reglet.internal.MarkScan;
 import com.maganati.reglet.internal.NetFormat;
@@ -110,7 +113,6 @@ import java.util.function.Consumer;
 /** Writes {@code content.xml} (office:document-content with automatic styles). */
 final class OdtContentWriter {
     private static final DateTimeFormatter DATE_VALUE = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ssxxx", Locale.ROOT);
-    private static final DateTimeFormatter DATE_TEXT = DateTimeFormatter.ofPattern("uuuu-MM-dd", Locale.ROOT);
 
     private OdtContentWriter() {}
 
@@ -380,7 +382,7 @@ final class OdtContentWriter {
             writer.writeAttributeString("style", "family", OdtNamespaces.STYLE, "text");
             if (key.styleName() != null && !key.styleName().isEmpty()) {
                 // The named character style provides the base; the properties below are the direct formatting of the run.
-                writer.writeAttributeString("style", "parent-style-name", OdtNamespaces.STYLE, key.styleName());
+                writer.writeAttributeString("style", "parent-style-name", OdtNamespaces.STYLE, OdtStyleNames.of(key.styleName()));
             }
 
             writer.writeStartElement("style", "text-properties", OdtNamespaces.STYLE);
@@ -510,7 +512,7 @@ final class OdtContentWriter {
             writer.writeAttributeString("style", "name", OdtNamespaces.STYLE, entry.getValue());
             writer.writeAttributeString("style", "family", OdtNamespaces.STYLE, "paragraph");
             if (style.styleName() != null && !style.styleName().isEmpty()) {
-                writer.writeAttributeString("style", "parent-style-name", OdtNamespaces.STYLE, style.styleName());
+                writer.writeAttributeString("style", "parent-style-name", OdtNamespaces.STYLE, OdtStyleNames.of(style.styleName()));
             }
 
             if (key.pageBreak() != null && key.pageBreak().masterPage() != null) {
@@ -820,9 +822,7 @@ final class OdtContentWriter {
 
     private static void writeColumnBreak(XmlWriter writer) {
         writer.writeStartElement("text", "p", OdtNamespaces.TEXT);
-        writer.writeStartElement("text", "br", OdtNamespaces.TEXT);
-        writer.writeAttributeString("text", "type", OdtNamespaces.TEXT, "column");
-        writer.writeEndElement();
+        writer.writeAttributeString("text", "style-name", OdtNamespaces.TEXT, "ColumnBreak");
         writer.writeEndElement();
     }
 
@@ -854,7 +854,7 @@ final class OdtContentWriter {
                     continue;
                 }
 
-                int columns = table.rows().stream().mapToInt(row -> row.cells().size()).max().orElse(0);
+                int columns = TableLayout.logicalColumns(table);
                 double width = 0;
                 for (double column : TableLayout.resolveColumnWidthsWithPercent(table, columns, available)) {
                     width += column;
@@ -884,34 +884,38 @@ final class OdtContentWriter {
     }
 
     private static void writePageBreakStyleIfNeeded(XmlWriter writer, PortableDocument document) {
-        for (Section section : document.sections()) {
-            if (containsPageBreak(section.blocks())) {
-                writePageBreakStyle(writer);
-                return;
-            }
+        if (document.sections().stream().anyMatch(section -> containsPageBreak(section.blocks()))) {
+            writeBreakStyle(writer, "PageBreak", "page");
+        }
+        if (document.sections().stream().anyMatch(section -> containsBreak(ColumnBreak.class, section.blocks()))) {
+            writeBreakStyle(writer, "ColumnBreak", "column");
         }
     }
 
-    private static void writePageBreakStyle(XmlWriter writer) {
+    private static void writeBreakStyle(XmlWriter writer, String name, String value) {
         writer.writeStartElement("style", "style", OdtNamespaces.STYLE);
-        writer.writeAttributeString("style", "name", OdtNamespaces.STYLE, "PageBreak");
+        writer.writeAttributeString("style", "name", OdtNamespaces.STYLE, name);
         writer.writeAttributeString("style", "family", OdtNamespaces.STYLE, "paragraph");
         writer.writeStartElement("style", "paragraph-properties", OdtNamespaces.STYLE);
-        writer.writeAttributeString("fo", "break-before", OdtNamespaces.FO, "page");
+        writer.writeAttributeString("fo", "break-before", OdtNamespaces.FO, value);
         writer.writeEndElement();
         writer.writeEndElement();
     }
 
     static boolean containsPageBreak(List<Block> blocks) {
+        return containsBreak(PageBreak.class, blocks);
+    }
+
+    private static boolean containsBreak(Class<? extends Block> type, List<Block> blocks) {
         for (Block block : blocks) {
-            if (block instanceof PageBreak) {
+            if (type.isInstance(block)) {
                 return true;
             }
-            if (block instanceof ListBlock list && list.items().stream().anyMatch(item -> containsPageBreak(item.blocks()))) {
+            if (block instanceof ListBlock list && list.items().stream().anyMatch(item -> containsBreak(type, item.blocks()))) {
                 return true;
             }
             if (block instanceof TableBlock table
-                    && table.rows().stream().anyMatch(row -> row.cells().stream().anyMatch(cell -> containsPageBreak(cell.blocks())))) {
+                    && table.rows().stream().anyMatch(row -> row.cells().stream().anyMatch(cell -> containsBreak(type, cell.blocks())))) {
                 return true;
             }
         }
@@ -1005,9 +1009,18 @@ final class OdtContentWriter {
             FieldContext fields) {
         writer.writeStartElement("text", "p", OdtNamespaces.TEXT);
         writer.writeStartElement("draw", "g", OdtNamespaces.DRAW);
-        writer.writeAttributeString("text", "anchor-type", OdtNamespaces.TEXT, "as-char");
+        boolean floating = diagram.wrap() != ImageWrap.NONE;
+        if (floating) {
+            writer.writeAttributeString("draw", "style-name", OdtNamespaces.DRAW, OdtShapes.groupStyleName(diagram));
+        }
+        writer.writeAttributeString("text", "anchor-type", OdtNamespaces.TEXT, floating ? "paragraph" : "as-char");
         writeAltText(writer, diagram.altText(), xmlBehavior);
-        for (PlacedShape placed : OdtDiagrams.shapes(diagram)) {
+        // A draw:g has no position of its own: its members carry the offset of a floating group.
+        double offsetX = floating && diagram.placement().offsetX() != null ? diagram.placement().offsetX().points() : 0;
+        double offsetY = floating && diagram.placement().offsetY() != null ? diagram.placement().offsetY().points() : 0;
+        for (PlacedShape member : OdtDiagrams.shapes(diagram)) {
+            PlacedShape placed = floating ? new PlacedShape(member.shape(), Length.fromPoints(member.x().points() + offsetX),
+                    Length.fromPoints(member.y().points() + offsetY)) : member;
             // A box that holds only a field is the control itself (ADR-0051): LibreOffice drops a control inside a text
             // box of a group, but takes a draw:control as a member of the group.
             DrawingShape shape = placed.shape();
@@ -1054,11 +1067,14 @@ final class OdtContentWriter {
 
         if (shape.kind() == ShapeKind.TEXT_BOX) {
             writer.writeStartElement("draw", "text-box", OdtNamespaces.DRAW);
+            int listDepth = state.listDepth;
+            state.listDepth = 0; // the lists of a box are its own
             try (ParagraphSpacing.Scope scope = paragraphStyles.spacing.enterCompact()) {
                 for (Block block : shape.content()) {
                     writeBlock(writer, block, textStyles, paragraphStyles, images, shape.width().points(), xmlBehavior, state, numbering, fields);
                 }
             }
+            state.listDepth = listDepth;
             writer.writeEndElement();
         }
 
@@ -1156,21 +1172,33 @@ final class OdtContentWriter {
             if (properties.kind() == ListKind.BULLET) {
                 writer.writeStartElement("text", "list-level-style-bullet", OdtNamespaces.TEXT);
                 writer.writeAttributeString("text", "level", OdtNamespaces.TEXT, OdtListStyles.number(level));
-                writer.writeAttributeString("text", "bullet-char", OdtNamespaces.TEXT, OdtListStyles.bulletChar(level));
+                writer.writeAttributeString("text", "bullet-char", OdtNamespaces.TEXT, properties.label() != null && !properties.label().isEmpty()
+                        ? properties.label().substring(0, Character.charCount(properties.label().codePointAt(0))) : OdtListStyles.bulletChar(level));
             } else {
                 writer.writeStartElement("text", "list-level-style-number", OdtNamespaces.TEXT);
                 writer.writeAttributeString("text", "level", OdtNamespaces.TEXT, OdtListStyles.number(level));
-                writer.writeAttributeString("style", "num-format", OdtNamespaces.STYLE, OdtListStyles.numberedFormat(properties.format()));
-                writer.writeAttributeString("style", "num-suffix", OdtNamespaces.STYLE, ".");
+                // ODF has no free label pattern: the text before the first number, the text after the last, and how many
+                // levels' numbers are shown (joined by dots) keep most of one ("Section %1.%2", "(%3)", "%1.%2.%3").
+                OdtListStyles.Label label = OdtListStyles.label(properties.label() != null ? properties.label() : ListNumbers.defaultPattern(level - 1));
+                writer.writeAttributeString("style", "num-format", OdtNamespaces.STYLE, label.levels() == 0 ? "" : OdtListStyles.numberedFormat(properties.format()));
+                if (!label.prefix().isEmpty()) {
+                    writer.writeAttributeString("style", "num-prefix", OdtNamespaces.STYLE, label.prefix());
+                }
+                if (!label.suffix().isEmpty()) {
+                    writer.writeAttributeString("style", "num-suffix", OdtNamespaces.STYLE, label.suffix());
+                }
+                if (label.levels() > 1) {
+                    writer.writeAttributeString("text", "display-levels", OdtNamespaces.TEXT, OdtListStyles.number(label.levels()));
+                }
                 if (properties.start() != 1) {
                     writer.writeAttributeString("text", "start-value", OdtNamespaces.TEXT, OdtListStyles.number(properties.start()));
                 }
             }
 
-            // Same geometry as DOCX (w:ind left = level * 720, hanging 360) and PDF: the text is indented 36 pt per
-            // level, the label hangs 18 pt before it and a tab leads to the text. label-alignment is the mode
-            // LibreOffice writes itself; it also mirrors right to left.
-            String textIndent = pointsText(Length.fromPoints(level * 36));
+            // Same geometry as DOCX and PDF (ListIndents): by default the text is indented 36 pt per level, the label hangs
+            // 18 pt before it and a tab leads to the text. label-alignment is the mode LibreOffice writes itself; it also
+            // mirrors right to left.
+            String textIndent = pointsText(Length.fromPoints(ListIndents.left(properties, level - 1)));
             writer.writeStartElement("style", "list-level-properties", OdtNamespaces.STYLE);
             writer.writeAttributeString("text", "list-level-position-and-space-mode", OdtNamespaces.TEXT, "label-alignment");
             writer.writeStartElement("style", "list-level-label-alignment", OdtNamespaces.STYLE);
@@ -1180,7 +1208,7 @@ final class OdtContentWriter {
                 default -> "listtab";
             });
             writer.writeAttributeString("text", "list-tab-stop-position", OdtNamespaces.TEXT, textIndent);
-            writer.writeAttributeString("fo", "text-indent", OdtNamespaces.FO, pointsText(Length.fromPoints(-18)));
+            writer.writeAttributeString("fo", "text-indent", OdtNamespaces.FO, pointsText(Length.fromPoints(ListIndents.firstLine(properties))));
             writer.writeAttributeString("fo", "margin-left", OdtNamespaces.FO, textIndent);
             writer.writeEndElement();
             writer.writeEndElement();
@@ -1209,23 +1237,35 @@ final class OdtContentWriter {
             Map<ImageBlock, OdtImageResource> images, double availableWidth, InvalidXmlCharacterBehavior xmlBehavior, OdtBlockState state,
             NumberingLookup numbering, FieldContext fields) {
         try (ParagraphSpacing.Scope scope = paragraphStyles.spacing.enterList(list)) {
-            NumberingLevel level = numbering.level(list, list.nestingLevel());
+            // The level follows the actual nesting; NestingLevel can increase it, as in the other writers. ODF only knows
+            // nesting, so a list that starts deeper stands in lists with one item each, as LibreOffice writes it.
+            int depth = state.listDepth;
+            int target = Math.clamp(Math.max(list.nestingLevel(), depth + 1), 1, Math.max(ListBlock.MAX_NESTING_LEVEL, depth + 1));
+            NumberingLevel level = numbering.level(list, target);
             String definitionName = numbering.definition(list).name();
             String listId = state.nextListId();
-            String previousId = state.lastListId(definitionName, list.nestingLevel());
+            String previousId = depth == 0 ? state.lastListId(definitionName) : null;
             writer.writeStartElement("text", "list", OdtNamespaces.TEXT);
             writer.writeAttributeString("text", "style-name", OdtNamespaces.TEXT, OdtListStyles.styleName(numbering.definition(list)));
             writer.writeAttributeString("xml", "id", "http://www.w3.org/XML/1998/namespace", listId);
-            state.setLastListId(definitionName, list.nestingLevel(), listId);
+            if (depth == 0) {
+                state.setLastListId(definitionName, listId);
+            }
 
             // OF-B02: lists that share a definition continue each other. ODF starts a list at the start value of its
             // style unless text:continue-list names the list that is continued. The attribute is meant for top-level
             // lists, so a nested list never continues a sibling.
-            boolean continues = list.nestingLevel() == 1 && previousId != null;
+            boolean continues = previousId != null;
             if (continues) {
                 writer.writeAttributeString("text", "continue-list", OdtNamespaces.TEXT, previousId);
             }
 
+            for (int outer = depth + 1; outer < target; outer++) {
+                writer.writeStartElement("text", "list-item", OdtNamespaces.TEXT);
+                writer.writeStartElement("text", "list", OdtNamespaces.TEXT);
+            }
+
+            state.listDepth = target;
             boolean firstItem = true;
             for (ListItem item : list.items()) {
                 writer.writeStartElement("text", "list-item", OdtNamespaces.TEXT);
@@ -1236,6 +1276,12 @@ final class OdtContentWriter {
                 for (Block block : item.blocks()) {
                     writeBlock(writer, block, textStyles, paragraphStyles, images, availableWidth, xmlBehavior, state, numbering, fields);
                 }
+                writer.writeEndElement();
+            }
+
+            state.listDepth = depth;
+            for (int outer = depth + 1; outer < target; outer++) {
+                writer.writeEndElement();
                 writer.writeEndElement();
             }
 
@@ -1609,7 +1655,8 @@ final class OdtContentWriter {
             paragraphStyles.cellStyles.write(writer);
         }
         if (needsPageBreakStyle) {
-            writePageBreakStyle(writer);
+            writeBreakStyle(writer, "PageBreak", "page");
+            writeBreakStyle(writer, "ColumnBreak", "column");
         }
     }
 
@@ -1635,7 +1682,7 @@ final class OdtContentWriter {
         if (name != null) {
             writer.writeAttributeString("text", "style-name", OdtNamespaces.TEXT, name);
         } else if (style.styleName() != null && !style.styleName().isEmpty()) {
-            writer.writeAttributeString("text", "style-name", OdtNamespaces.TEXT, style.styleName());
+            writer.writeAttributeString("text", "style-name", OdtNamespaces.TEXT, OdtStyleNames.of(style.styleName()));
         }
 
         // The paragraph style (automatic or named) carries the run formatting; the spans state the deviations only.
@@ -1797,7 +1844,7 @@ final class OdtContentWriter {
                 OffsetDateTime dateValue = dateField.value() != null ? dateField.value() : OffsetDateTime.now();
                 writer.writeStartElement("text", "date", OdtNamespaces.TEXT);
                 writer.writeAttributeString("text", "date-value", OdtNamespaces.TEXT, dateValue.format(DATE_VALUE));
-                writer.writeString(dateValue.format(DATE_TEXT));
+                writer.writeString(DatePicture.format(dateValue, dateField.format()));
                 writer.writeEndElement();
             } else if (inline instanceof DocPropertyField docProperty) {
                 // The built-in properties live in dc:/meta: elements, not in meta:user-defined; LibreOffice shows them
@@ -1811,7 +1858,7 @@ final class OdtContentWriter {
                     }
                 } else {
                     writer.writeStartElement("text", "user-defined", OdtNamespaces.TEXT);
-                    writer.writeAttributeString("meta", "name", OdtNamespaces.META, docProperty.name());
+                    writer.writeAttributeString("text", "name", OdtNamespaces.TEXT, docProperty.name());
                 }
 
                 String property = fields != null ? fields.properties().get(docProperty.name()) : null;
@@ -1831,6 +1878,9 @@ final class OdtContentWriter {
                 writer.writeStartElement("text", "bookmark-ref", OdtNamespaces.TEXT);
                 writer.writeAttributeString("text", "ref-name", OdtNamespaces.TEXT, pageRef.bookmarkName());
                 writer.writeAttributeString("text", "reference-format", OdtNamespaces.TEXT, "page");
+                if (pageRef.result() != null) {
+                    writer.writeString(XmlText.clean(pageRef.result(), xmlBehavior));
+                }
                 writer.writeEndElement();
             } else if (inline instanceof Field field) {
                 // A field without a result is calculated (AJ02).
@@ -1848,7 +1898,8 @@ final class OdtContentWriter {
                         writer.writeAttributeString(attribute.prefix(), attribute.name(), attribute.namespace(), XmlText.clean(attribute.value(), xmlBehavior));
                     }
                     if (result != null) {
-                        writeText(writer, result, xmlBehavior);
+                        // Only text is allowed in a field element, no text:s or text:tab.
+                        writer.writeString(XmlText.clean(result, xmlBehavior));
                     }
                     writer.writeEndElement();
                 } else if (result != null) {

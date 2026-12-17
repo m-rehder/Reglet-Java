@@ -664,7 +664,7 @@ final class OdtPackageBuilder {
             for (XElement fileEntry : manifest.root().elements(ns.name("file-entry"))) {
                 String path = fileEntry.attributeValue(ns.name("full-path"));
                 String mediaType = fileEntry.attributeValue(ns.name("media-type"));
-                if (path != null && !path.isEmpty() && mediaType != null) {
+                if (path != null && !path.isEmpty() && mediaType != null && !mediaType.isEmpty()) {
                     result.put(path, mediaType);
                 }
             }

@@ -13,4 +13,6 @@ Always run with `DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1`; the output belongs in
 
 The LibreOffice files (`read-lo-*.odt`, `lo-template.odt`) are made from the DOCX test files with
 `/Applications/LibreOffice.app/Contents/MacOS/soffice --headless --convert-to odt <file>.docx`.
+`crypto.cs.example` reads `read-sample.odt` from the folder; `signed-net.odt` and `signed-enc-net.odt` are still those of .NET 1.13.0
+(they only have to open and verify).
 The test certificate is the one from `reglet-docx` (`cert.der`, `key.der`); `signer.pfx` for .NET as described there.

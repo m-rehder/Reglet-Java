@@ -16,6 +16,7 @@ final class OdtNamespaces {
     static final String XLINK = "http://www.w3.org/1999/xlink";
     static final String META = "urn:oasis:names:tc:opendocument:xmlns:meta:1.0";
     static final String DUBLIN_CORE = "http://purl.org/dc/elements/1.1/";
+    static final String NUMBER = "urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0";
     static final String CONFIG = "urn:oasis:names:tc:opendocument:xmlns:config:1.0";
 
     /**

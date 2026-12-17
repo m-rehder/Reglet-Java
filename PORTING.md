@@ -152,7 +152,14 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   chosen differently (same XML), one with tracked changes in a header, where .NET starts their ids at 0 again and Java counts
   on (the id is in a warning). Found on the way: `XmlParser` accepted names such as `<a: …>`, custom XML parts in UTF-16 were
   dropped, and core dates without an offset were taken as UTC instead of local time (all fixed)
-- [ ] ODT, HTML, PDF, facade, MCP; then the changed and new C# checks of these modules in `reglet-compat`
+- [x] ODT: outlines of custom shapes with their equations, paths, connectors and transforms (`OdtShapeGeometry`), groups as
+  `PositionedArea`, growing text frames, tables of contents with entries and page references, list levels, labels and headers,
+  date styles (`OdtDates.read`), style names of DOCX (`OdtStyleNames`), converted pictures. 1,035 ODT files of the corpus written
+  anew, after an edit and as DOCX, 2,688 DOCX files as ODT (9,447 compared files, lists of warnings included): the same as .NET but for one chart,
+  whose small numbers Java wrote as `0.0000909` instead of `9.09E-05` (`NetFormat.roundTrip` changed to the exponent too late
+  below and too early above; fixed, measured limits: below 1E-04 and from 1E+17). The comparison found a bug in .NET: the record
+  equality of `ParagraphStyle` compared the tab stops by reference, so the ODT writer missed automatic styles (fixed in .NET)
+- [ ] HTML, PDF, facade, MCP; then the changed and new C# checks of these modules in `reglet-compat`
 
 In Java: `ImageConversion.ForReading`/`Decode` → `internal.ImageReading`, `ReaderGuard.Warn` → `internal.WarningList.addOnce` (the
 readers create a `WarningList`), `TextBoxContent.Flatten(…, out simplified)` → record `Flat`.

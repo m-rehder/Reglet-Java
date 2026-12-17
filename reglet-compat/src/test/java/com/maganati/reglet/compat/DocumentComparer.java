@@ -36,7 +36,7 @@ final class DocumentComparer {
      */
     private static final Set<String> SKIPPED = Set.of("hashCode", "toString", "getClass", "statistics", "copy", "isEmpty", "depth", "nodeCount", "sheet", "workbook",
             "sourceBlockOrigins", "sourceCharacterStyles", "sourceHasUnmodelledContent", "sourceId", "sourcePackage", "sourceStyleBase", "sourceStyles", "sourceSections", "sourceMetadata", "sourceDefaults",
-            "sourceUnmodelledWarnings");
+            "sourceUnmodelledWarnings", "odfStyleNames");
 
     record Difference(String path, String expected, String actual) {
         @Override

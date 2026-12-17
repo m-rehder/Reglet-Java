@@ -1,6 +1,7 @@
 package com.maganati.reglet.odt;
 
 import com.maganati.reglet.Block;
+import com.maganati.reglet.ImageWrap;
 import com.maganati.reglet.ListBlock;
 import com.maganati.reglet.ListItem;
 import com.maganati.reglet.PageOrientation;
@@ -77,21 +78,15 @@ final class OdtDiagrams {
         for (Block block : blocks) {
             if (block instanceof ShapeGroup diagram) {
                 if (!map.containsKey(diagram)) {
-                    map.put(diagram, DiagramLayout.scale(diagram.shapes(), Math.min(1, Math.max(1, available) / diagram.width().points())));
+                    map.put(diagram, diagram.wrap() != ImageWrap.NONE ? diagram.shapes()
+                            : DiagramLayout.scale(diagram.shapes(), Math.min(1, Math.max(1, available) / diagram.width().points())));
                 }
             } else if (block instanceof ListBlock list) {
                 for (ListItem item : list.items()) {
                     collect(item.blocks(), available, map, depth + 1);
                 }
             } else if (block instanceof TableBlock table) {
-                int columns = 0;
-                for (TableRow row : table.rows()) {
-                    int sum = 0;
-                    for (TableCell cell : row.cells()) {
-                        sum += Math.max(1, cell.columnSpan());
-                    }
-                    columns = Math.max(columns, sum);
-                }
+                int columns = TableLayout.logicalColumns(table);
                 if (columns == 0) {
                     continue;
                 }

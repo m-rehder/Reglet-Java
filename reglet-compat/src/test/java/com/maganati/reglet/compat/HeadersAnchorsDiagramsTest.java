@@ -249,12 +249,11 @@ class HeadersAnchorsDiagramsTest {
         byte[] odt = Packages.write(document, DocumentFormat.ODT);
         String content = Packages.readText(odt, "content.xml");
         assertTrue(content.contains("<draw:g ") && content.contains("Process"));
-        // The parts of the group do not turn into loose shapes or paragraphs: DOCX reads it as one area, ODT reports it.
-        List<Block> blocks = DocumentReader.read(new ByteArrayInputStream(docx), DocumentFormat.DOCX).document().sections().get(0).blocks();
-        assertTrue(blocks.size() == 3 && blocks.get(1) instanceof PositionedArea area && area.items().size() == sample().shapes().size(), "DOCX reads the group as an area");
-        ReadResult read = DocumentReader.read(new ByteArrayInputStream(odt), DocumentFormat.ODT);
-        assertEquals(2, read.document().sections().get(0).blocks().size(), "ODT: the group parts do not turn into loose blocks");
-        assertTrue(read.warnings().stream().anyMatch(warning -> warning.message().contains("not mapped")), "ODT reports the group");
+        // The parts of the group do not turn into loose shapes or paragraphs: it is read as one area.
+        for (ReadResult read : List.of(DocumentReader.read(new ByteArrayInputStream(docx), DocumentFormat.DOCX), DocumentReader.read(new ByteArrayInputStream(odt), DocumentFormat.ODT))) {
+            List<Block> blocks = read.document().sections().get(0).blocks();
+            assertTrue(blocks.size() == 3 && blocks.get(1) instanceof PositionedArea area && area.items().size() == sample().shapes().size(), "the group is read as an area");
+        }
         byte[] pdf = Packages.write(document, DocumentFormat.PDF);
         assertTrue(pdf.length > 1000 && new String(pdf, 0, 4, java.nio.charset.StandardCharsets.ISO_8859_1).equals("%PDF"));
     }

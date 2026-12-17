@@ -23,8 +23,32 @@ final class OdtListStyles {
             case UPPER_ROMAN -> "I";
             case LOWER_LETTER -> "a";
             case UPPER_LETTER -> "A";
+            // (LibreOffice's and Word's name for numbers with a leading zero below 10)
+            case DECIMAL_ZERO -> "01, 02, 03, ...";
             default -> "1";
         };
+    }
+
+    /** A label pattern as ODF can keep it. */
+    record Label(String prefix, String suffix, int levels) {}
+
+    /**
+     * A label pattern as ODF can keep it: the text before the first number, the text after the last and how many numbers it
+     * shows (0 when it shows none: then the whole text is the suffix).
+     */
+    static Label label(String pattern) {
+        int first = -1;
+        int last = -1;
+        int count = 0;
+        for (int index = 0; index + 1 < pattern.length(); index++) {
+            if (pattern.charAt(index) == '%' && pattern.charAt(index + 1) >= '1' && pattern.charAt(index + 1) <= '9') {
+                first = first < 0 ? index : first;
+                last = index;
+                count++;
+                index++;
+            }
+        }
+        return count == 0 ? new Label("", pattern, 0) : new Label(pattern.substring(0, first), pattern.substring(last + 2), count);
     }
 
     /** The bullet character of a level (three characters in rotation, as in DOCX). */

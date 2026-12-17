@@ -35,5 +35,9 @@ class NetFormatTest {
         assertEquals("-3", NetFormat.roundTrip(-3));
         assertEquals("1234567.891", NetFormat.roundTrip(1234567.891));
         assertEquals("0.0005", NetFormat.roundTrip(0.0005));
+        assertEquals("0.0001", NetFormat.roundTrip(0.0001));
+        assertEquals("9.9E-05", NetFormat.roundTrip(0.000099));
+        assertEquals("12345678901234566", NetFormat.roundTrip(12345678901234566.0));
+        assertEquals("1E+17", NetFormat.roundTrip(1e17));
     }
 }
