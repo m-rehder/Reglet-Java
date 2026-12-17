@@ -27,10 +27,11 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `MARKDOWN` — Markdown, CommonMark with GitHub tables (`.md`, `.markdown`; ADR-0053).
 - `TEXT` — Plain text (`.txt`; ADR-0053).
 - `FLAT_OPC` — Flat OPC: a DOCX package as one XML file, Word's "Word XML Document" (`.xml`, ADR-0053).
+- `RTF` — Rich Text Format (`.rtf`; ADR-0053).
 
 #### DocumentReader
 
-`final class DocumentReader` — Entry point of the library: reads a DOCX, ODT, PDF, HTML, Markdown or text file into an immutable `PortableDocument` content model. The format is recognized from the extension of a path, or specified explicitly for a stream. Layout is not preserved. Interrupting the thread cancels the read.
+`final class DocumentReader` — Entry point of the library: reads a DOCX, ODT, PDF, HTML, Markdown, text or RTF file into an immutable `PortableDocument` content model. The format is recognized from the extension of a path, or specified explicitly for a stream. Layout is not preserved. Interrupting the thread cancels the read.
 
 - `static DocumentFormat formatFromPath(String path)` — Determines the source format from a file extension (normalized).
 - `static ReadResult read(InputStream input, DocumentFormat format) throws IOException` — Reads a stream in the specified format into the content model; the stream is not closed.
@@ -41,7 +42,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 
 #### DocumentWriter
 
-`final class DocumentWriter` — Entry point of the library: writes an immutable `PortableDocument` to DOCX, ODT, PDF, HTML, Markdown or text. For a path the format is recognized from the extension, or specified explicitly for a stream. Interrupting the thread cancels the write.
+`final class DocumentWriter` — Entry point of the library: writes an immutable `PortableDocument` to DOCX, ODT, PDF, HTML, Markdown, text or RTF. For a path the format is recognized from the extension, or specified explicitly for a stream. Interrupting the thread cancels the write.
 
 - `static DocumentFormat formatFromPath(String path)` — Determines the output format from a file extension (normalized).
 - `static WriteResult write(PortableDocument document, OutputStream output, DocumentFormat format) throws IOException` — Writes the document in the specified format to a stream, which is not closed.
@@ -2757,6 +2758,32 @@ Examples: docs/examples.md; guide: docs/guide.md.
 
 - `new TextWriteOptions()` — Creates options with default values.
 - `static final TextWriteOptions DEFAULT` — The default options.
+
+## reglet-rtf
+
+### com.maganati.reglet.rtf
+
+#### RtfDocumentReader
+
+`final class RtfDocumentReader implements DocumentFormatReader` — Reads RTF into a `com.maganati.reglet.PortableDocument` (ADR-0053 phase 5): paragraphs and headings with their character and paragraph formatting, lists (list table and the older `\pn` lists), tables with merged and nested cells, PNG and JPEG pictures, links, bookmarks, fields with their result, footnotes and endnotes, comments, tracked changes, headers and footers, sections and document properties. What the model cannot hold is reported as a warning.
+
+- `new RtfDocumentReader()` — Creates the reader.
+- `ReadResult read(InputStream input) throws IOException`
+
+#### RtfDocumentWriter
+
+`final class RtfDocumentWriter implements DocumentFormatWriter` — Writes a `PortableDocument` as RTF 1.9 (ADR-0053 phase 4): sections with page size, margins, columns, headers and footers; paragraphs and headings with their formatting and named styles; lists through the list table; tables with merged and nested cells; PNG and JPEG pictures; links, bookmarks, fields, footnotes and endnotes, comments and tracked changes. Text outside the ANSI range is escaped as Unicode.
+
+- `new RtfDocumentWriter()` — Creates the writer.
+- `WriteResult write(PortableDocument document, OutputStream output) throws IOException`
+- `WriteResult write(PortableDocument document, OutputStream output, RtfWriteOptions options) throws IOException` — Writes the document as RTF to the stream; null options use `RtfWriteOptions.DEFAULT`.
+
+#### RtfWriteOptions
+
+`final class RtfWriteOptions extends WriteOptions<RtfWriteOptions>` — Options for the RTF writer (ADR-0053).
+
+- `new RtfWriteOptions()` — Creates options with default values.
+- `static final RtfWriteOptions DEFAULT` — The default options.
 
 ## reglet-pdf
 

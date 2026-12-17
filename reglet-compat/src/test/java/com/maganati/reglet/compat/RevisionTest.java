@@ -13,6 +13,7 @@ import com.maganati.reglet.Comment;
 import com.maganati.reglet.CommentEnd;
 import com.maganati.reglet.DocumentMetadata;
 import com.maganati.reglet.DocumentRevisions;
+import com.maganati.reglet.Footnote;
 import com.maganati.reglet.HeaderFooter;
 import com.maganati.reglet.Hyperlink;
 import com.maganati.reglet.Inline;
@@ -199,6 +200,24 @@ class RevisionTest {
         assertEquals("a new b  c|x | y", text(DocumentRevisions.acceptAll(read.document())));
         String accepted = Packages.readText(write(DocumentRevisions.acceptAll(read.document()), DocumentFormat.DOCX).bytes(), "word/document.xml");
         assertTrue(!accepted.contains("<w:ins") && !accepted.contains("<w:del"));
+    }
+
+    /** A change in a note has an id of its own: with the body's, its end closed the change around the note (RTF lost the mark). */
+    @Test
+    void countsOnInNotes() {
+        byte[] bytes = Packages.write(new PortableDocument(new DocumentMetadata(), new Section(new Paragraph(List.of(change(0, TrackedChangeKind.DELETION, "Ann"), new TextRun("a"),
+                new Footnote(new Paragraph(new TextRun("note"))), new TextRun("after"), new TrackedChangeEnd(0))))), DocumentFormat.DOCX);
+        String notes = Packages.readText(bytes, "word/footnotes.xml");
+        int text = notes.indexOf(">note<");
+        int start = notes.lastIndexOf("<w:r>", text);
+        int end = notes.indexOf("</w:r>", text) + "</w:r>".length();
+        String changed = notes.substring(0, start) + "<w:ins w:author=\"Bob\">" + notes.substring(start, end) + "</w:ins>" + notes.substring(end);
+        PortableDocument read = Packages.read(Packages.replacePart(bytes, "word/footnotes.xml", changed), DocumentFormat.DOCX);
+        List<Inline> inlines = ((Paragraph) read.sections().get(0).blocks().get(0)).inlines();
+        Footnote note = (Footnote) inlines.stream().filter(Footnote.class::isInstance).findFirst().orElseThrow();
+        TrackedChange inNote = (TrackedChange) ((Paragraph) note.blocks().get(0)).inlines().stream().filter(TrackedChange.class::isInstance).findFirst().orElseThrow();
+        assertTrue(inlines.stream().noneMatch(inline -> inline instanceof TrackedChange change && change.id() == inNote.id()));
+        assertTrue(Pattern.compile("\\\\deleted[^ ]* after\\}").matcher(Imports.writeRtf(read)).find(), "the text after the note is still deleted");
     }
 
     @Test

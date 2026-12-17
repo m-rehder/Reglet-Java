@@ -40,8 +40,8 @@ Claude Desktop and other clients (`mcpServers` in their JSON configuration):
 
 | Tool | What it does |
 | --- | --- |
-| `create_document` | Writes DOCX, ODT, PDF, HTML, Markdown or text from Markdown (CommonMark with GitHub tables, strikethrough and task lists; `---` is a page break). |
-| `convert_document` | Converts between DOCX, Word XML (`.xml`), ODT, PDF, HTML, Markdown and plain text. |
+| `create_document` | Writes DOCX, ODT, PDF, HTML, Markdown, text or RTF from Markdown (CommonMark with GitHub tables, strikethrough and task lists; `---` is a page break). |
+| `convert_document` | Converts between DOCX, Word XML (`.xml`), ODT, PDF, HTML, Markdown, plain text and RTF. |
 | `read_document` | Returns a document's content as Markdown-like text. |
 | `fill_template` | Fills the `{{Name}}` placeholders of a DOCX or ODT template; its styles stay. |
 | `validate_file` | Checks DOCX, XLSX, ODT/ODS or PDF against the standards, with part and line of each finding. |

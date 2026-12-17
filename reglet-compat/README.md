@@ -88,6 +88,11 @@ Deliberate differences from C#: an undefined enum value (`(Kind)99`) becomes `nu
 | OdsChecks | reglet-ods: OdsTest (with validator and XLSX as test dependencies; the LibreOffice cases via `REGLET_SOFFICE`) |
 | FontChecks, EastAsianFontChecks | reglet-fonts: FontsTest; the PDF, DOCX and ODT cases: FontsInPdfTest |
 | MarkdownChecks | reglet-markdown: MarkdownTest |
+| RtfChecks, RtfReadChecks | reglet-rtf: RtfTest (without the parts that run LibreOffice and TextEdit) |
+| ListIndentChecks, ContentsTemplateChecks | ListIndentTest |
+| ListLabelChecks | ListLabelTest |
+| TocCopyChecks | TocCopyTest |
+| OdtImportChecks, ImportFixChecks | ImportFixTest |
 | CorpusFindingChecks | CorpusFindingTest |
 | FlatOpcChecks | FlatOpcTest; reglet-docx: DocxFlatOpcTest |
 | ImageConversionChecks, MetafileChecks | ImageImportTest; reglet-core: ImageReadingTest |

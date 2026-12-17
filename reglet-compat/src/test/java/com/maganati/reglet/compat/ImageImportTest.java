@@ -39,6 +39,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -215,6 +216,15 @@ class ImageImportTest {
                 assertEquals(100, picture.width().points(), 0.01);
             }
         }
+
+        // RTF: both kinds, sized by the goal width and height.
+        String rtf = "{\\rtf1\\ansi{\\pict\\emfblip\\picwgoal2000\\pichgoal1500 " + HexFormat.of().formatHex(fixture("shapes.emf")) + "}\\par{\\pict\\wmetafile8\\picwgoal1440\\pichgoal720 "
+                + HexFormat.of().formatHex(fixture("shapes.wmf")) + "}\\par}";
+        ReadResult pictures = DocumentReader.read(new ByteArrayInputStream(rtf.getBytes(StandardCharsets.US_ASCII)), DocumentFormat.RTF);
+        assertEquals(List.of(), pictures.warnings());
+        List<ImageBlock> sized = pictures.document().sections().get(0).blocks().stream().map(block -> ((InlineImage) ((Paragraph) block).inlines().get(0)).image()).toList();
+        assertTrue(sized.stream().allMatch(image -> image.mediaType() == ImageMediaType.SVG));
+        assertEquals("100.0 36.0", sized.get(0).width().points() + " " + sized.get(1).height().points());
 
         // The preview of an embedded object: read as SVG, a placeholder in DOCX, kept in ODT.
         EmbeddedObject ole = new EmbeddedObject(new byte[] {1, 2, 3}, EmbeddedObjectKind.OLE_STORAGE, Length.fromPoints(100), Length.fromPoints(75)).withProgId("Excel.Sheet.12").withPreview(png());

@@ -15,6 +15,8 @@ import com.maganati.reglet.markdown.MarkdownDocumentWriter;
 import com.maganati.reglet.markdown.MarkdownWriteOptions;
 import com.maganati.reglet.markdown.TextDocumentWriter;
 import com.maganati.reglet.markdown.TextWriteOptions;
+import com.maganati.reglet.rtf.RtfDocumentWriter;
+import com.maganati.reglet.rtf.RtfWriteOptions;
 import com.maganati.reglet.odt.OdtDocumentWriter;
 import com.maganati.reglet.odt.OdtWriteOptions;
 import com.maganati.reglet.pdf.PdfDocumentWriter;
@@ -28,7 +30,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Entry point of the library: writes an immutable {@link PortableDocument} to DOCX, ODT, PDF, HTML, Markdown or text. For a path the
+ * Entry point of the library: writes an immutable {@link PortableDocument} to DOCX, ODT, PDF, HTML, Markdown, text or RTF. For a path the
  * format is recognized from the extension, or specified explicitly for a stream. Interrupting the thread cancels the write.
  */
 public final class DocumentWriter {
@@ -113,6 +115,7 @@ public final class DocumentWriter {
             case HTML -> new HtmlDocumentWriter().write(document, output, (HtmlWriteOptions) options);
             case MARKDOWN -> new MarkdownDocumentWriter().write(document, output, (MarkdownWriteOptions) options);
             case TEXT -> new TextDocumentWriter().write(document, output, (TextWriteOptions) options);
+            case RTF -> new RtfDocumentWriter().write(document, output, (RtfWriteOptions) options);
         };
     }
 
@@ -127,6 +130,7 @@ public final class DocumentWriter {
             case HTML -> !(options instanceof HtmlWriteOptions);
             case MARKDOWN -> !(options instanceof MarkdownWriteOptions);
             case TEXT -> !(options instanceof TextWriteOptions);
+            case RTF -> !(options instanceof RtfWriteOptions);
         };
         if (mismatch) {
             throw new DocumentValidationException("The options do not match the format " + NAMES[format.ordinal()] + ".", "options");
@@ -134,5 +138,5 @@ public final class DocumentWriter {
     }
 
     /** The .NET names of the formats, for messages. */
-    static final String[] NAMES = {"Docx", "Odt", "Pdf", "Html", "Markdown", "Text", "FlatOpc"};
+    static final String[] NAMES = {"Docx", "Odt", "Pdf", "Html", "Markdown", "Text", "FlatOpc", "Rtf"};
 }

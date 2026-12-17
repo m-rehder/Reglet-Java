@@ -28,8 +28,7 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
 
 /**
- * Port of CorpusFindingChecks: faults found with real files, each in its smallest form. The parts that need plain text or
- * RTF follow with those writers.
+ * Port of CorpusFindingChecks: faults found with real files, each in its smallest form.
  */
 class CorpusFindingTest {
     private static final String W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -290,8 +289,12 @@ class CorpusFindingTest {
     @Test
     void writesNumberedHeadings() {
         // A heading as the first block of an item carries the number (it had none, and an empty numbered paragraph followed).
-        byte[] docx = Packages.write(lists(new ListBlock("N", List.of(new ListItem(new Heading(HeadingLevel.LEVEL1, new TextRun("One"))),
-                new ListItem(new Heading(HeadingLevel.LEVEL1, new TextRun("Two")))))), DocumentFormat.DOCX);
+        PortableDocument document = lists(new ListBlock("N", List.of(new ListItem(new Heading(HeadingLevel.LEVEL1, new TextRun("One"))),
+                new ListItem(new Heading(HeadingLevel.LEVEL1, new TextRun("Two"))))));
+        for (DocumentFormat format : List.of(DocumentFormat.DOCX, DocumentFormat.RTF)) {
+            assertEquals("1\tOne\n2\tTwo\n", Imports.plain(Packages.read(Packages.write(document, format), format)), format.name());
+        }
+        byte[] docx = Packages.write(document, DocumentFormat.DOCX);
         String xml = Packages.readText(docx, "word/document.xml");
         assertEquals(3, xml.split("<w:numPr>", -1).length);
         assertEquals(3, xml.split("<w:p>", -1).length, "no empty numbered paragraph");
@@ -528,7 +531,7 @@ class CorpusFindingTest {
     void readsLandscapePages() throws IOException {
         // The page lies in the file as it is printed; the model keeps it upright with an orientation.
         PortableDocument landscape = docx("<w:p/><w:sectPr><w:pgSz w:w='16838' w:h='11906' w:orient='landscape'/></w:sectPr>");
-        for (DocumentFormat format : PACKAGES) {
+        for (DocumentFormat format : List.of(DocumentFormat.DOCX, DocumentFormat.ODT, DocumentFormat.RTF)) {
             Section section = Packages.read(Packages.write(new PortableDocument(new DocumentMetadata(), landscape.sections().get(0)), format), format).sections().get(0);
             assertEquals(PageOrientation.LANDSCAPE, section.orientation());
             assertEquals(841.9, section.pageSize().height().points(), 0.1);

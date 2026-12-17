@@ -6,6 +6,7 @@ module com.maganati.reglet {
     requires transitive com.maganati.reglet.odt;
     requires transitive com.maganati.reglet.html;
     requires transitive com.maganati.reglet.markdown;
+    requires transitive com.maganati.reglet.rtf;
     requires transitive com.maganati.reglet.pdf;
 
     exports com.maganati.reglet.facade;
