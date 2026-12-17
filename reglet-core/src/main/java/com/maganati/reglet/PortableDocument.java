@@ -28,6 +28,7 @@ public final class PortableDocument implements Cloneable {
     private DocumentDefaults sourceDefaults;
     private DocumentMetadata sourceMetadata;
     private List<Section> sourceSections;
+    private boolean odfStyleNames;
 
     /** Creates a document with exactly one section. */
     public PortableDocument(DocumentMetadata metadata, Section section) {
@@ -230,6 +231,18 @@ public final class PortableDocument implements Cloneable {
     public PortableDocument withSourceUnmodelledWarnings(List<String> value) {
         PortableDocument copy = copy();
         copy.sourceUnmodelledWarnings = value == null ? null : List.copyOf(value);
+        return copy;
+    }
+
+    /** Internal API: whether the style names are those of an ODT file (set by the ODT reader): LibreOffice's names for Word's built-in styles ("Quotations", "Footnote") then become Word's ids in DOCX; in any other document they are names of their own. */
+    public boolean odfStyleNames() {
+        return odfStyleNames;
+    }
+
+    /** Returns a copy with {@link #odfStyleNames()} set. */
+    public PortableDocument withOdfStyleNames(boolean value) {
+        PortableDocument copy = copy();
+        copy.odfStyleNames = value;
         return copy;
     }
 

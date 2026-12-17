@@ -1,26 +1,30 @@
-package com.maganati.reglet.docx;
+package com.maganati.reglet.internal;
 
 import com.maganati.reglet.DocumentValidationException;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * A minimal reader and writer for the Compound File Binary format (MS-CFB), as far as DOCX agile encryption needs it
- * (OF-E01): the two streams {@code EncryptionInfo} and {@code EncryptedPackage}. Version 3 (512-byte sectors), the
+ * (OF-E01: the two streams {@code EncryptionInfo} and {@code EncryptedPackage}) and the DOC reader its streams. Version 3 (512-byte sectors), the
  * FAT, the mini stream for small streams and DIFAT sectors for large files. Sector ids are unsigned 32-bit values held
- * in {@code long}.
+ * in {@code long}. Internal API.
  */
-final class CompoundFile {
+public final class CompoundFile {
     /** The 8-byte signature of every compound file. */
-    static final byte[] SIGNATURE = { (byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1 };
+    public static final byte[] SIGNATURE = { (byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0, (byte) 0xA1, (byte) 0xB1, 0x1A, (byte) 0xE1 };
 
     private static final int SECTOR_SIZE = 512;
     private static final int MINI_SECTOR_SIZE = 64;
@@ -36,17 +40,17 @@ final class CompoundFile {
     private CompoundFile() {}
 
     /** A named stream of a compound file. */
-    record Stream(String name, byte[] data) {}
+    public record Stream(String name, byte[] data) {}
 
     private record ChainStart(int start, long length) {}
 
     /** Whether the data starts with the compound-file signature. */
-    static boolean isCompoundFile(byte[] data) {
+    public static boolean isCompoundFile(byte[] data) {
         return data.length >= SIGNATURE.length && Arrays.equals(data, 0, SIGNATURE.length, SIGNATURE, 0, SIGNATURE.length);
     }
 
     /** Writes a compound file with the given streams. A stream smaller than 4096 bytes goes into the mini stream. */
-    static void write(List<Stream> streams, OutputStream output) throws IOException {
+    public static void write(List<Stream> streams, OutputStream output) throws IOException {
         Objects.requireNonNull(streams, "streams");
         Objects.requireNonNull(output, "output");
         if (streams.size() > 64) {
@@ -229,10 +233,14 @@ final class CompoundFile {
     }
 
     /** Reads a stream of a compound file by name; null when the stream does not exist. */
-    static byte[] read(byte[] data, String name) {
+    public static byte[] read(byte[] data, String name) {
         Objects.requireNonNull(name, "name");
         if (!isCompoundFile(data) || data.length < SECTOR_SIZE) {
             throw new DocumentValidationException("The compound file is too short.");
+        }
+
+        if (readUInt16(data, 30) != 9) {
+            throw new DocumentValidationException("Compound files with sectors other than 512 bytes (version 4) are not read.");
         }
 
         long fatSectors = readUInt32(data, 44);
@@ -278,15 +286,7 @@ final class CompoundFile {
         }
 
         byte[] directory = chain(data, fat, directoryStart, -1);
-        int entryCount = directory.length / DIRECTORY_ENTRY_SIZE;
-        int entry = -1;
-        for (int index = 1; index < entryCount; index++) {
-            if (readName(directory, index).equalsIgnoreCase(name)) {
-                entry = index;
-                break;
-            }
-        }
-
+        int entry = find(directory, name);
         if (entry < 0) {
             return null;
         }
@@ -426,6 +426,30 @@ final class CompoundFile {
         writeUInt32(directory, offset + 124, size >>> 32);
     }
 
+    /**
+     * The stream of that name among the root storage's children: their tree is walked from the root's child, each entry
+     * once, so a stream of an embedded object (inside a storage) is never taken for the document's own.
+     */
+    private static int find(byte[] directory, String name) {
+        int count = directory.length / DIRECTORY_ENTRY_SIZE;
+        Deque<Integer> pending = new ArrayDeque<>();
+        Set<Integer> seen = new HashSet<>();
+        pending.push(count > 0 ? (int) readUInt32(directory, 76) : -1);
+        while (!pending.isEmpty()) {
+            int index = pending.pop();
+            if (index <= 0 || index >= count || !seen.add(index)) {
+                continue;
+            }
+            int offset = index * DIRECTORY_ENTRY_SIZE;
+            if (directory[offset + 66] == 2 && readName(directory, index).equalsIgnoreCase(name)) {
+                return index;
+            }
+            pending.push((int) readUInt32(directory, offset + 68));
+            pending.push((int) readUInt32(directory, offset + 72));
+        }
+        return -1;
+    }
+
     private static String readName(byte[] directory, int index) {
         int offset = index * DIRECTORY_ENTRY_SIZE;
         int length = readUInt16(directory, offset + 64);
@@ -435,23 +459,23 @@ final class CompoundFile {
         return new String(directory, offset, length - 2, StandardCharsets.UTF_16LE);
     }
 
-    static void writeUInt16(byte[] target, int offset, int value) {
+    public static void writeUInt16(byte[] target, int offset, int value) {
         target[offset] = (byte) value;
         target[offset + 1] = (byte) (value >>> 8);
     }
 
-    static void writeUInt32(byte[] target, int offset, long value) {
+    public static void writeUInt32(byte[] target, int offset, long value) {
         target[offset] = (byte) value;
         target[offset + 1] = (byte) (value >>> 8);
         target[offset + 2] = (byte) (value >>> 16);
         target[offset + 3] = (byte) (value >>> 24);
     }
 
-    static int readUInt16(byte[] source, int offset) {
+    public static int readUInt16(byte[] source, int offset) {
         return (source[offset] & 0xFF) | ((source[offset + 1] & 0xFF) << 8);
     }
 
-    static long readUInt32(byte[] source, int offset) {
+    public static long readUInt32(byte[] source, int offset) {
         return (source[offset] & 0xFFL) | ((source[offset + 1] & 0xFFL) << 8) | ((source[offset + 2] & 0xFFL) << 16) | ((source[offset + 3] & 0xFFL) << 24);
     }
 }

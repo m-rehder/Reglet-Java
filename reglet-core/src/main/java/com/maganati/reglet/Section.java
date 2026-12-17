@@ -24,6 +24,7 @@ public final class Section implements Cloneable {
     private Integer textColumns;
     private List<Block> blocks;
     private PageBorders pageBorders;
+    private ListNumberFormat pageNumberFormat;
 
     /** Creates a section with exactly one block. */
     public Section(Block block) {
@@ -267,14 +268,26 @@ public final class Section implements Cloneable {
         return copy;
     }
 
+    /** How the section's page numbers are shown (Word's {@code w:pgNumType w:fmt}): i, ii, iii for {@link ListNumberFormat#LOWER_ROMAN}. Null (default) means Arabic numerals. */
+    public ListNumberFormat pageNumberFormat() {
+        return pageNumberFormat;
+    }
+
+    /** Returns a copy with {@link #pageNumberFormat()} set. */
+    public Section withPageNumberFormat(ListNumberFormat value) {
+        Section copy = copy();
+        copy.pageNumberFormat = value;
+        return copy;
+    }
+
     @Override
     public boolean equals(Object obj) {
-        return obj instanceof Section other && Objects.equals(pageSize, other.pageSize) && Objects.equals(orientation, other.orientation) && Objects.equals(margins, other.margins) && Objects.equals(header, other.header) && Objects.equals(footer, other.footer) && Objects.equals(headerDistance, other.headerDistance) && Objects.equals(footerDistance, other.footerDistance) && Objects.equals(headerPushesBody, other.headerPushesBody) && Objects.equals(firstHeader, other.firstHeader) && Objects.equals(firstFooter, other.firstFooter) && Objects.equals(evenHeader, other.evenHeader) && Objects.equals(evenFooter, other.evenFooter) && Objects.equals(pageNumberStart, other.pageNumberStart) && Objects.equals(lineNumbering, other.lineNumbering) && Objects.equals(startType, other.startType) && Objects.equals(textColumns, other.textColumns) && Objects.equals(blocks, other.blocks) && Objects.equals(pageBorders, other.pageBorders);
+        return obj instanceof Section other && Objects.equals(pageSize, other.pageSize) && Objects.equals(orientation, other.orientation) && Objects.equals(margins, other.margins) && Objects.equals(header, other.header) && Objects.equals(footer, other.footer) && Objects.equals(headerDistance, other.headerDistance) && Objects.equals(footerDistance, other.footerDistance) && Objects.equals(headerPushesBody, other.headerPushesBody) && Objects.equals(firstHeader, other.firstHeader) && Objects.equals(firstFooter, other.firstFooter) && Objects.equals(evenHeader, other.evenHeader) && Objects.equals(evenFooter, other.evenFooter) && Objects.equals(pageNumberStart, other.pageNumberStart) && Objects.equals(lineNumbering, other.lineNumbering) && Objects.equals(startType, other.startType) && Objects.equals(textColumns, other.textColumns) && Objects.equals(blocks, other.blocks) && Objects.equals(pageBorders, other.pageBorders) && Objects.equals(pageNumberFormat, other.pageNumberFormat);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(pageSize, orientation, margins, header, footer, headerDistance, footerDistance, headerPushesBody, firstHeader, firstFooter, evenHeader, evenFooter, pageNumberStart, lineNumbering, startType, textColumns, blocks, pageBorders);
+        return Objects.hash(pageSize, orientation, margins, header, footer, headerDistance, footerDistance, headerPushesBody, firstHeader, firstFooter, evenHeader, evenFooter, pageNumberStart, lineNumbering, startType, textColumns, blocks, pageBorders, pageNumberFormat);
     }
 
     private Section copy() {

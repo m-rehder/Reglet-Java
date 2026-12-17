@@ -11,6 +11,7 @@ import com.maganati.reglet.Equation;
 import com.maganati.reglet.FormField;
 import com.maganati.reglet.Heading;
 import com.maganati.reglet.ImageBlock;
+import com.maganati.reglet.ImageWrap;
 import com.maganati.reglet.ListBlock;
 import com.maganati.reglet.PageBreak;
 import com.maganati.reglet.Paragraph;
@@ -44,7 +45,7 @@ public final class ClosingParagraph {
         Block last = blocks.get(blocks.size() - 1);
         if (last instanceof Paragraph || last instanceof Heading || last instanceof ImageBlock || last instanceof DrawingShape
             || last instanceof FormField || last instanceof TableOfContents || last instanceof TableOfFigures
-            || last instanceof AlphabeticalIndex) {
+            || last instanceof AlphabeticalIndex || last instanceof PositionedArea area && area.wrap() != ImageWrap.NONE) {
             return true;
         }
         if (last instanceof Diagram || last instanceof PositionedArea || last instanceof Equation || last instanceof Chart || last instanceof EmbeddedObject

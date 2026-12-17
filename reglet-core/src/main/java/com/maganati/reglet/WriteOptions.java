@@ -89,7 +89,12 @@ public abstract class WriteOptions<T extends WriteOptions<T>> implements Cloneab
         return copy;
     }
 
-    /** Optional progress receiver (phase AE, AE01); the writers report the completed sections. */
+    /**
+     * Optional progress receiver (phase AE, AE01); the writers report the completed sections ("section"). The PDF writer
+     * also reports every page as it starts ("page", with the page count of the previous layout pass as total, 0 while
+     * unknown; a document with a table of contents or page count is laid out twice and counts again), and paged HTML
+     * every page it paints ("html page").
+     */
     public Consumer<WriteProgress> progress() {
         return progress;
     }

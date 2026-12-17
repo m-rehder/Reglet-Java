@@ -47,6 +47,7 @@ public final class ParagraphStyle implements Cloneable {
     private Length characterSpacing;
     private Double horizontalScaling;
     private Length position;
+    private Boolean markBold;
 
     /** Creates an instance with default values. */
     public ParagraphStyle() {}
@@ -567,14 +568,26 @@ public final class ParagraphStyle implements Cloneable {
         return copy;
     }
 
+    /** Whether the paragraph mark is bold (Word's {@code w:pPr/w:rPr/w:b}); null means {@link #bold()} (the paragraph's, else its style's). A list's number has the mark's formatting, as in Word: DOCX and PDF honour it; ODT has no paragraph mark. */
+    public Boolean markBold() {
+        return markBold;
+    }
+
+    /** Returns a copy with {@link #markBold()} set. */
+    public ParagraphStyle withMarkBold(Boolean value) {
+        ParagraphStyle copy = copy();
+        copy.markBold = value;
+        return copy;
+    }
+
     @Override
     public boolean equals(Object obj) {
-        return obj instanceof ParagraphStyle other && Objects.equals(styleName, other.styleName) && Objects.equals(linkedStyleName, other.linkedStyleName) && Objects.equals(alignment, other.alignment) && Objects.equals(spaceBefore, other.spaceBefore) && Objects.equals(spaceAfter, other.spaceAfter) && Objects.equals(leftIndent, other.leftIndent) && Objects.equals(rightIndent, other.rightIndent) && Objects.equals(firstLineIndent, other.firstLineIndent) && Objects.equals(lineSpacing, other.lineSpacing) && Objects.equals(borders, other.borders) && Objects.equals(background, other.background) && Objects.equals(keepWithNext, other.keepWithNext) && Objects.equals(keepTogether, other.keepTogether) && Objects.equals(widowControl, other.widowControl) && Objects.equals(eastAsianLatinSpacing, other.eastAsianLatinSpacing) && Objects.equals(eastAsianDigitSpacing, other.eastAsianDigitSpacing) && Objects.equals(pageBreakBefore, other.pageBreakBefore) && Objects.equals(tabStops, other.tabStops) && Objects.equals(rightToLeft, other.rightToLeft) && Objects.equals(bold, other.bold) && Objects.equals(italic, other.italic) && Objects.equals(underline, other.underline) && Objects.equals(underlineStyle, other.underlineStyle) && Objects.equals(underlineColor, other.underlineColor) && Objects.equals(strikethrough, other.strikethrough) && Objects.equals(baseline, other.baseline) && Objects.equals(allCaps, other.allCaps) && Objects.equals(smallCaps, other.smallCaps) && Objects.equals(effects, other.effects) && Objects.equals(hidden, other.hidden) && Objects.equals(textColor, other.textColor) && Objects.equals(textBackground, other.textBackground) && Objects.equals(highlight, other.highlight) && Objects.equals(fontFamily, other.fontFamily) && Objects.equals(fontSize, other.fontSize) && Objects.equals(markFontFamily, other.markFontFamily) && Objects.equals(markFontSize, other.markFontSize) && Objects.equals(textBorder, other.textBorder) && Objects.equals(kerning, other.kerning) && Objects.equals(characterSpacing, other.characterSpacing) && Objects.equals(horizontalScaling, other.horizontalScaling) && Objects.equals(position, other.position);
+        return obj instanceof ParagraphStyle other && Objects.equals(styleName, other.styleName) && Objects.equals(linkedStyleName, other.linkedStyleName) && Objects.equals(alignment, other.alignment) && Objects.equals(spaceBefore, other.spaceBefore) && Objects.equals(spaceAfter, other.spaceAfter) && Objects.equals(leftIndent, other.leftIndent) && Objects.equals(rightIndent, other.rightIndent) && Objects.equals(firstLineIndent, other.firstLineIndent) && Objects.equals(lineSpacing, other.lineSpacing) && Objects.equals(borders, other.borders) && Objects.equals(background, other.background) && Objects.equals(keepWithNext, other.keepWithNext) && Objects.equals(keepTogether, other.keepTogether) && Objects.equals(widowControl, other.widowControl) && Objects.equals(eastAsianLatinSpacing, other.eastAsianLatinSpacing) && Objects.equals(eastAsianDigitSpacing, other.eastAsianDigitSpacing) && Objects.equals(pageBreakBefore, other.pageBreakBefore) && Objects.equals(tabStops, other.tabStops) && Objects.equals(rightToLeft, other.rightToLeft) && Objects.equals(bold, other.bold) && Objects.equals(italic, other.italic) && Objects.equals(underline, other.underline) && Objects.equals(underlineStyle, other.underlineStyle) && Objects.equals(underlineColor, other.underlineColor) && Objects.equals(strikethrough, other.strikethrough) && Objects.equals(baseline, other.baseline) && Objects.equals(allCaps, other.allCaps) && Objects.equals(smallCaps, other.smallCaps) && Objects.equals(effects, other.effects) && Objects.equals(hidden, other.hidden) && Objects.equals(textColor, other.textColor) && Objects.equals(textBackground, other.textBackground) && Objects.equals(highlight, other.highlight) && Objects.equals(fontFamily, other.fontFamily) && Objects.equals(fontSize, other.fontSize) && Objects.equals(markFontFamily, other.markFontFamily) && Objects.equals(markFontSize, other.markFontSize) && Objects.equals(textBorder, other.textBorder) && Objects.equals(kerning, other.kerning) && Objects.equals(characterSpacing, other.characterSpacing) && Objects.equals(horizontalScaling, other.horizontalScaling) && Objects.equals(position, other.position) && Objects.equals(markBold, other.markBold);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(styleName, linkedStyleName, alignment, spaceBefore, spaceAfter, leftIndent, rightIndent, firstLineIndent, lineSpacing, borders, background, keepWithNext, keepTogether, widowControl, eastAsianLatinSpacing, eastAsianDigitSpacing, pageBreakBefore, tabStops, rightToLeft, bold, italic, underline, underlineStyle, underlineColor, strikethrough, baseline, allCaps, smallCaps, effects, hidden, textColor, textBackground, highlight, fontFamily, fontSize, markFontFamily, markFontSize, textBorder, kerning, characterSpacing, horizontalScaling, position);
+        return Objects.hash(styleName, linkedStyleName, alignment, spaceBefore, spaceAfter, leftIndent, rightIndent, firstLineIndent, lineSpacing, borders, background, keepWithNext, keepTogether, widowControl, eastAsianLatinSpacing, eastAsianDigitSpacing, pageBreakBefore, tabStops, rightToLeft, bold, italic, underline, underlineStyle, underlineColor, strikethrough, baseline, allCaps, smallCaps, effects, hidden, textColor, textBackground, highlight, fontFamily, fontSize, markFontFamily, markFontSize, textBorder, kerning, characterSpacing, horizontalScaling, position, markBold);
     }
 
     private ParagraphStyle copy() {

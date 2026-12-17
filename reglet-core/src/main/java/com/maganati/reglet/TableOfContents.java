@@ -1,9 +1,12 @@
 package com.maganati.reglet;
 
+import java.util.List;
+
 /** A table of contents (phase Z, Z04). The entries are the headings of the document up to {@link #maxLevel()}; DOCX and ODT write a field so the application can fill in the page numbers, PDF renders the entries statically. */
 public final class TableOfContents extends Block implements Cloneable {
     private String title;
     private int maxLevel = 3;
+    private List<Paragraph> entries;
 
     /** Creates an instance with default values. */
     public TableOfContents() {}
@@ -32,6 +35,18 @@ public final class TableOfContents extends Block implements Cloneable {
         }
         TableOfContents copy = copy();
         copy.maxLevel = value;
+        return copy;
+    }
+
+    /** The entries as the source document showed them (the field's last result: entry text, page numbers, links to the headings). Null: a writer makes the entries from the headings. */
+    public List<Paragraph> entries() {
+        return entries;
+    }
+
+    /** Returns a copy with {@link #entries()} set. */
+    public TableOfContents withEntries(List<Paragraph> value) {
+        TableOfContents copy = copy();
+        copy.entries = value == null ? null : List.copyOf(value);
         return copy;
     }
 

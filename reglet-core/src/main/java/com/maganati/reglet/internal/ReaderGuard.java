@@ -1,6 +1,7 @@
 package com.maganati.reglet.internal;
 
 import com.maganati.reglet.DocumentValidationException;
+import com.maganati.reglet.ImageException;
 import com.maganati.reglet.RegletError;
 import com.maganati.reglet.ResourceLimits;
 import com.maganati.reglet.internal.xml.XDocument;
@@ -45,6 +46,9 @@ public final class ReaderGuard {
     public static final long MAX_MEDIA_BYTES_PER_DOCUMENT = MAX_DECODED_BYTES;
     /** The data points all charts of one read may hold. */
     public static final int MAX_CHART_POINTS_PER_DOCUMENT = 1_000_000;
+
+    /** Pixels the BMP, GIF and TIFF pictures of one document may decode to in total: ten pictures at the limit of one. */
+    public static final long MAX_CONVERTED_PIXELS_PER_DOCUMENT = 1_000_000_000;
 
     /** A read that may fail with an I/O error. */
     @FunctionalInterface
@@ -182,6 +186,7 @@ public final class ReaderGuard {
     /** The media budget of one read; see {@link #MAX_MEDIA_BYTES_PER_DOCUMENT}. */
     public static final class MediaBudget {
         private long used;
+        private long pixels;
 
         /** Reads a media part after charging its declared size: once the budget is spent, nothing more is decompressed. */
         public byte[] read(ZipReader.Entry entry, long limit) throws IOException {
@@ -190,6 +195,19 @@ public final class ReaderGuard {
                 throw new DocumentValidationException("The media parts of the document exceed the limit of " + MAX_MEDIA_BYTES_PER_DOCUMENT + " bytes.");
             }
             return readBoundedBytes(entry, limit);
+        }
+
+        /**
+         * Charges the pixels a BMP, GIF or TIFF picture (also one inside a metafile) decodes to: a header of a few bytes
+         * can claim the largest image, so a document of many would cost each one's time and memory.
+         *
+         * @throws ImageException the pictures of the document exceed {@link #MAX_CONVERTED_PIXELS_PER_DOCUMENT}
+         */
+        public void chargePixels(long count) {
+            pixels += count;
+            if (pixels > MAX_CONVERTED_PIXELS_PER_DOCUMENT) {
+                throw new ImageException("The converted images of the document exceed the limit of " + MAX_CONVERTED_PIXELS_PER_DOCUMENT + " pixels.");
+            }
         }
     }
 

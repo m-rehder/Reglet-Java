@@ -134,6 +134,22 @@ Goal: the same features and, where possible, byte-identical output to .NET.
   (both fixed, parity cases `xlsx-xmlattr-*`). `examples/LivePreview` (Blazor in the browser) not ported
 - [x] At .NET 1.13.0 (`3ad069b`, 2026-12-04): existing AcroForms (`PdfForm`, ADR-0052), tagged form fields, HTML form controls (ADR-0051), `toXhtml(byte[])`, ODT MultiLine. `PdfFormEditor` mimics .NET's `Dictionary` slot reuse (`NetDictionary`) to keep the bytes; the C# visual regression baselines have no Java counterpart
 
+### Catching up from 1.13.0 (`3ad069b`) to 1.17.0 and later (`0c4c415`, 2026-12-17)
+
+The existing modules first, then the new packages Markdown, RTF, DOC, Imaging and CSS one by one.
+
+- [x] Core: new model properties (`DateField.format`, `PageRefField.result`, `TableOfContents.entries`, `NumberingLevel.label`/
+  `legalNumbering`/`leftIndent`/`firstLineIndent`, `ListNumberFormat.DECIMAL_ZERO`, `ParagraphStyle.markBold`,
+  `Section.pageNumberFormat`, `DocumentDefaults.addParagraphSpacing`, floating `PositionedArea`), `BlockCollector` and
+  `CompoundFile` moved here from DOCX, `ListIndents`, `ListNumbers`, `ListCounters`, `DatePicture`, `TextBoxContent`,
+  `ImageConversion` (BMP, GIF, TIFF to PNG; EMF, WMF to SVG). The conversion of 8,268 pictures (fixtures, hand-built records,
+  damaged copies) is the same as in .NET, error messages included; 103 of them are in `parity/images/cases.tsv`
+  (reference program `tools/port/dotnet-ref/images/Rec.cs`)
+- [ ] DOCX, ODT, HTML, PDF, facade, MCP
+
+In Java: `ImageConversion.ForReading`/`Decode` → `internal.ImageReading`, `ReaderGuard.Warn` → `internal.WarningList.addOnce` (the
+readers create a `WarningList`), `TextBoxContent.Flatten(…, out simplified)` → record `Flat`.
+
 ## Tools (`tools/port/`)
 
 - [x] Docs: `README.md`, `llms.txt`, `docs/guide.md`, `docs/examples.md` rewritten for Java; `docs/feature-matrix.md`, `units.md`,

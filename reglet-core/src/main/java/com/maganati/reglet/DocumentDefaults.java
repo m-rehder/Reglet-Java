@@ -10,6 +10,7 @@ public final class DocumentDefaults implements Cloneable {
     private Length fontSize = Length.fromPoints(11);
     private Color textColor = Color.BLACK;
     private ParagraphStyle paragraphStyle = ParagraphStyle.DEFAULT;
+    private boolean addParagraphSpacing;
 
     /** Creates an instance with default values. */
     public DocumentDefaults() {}
@@ -89,14 +90,26 @@ public final class DocumentDefaults implements Cloneable {
         return copy;
     }
 
+    /** Whether the space after a paragraph and the space before the next add up, as Word lays out a document whose settings say so ({@code w:doNotUseHTMLParagraphAutoSpacing}, which documents Word makes carry). False, the default, means the larger of the two is the gap: Word's layout of a document without that setting, and the PDF layout's. The DOCX reader and writer keep the setting. The PDF layout always uses the larger of the two. */
+    public boolean addParagraphSpacing() {
+        return addParagraphSpacing;
+    }
+
+    /** Returns a copy with {@link #addParagraphSpacing()} set. */
+    public DocumentDefaults withAddParagraphSpacing(boolean value) {
+        DocumentDefaults copy = copy();
+        copy.addParagraphSpacing = value;
+        return copy;
+    }
+
     @Override
     public boolean equals(Object obj) {
-        return obj instanceof DocumentDefaults other && Objects.equals(fontFamily, other.fontFamily) && Objects.equals(eastAsianFontFamily, other.eastAsianFontFamily) && Objects.equals(fontSize, other.fontSize) && Objects.equals(textColor, other.textColor) && Objects.equals(paragraphStyle, other.paragraphStyle);
+        return obj instanceof DocumentDefaults other && Objects.equals(fontFamily, other.fontFamily) && Objects.equals(eastAsianFontFamily, other.eastAsianFontFamily) && Objects.equals(fontSize, other.fontSize) && Objects.equals(textColor, other.textColor) && Objects.equals(paragraphStyle, other.paragraphStyle) && Objects.equals(addParagraphSpacing, other.addParagraphSpacing);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(fontFamily, eastAsianFontFamily, fontSize, textColor, paragraphStyle);
+        return Objects.hash(fontFamily, eastAsianFontFamily, fontSize, textColor, paragraphStyle, addParagraphSpacing);
     }
 
     private DocumentDefaults copy() {

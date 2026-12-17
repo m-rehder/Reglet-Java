@@ -59,6 +59,22 @@ public final class BidiAlgorithm {
 
     /** Resolves the embedding levels of a paragraph. */
     public static Result resolve(int[] codePoints, int paragraphLevel) {
+        // Without right-to-left letters, Arabic digits and explicit embeddings every character of a left-to-right
+        // paragraph resolves to level 0 (W7 turns European digits into L); most text never needs the full algorithm.
+        boolean[] removed = new boolean[codePoints.length];
+        for (int i = 0; i < codePoints.length; i++) {
+            BidiClass bidiClass = BidiData.bidiClass(codePoints[i]);
+            if (paragraphLevel != 0 || bidiClass == BidiClass.R || bidiClass == BidiClass.AL || bidiClass == BidiClass.AN
+                || bidiClass.compareTo(BidiClass.LRE) >= 0) {
+                return resolveFull(codePoints, paragraphLevel);
+            }
+            removed[i] = bidiClass == BidiClass.BN;
+        }
+        return new Result(new byte[codePoints.length], removed);
+    }
+
+    /** The full algorithm, without the shortcut for left-to-right text. */
+    static Result resolveFull(int[] codePoints, int paragraphLevel) {
         int count = codePoints.length;
         BidiClass[] original = new BidiClass[count];
         for (int i = 0; i < count; i++) {

@@ -3,6 +3,7 @@ package com.maganati.reglet.docx;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.maganati.reglet.internal.CompoundFile;
 import com.maganati.reglet.DocumentMetadata;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.Paragraph;

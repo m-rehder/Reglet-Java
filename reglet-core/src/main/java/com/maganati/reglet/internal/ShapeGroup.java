@@ -1,5 +1,6 @@
 package com.maganati.reglet.internal;
 
+import com.maganati.reglet.ImageWrap;
 import com.maganati.reglet.Length;
 import java.util.List;
 
@@ -25,4 +26,14 @@ public interface ShapeGroup {
      * part of the text (a positioned area): its text sits exactly where it is placed and the box takes its own height.
      */
     boolean isFigure();
+
+    /** The wrapping when the box floats; {@link ImageWrap#NONE} stands in the text flow. */
+    default ImageWrap wrap() {
+        return ImageWrap.NONE;
+    }
+
+    /** The position of a floating box; null for one in the text flow. */
+    default FloatPlacement placement() {
+        return null;
+    }
 }

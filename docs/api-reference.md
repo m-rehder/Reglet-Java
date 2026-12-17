@@ -418,11 +418,13 @@ Examples: docs/examples.md; guide: docs/guide.md.
 
 #### DateField
 
-`final class DateField extends Inline` — Inline placeholder for a date. In DOCX/ODT a date field is written (the value serves as a cached result), in PDF the value is rendered directly.
+`final class DateField extends Inline implements Cloneable` — Inline placeholder for a date. In DOCX/ODT a date field is written (the value serves as a cached result), in PDF the value is rendered directly.
 
 - `new DateField()` — Creates a date field with the current date at runtime.
 - `new DateField(OffsetDateTime value)` — Creates a date field.
+- `String format()` — How the date is shown, as a Word date picture (`M/d/yy`, `MMMM d, yyyy`, `dddd`, `h:mm am/pm`; text in single quotes). Null: `yyyy-MM-dd`, and an application that updates the field shows its own default.
 - `OffsetDateTime value()` — The value of the field; `null` means the current date.
+- `DateField withFormat(String value)` — Returns a copy with `format()` set.
 
 #### Diagram
 
@@ -469,11 +471,13 @@ Examples: docs/examples.md; guide: docs/guide.md.
 
 - `new DocumentDefaults()` — Creates an instance with default values.
 - `static final DocumentDefaults DEFAULT` — Documented initial values.
+- `boolean addParagraphSpacing()` — Whether the space after a paragraph and the space before the next add up, as Word lays out a document whose settings say so (`w:doNotUseHTMLParagraphAutoSpacing`, which documents Word makes carry). False, the default, means the larger of the two is the gap: Word's layout of a document without that setting, and the PDF layout's. The DOCX reader and writer keep the setting. The PDF layout always uses the larger of the two.
 - `String eastAsianFontFamily()` — The default font for East Asian characters (`TextRun.eastAsianFontFamily()`); null means `fontFamily()`. DOCX writes it to `w:docDefaults`, ODT to the default style.
 - `String fontFamily()` — Default font family.
 - `Length fontSize()` — Default font size.
 - `ParagraphStyle paragraphStyle()` — Default paragraph style. Readers fill it from `w:docDefaults/w:pPrDefault` or the ODT default style; DOCX and ODT write it and the PDF layout applies it to a document built from the model.
 - `Color textColor()` — Default text color.
+- `DocumentDefaults withAddParagraphSpacing(boolean value)` — Returns a copy with `addParagraphSpacing()` set.
 - `DocumentDefaults withEastAsianFontFamily(String value)` — Returns a copy with `eastAsianFontFamily()` set.
 - `DocumentDefaults withFontFamily(String value)` — Returns a copy with `fontFamily()` set.
 - `DocumentDefaults withFontSize(Length value)` — Returns a copy with `fontSize()` set.
@@ -657,7 +661,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `String fileExtension()` — The file extension of a `EmbeddedObjectKind.PACKAGE` part without the dot (`xlsx`); letters and digits, at most 8. `bin` by default.
 - `Length height()` — The size on the page.
 - `EmbeddedObjectKind kind()` — What the bytes are.
-- `ImageBlock preview()` — The preview picture (PNG or JPEG), or null.
+- `ImageBlock preview()` — The preview picture (PNG, JPEG, or SVG as the readers make of an EMF or WMF preview), or null. ODT writes an SVG preview as it is, DOCX as a placeholder.
 - `String progId()` — The OLE program id (`Excel.Sheet.12`); may be empty.
 - `byte[] rawData()` — Internal API: the bytes without a copy; do not modify.
 - `Length width()` — The size on the page.
@@ -989,6 +993,16 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `ImageBlock withWrap(ImageWrap value)` — Returns a copy with `wrap()` set.
 - `ImageWrap wrap()` — Wrapping of the text around a floating image (phase AA, AA01); `ImageWrap.NONE` is inline.
 
+#### ImageConversion
+
+`final class ImageConversion` — Converts the raster formats Reglet does not embed as they are (BMP, GIF, TIFF) into PNG, which every writer takes (ADR-0053 phase 3), and the metafiles EMF and WMF into SVG (phase 6). The readers of DOCX, ODT and HTML use it for such pictures.
+
+- `static boolean canConvert(byte[] data)` — Whether the bytes start like a BMP, GIF or TIFF file (by their signature, not their extension).
+- `static boolean isMetafile(byte[] data)` — Whether the bytes start like an EMF or WMF picture (placeable or not).
+- `static byte[] toPng(byte[] data)` — Decodes a BMP (1–32 bits, RLE, bit fields), GIF (the first frame, with transparency) or baseline TIFF (the first page; uncompressed, PackBits, LZW or Deflate, strips or tiles; grey, palette, RGB, CMYK, with alpha) and encodes it as PNG.
+- `static byte[] toSvg(byte[] data)` — Translates an EMF or WMF picture into SVG: lines, curves, shapes, text and bitmaps of its GDI records, with pens, brushes (solid and hatched), fonts, clipping and mappings. EMF+ records, gradient fills, pattern brushes, raster operations other than copy and region outlines are not translated.
+- `static byte[] toSvg(byte[] data, Collection<String> warnings)` — Translates an EMF or WMF picture into SVG like `toSvg(byte[])`.
+
 #### ImageCrop
 
 `record ImageCrop(double left, double top, double right, double bottom)` — Cropping of an image (phase AA, AA02): the fraction cut off on each side (0 to 0.5 of the image size).
@@ -1154,7 +1168,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 
 #### ListItem
 
-`record ListItem(List<Block> blocks)` — An item of a list.
+`record ListItem(List<Block> blocks)` — An item of a list. The indents of its paragraphs are relative to the list level's: a paragraph's `ParagraphStyle.leftIndent()` adds to the level's `NumberingLevel.leftIndent()`, and the first paragraph's `ParagraphStyle.firstLineIndent()`, where set, replaces the level's `NumberingLevel.firstLineIndent()`. The DOCX, ODT and PDF writers all lay an item out so.
 
 - `new ListItem(List<Block> blocks)` — Creates a list item with several blocks.
 - `new ListItem(Block block)` — Creates a list item with exactly one block.
@@ -1176,6 +1190,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `UPPER_ROMAN` — Uppercase Roman numerals: I, II, III.
 - `LOWER_LETTER` — Lowercase letters: a, b, c.
 - `UPPER_LETTER` — Uppercase letters: A, B, C.
+- `DECIMAL_ZERO` — Arabic numerals, below 10 with a leading zero: 01, 02, 10 (Word's decimalZero, ODT's "01, 02, 03, ...").
 
 #### ListSuffix
 
@@ -1294,14 +1309,22 @@ Examples: docs/examples.md; guide: docs/guide.md.
 `final class NumberingLevel implements Cloneable` — One level of a `NumberingDefinition`: the kind, the number format, the start value and the formatting of the number or bullet.
 
 - `new NumberingLevel()` — Creates an instance with default values.
+- `Length firstLineIndent()` — Where the first line of an item starts, the marker with it, relative to `leftIndent()`: negative hangs the marker to the left of the text (Word's hanging indent). Null (default) means −18 pt. The paragraph of an item can set its own `ParagraphStyle.firstLineIndent()`, which wins over this.
 - `ListNumberFormat format()` — Number format of a numbered level (default: `ListNumberFormat.DECIMAL`). Ignored for bullet levels.
 - `ListKind kind()` — Bullet or numbered level (default: `ListKind.NUMBER`).
+- `String label()` — The marker's text. For a numbered level a pattern in which `%1` to `%9` stand for the current numbers of levels 1 to 9, each in its own level's format: `"%1.%2"`, `"(%3)"`, `"Section %1.%2"`, `"ARTICLE %1."`. For a bullet level the bullet character. Null (default) means the level's number with a dot (`"%N."`), or the writer's own bullet. DOCX (`w:lvlText`) keeps any pattern; ODT keeps the text before and after the numbers and how many levels are shown.
+- `Length leftIndent()` — Where the text of an item at this level starts, from the left edge of the text area (Word's `w:ind` of the level, ODT's `fo:margin-left` of the level). Null (default) means 0.5 inch per level (36 pt for the first level, 72 pt for the second …). The paragraph of an item adds its own `ParagraphStyle.leftIndent()` to it.
+- `boolean legalNumbering()` — The numbers of the levels above this one in `label()` are written as Arabic numerals, whatever their own format; this level's own number keeps its format, as Word shows it (Word's legal numbering, `w:isLgl`: "Section 1.01" under "ARTICLE I", the 01 being this level's zero-padded number). False (default) uses each level's format.
 - `boolean numberBold()` — The number or the bullet is written in bold (phase AJ, AJ04); false means normal.
 - `Color numberColor()` — The color of the number or of the bullet (phase AJ, AJ04); null means the color of the text. The formats that have no list styles per list (ODT) report the value.
 - `int start()` — First number of a numbered level (default 1). Ignored for bullet levels.
-- `ListSuffix suffix()` — What follows the marker before the text: a tab (default), a space or nothing. DOCX (`w:suff`) and ODT (`text:label-followed-by`) keep it; the PDF always starts the text at the item indent.
+- `ListSuffix suffix()` — What follows the marker before the text: a tab (default), a space or nothing. DOCX (`w:suff`) and ODT (`text:label-followed-by`) keep it; the PDF starts the text after a tab at the item indent, else right after the marker.
+- `NumberingLevel withFirstLineIndent(Length value)` — Returns a copy with `firstLineIndent()` set.
 - `NumberingLevel withFormat(ListNumberFormat value)` — Returns a copy with `format()` set.
 - `NumberingLevel withKind(ListKind value)` — Returns a copy with `kind()` set.
+- `NumberingLevel withLabel(String value)` — Returns a copy with `label()` set.
+- `NumberingLevel withLeftIndent(Length value)` — Returns a copy with `leftIndent()` set.
+- `NumberingLevel withLegalNumbering(boolean value)` — Returns a copy with `legalNumbering()` set.
 - `NumberingLevel withNumberBold(boolean value)` — Returns a copy with `numberBold()` set.
 - `NumberingLevel withNumberColor(Color value)` — Returns a copy with `numberColor()` set.
 - `NumberingLevel withStart(int value)` — Returns a copy with `start()` set.
@@ -1375,10 +1398,12 @@ Examples: docs/examples.md; guide: docs/guide.md.
 
 #### PageRefField
 
-`final class PageRefField extends Inline` — Inline placeholder for a cross-reference to a bookmark (PAGEREF). In DOCX/ODT the field is written (the application resolves the page number); the PDF shows the displayed page number of the bookmark.
+`final class PageRefField extends Inline implements Cloneable` — Inline placeholder for a cross-reference to a bookmark (PAGEREF). In DOCX/ODT the field is written (the application resolves the page number); the PDF shows the displayed page number of the bookmark.
 
 - `new PageRefField(String bookmarkName)` — Creates the field.
 - `String bookmarkName()` — Name of the referenced bookmark.
+- `String result()` — The page number the source document showed (the field's cached result), kept until the application updates the field. Null: no cached result.
+- `PageRefField withResult(String value)` — Returns a copy with `result()` set.
 
 #### PageSize
 
@@ -1496,6 +1521,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `Length leftIndent()` — Left indent; `null` means "not set" and inherits.
 - `LineSpacing lineSpacing()` — Line spacing (multiple or fixed height); null means the font's default.
 - `String linkedStyleName()` — Optional name of the linked character style (DOCX `w:link`); null means none.
+- `Boolean markBold()` — Whether the paragraph mark is bold (Word's `w:pPr/w:rPr/w:b`); null means `bold()` (the paragraph's, else its style's). A list's number has the mark's formatting, as in Word: DOCX and PDF honour it; ODT has no paragraph mark.
 - `String markFontFamily()` — Font family of the paragraph mark (Word's `w:pPr/w:rPr`); null means `fontFamily()`, else the document default. DOCX and PDF honour it; ODT has no paragraph mark.
 - `Length markFontSize()` — Font size of the paragraph mark; null means `fontSize()`, else the document default.
 - `Boolean pageBreakBefore()` — Start a new page before the paragraph; `null` means "not set".
@@ -1538,6 +1564,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `ParagraphStyle withLeftIndent(Length value)` — Returns a copy with `leftIndent()` set.
 - `ParagraphStyle withLineSpacing(LineSpacing value)` — Returns a copy with `lineSpacing()` set.
 - `ParagraphStyle withLinkedStyleName(String value)` — Returns a copy with `linkedStyleName()` set.
+- `ParagraphStyle withMarkBold(Boolean value)` — Returns a copy with `markBold()` set.
 - `ParagraphStyle withMarkFontFamily(String value)` — Returns a copy with `markFontFamily()` set.
 - `ParagraphStyle withMarkFontSize(Length value)` — Returns a copy with `markFontSize()` set.
 - `ParagraphStyle withPageBreakBefore(Boolean value)` — Returns a copy with `pageBreakBefore()` set.
@@ -1588,6 +1615,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `DocumentDefaults defaults()` — The document-wide default values (default style).
 - `DocumentMetadata metadata()` — The document metadata.
 - `List<NumberingDefinition> numbering()` — The numbering definitions of the document (empty means none). A list references one by `ListBlock.numberingName()`; the writers reject a name that does not resolve.
+- `boolean odfStyleNames()` — Internal API: whether the style names are those of an ODT file (set by the ODT reader): LibreOffice's names for Word's built-in styles ("Quotations", "Footnote") then become Word's ids in DOCX; in any other document they are names of their own.
 - `List<Section> sections()` — The sections of the document (at least one).
 - `Map<Block, Integer> sourceBlockOrigins()` — Internal API: for a document read from ODT, the source `content.xml` element index of every top-level block, keyed by identity (AF12).
 - `List<CharacterStyle> sourceCharacterStyles()` — Internal API: the named character styles as they were read from the source package.
@@ -1604,6 +1632,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `PortableDocument withDefaults(DocumentDefaults value)` — Returns a copy with `defaults()` set.
 - `PortableDocument withMetadata(DocumentMetadata value)` — Returns a copy with `metadata()` set, e.g. to adjust a read document.
 - `PortableDocument withNumbering(List<NumberingDefinition> value)` — Returns a copy with `numbering()` set.
+- `PortableDocument withOdfStyleNames(boolean value)` — Returns a copy with `odfStyleNames()` set.
 - `PortableDocument withSections(Collection<Section> value)` — Returns a copy with `sections()` set.
 - `PortableDocument withSourceBlockOrigins(Map<Block, Integer> value)` — Returns a copy with `sourceBlockOrigins()` set.
 - `PortableDocument withSourceCharacterStyles(List<CharacterStyle> value)` — Returns a copy with `sourceCharacterStyles()` set.
@@ -1640,17 +1669,32 @@ Examples: docs/examples.md; guide: docs/guide.md.
 
 #### PositionedArea
 
-`final class PositionedArea extends Block implements Cloneable` — A block of fixed size in the text flow whose shapes and text boxes are placed by hand (ADR-0048): each item's `DrawingShape.offsetX()` and `DrawingShape.offsetY()` are the position of its top left corner in the area. The area takes exactly its height in the flow; the text of a text box sits at its place without an inset, and what does not fit is clipped. The other placement properties of the items (wrap, anchors, alignment) are not used. A form with a fixed grid is built from such areas, with tables that grow with the data between them.
+`final class PositionedArea extends Block implements Cloneable` — A block of fixed size in the text flow whose shapes and text boxes are placed by hand (ADR-0048): each item's `DrawingShape.offsetX()` and `DrawingShape.offsetY()` are the position of its top left corner in the area. The area takes exactly its height in the flow; the text of a text box sits at its place without an inset, and what does not fit is clipped. The other placement properties of the items (wrap, anchors, alignment) are not used. With a `wrap()` the whole area floats like a `DrawingShape`. A form with a fixed grid is built from such areas, with tables that grow with the data between them.
 
 - `new PositionedArea(Length width, Length height, Collection<DrawingShape> items)` — Creates a positioned area.
 - `static final int MAX_ITEMS` — The most items in one area.
 - `String altText()` — Alternative text for accessibility.
 - `Length height()` — The height of the area; the space it takes in the flow.
+- `HorizontalFloatAlignment horizontalAlignment()` — Aligns a floating area within `horizontalRelativeTo()`; when set, `offsetX()` is ignored.
+- `HorizontalAnchor horizontalRelativeTo()` — What `offsetX()` or `horizontalAlignment()` of a floating area counts from; the column by default.
 - `boolean isFigure()` — Internal API: false, an area is a part of the text, not a figure.
 - `List<DrawingShape> items()` — The shapes and text boxes, in drawing order.
+- `Length offsetX()` — Horizontal offset of a floating area; null means 0.
+- `Length offsetY()` — Vertical offset of a floating area; null means 0.
+- `FloatPlacement placement()` — Internal API: the position of a floating area.
 - `List<PlacedShape> shapes()` — Internal API: the items at their offsets, in drawing order.
+- `VerticalFloatAlignment verticalAlignment()` — Aligns a floating area within `verticalRelativeTo()`; when set, `offsetY()` is ignored.
+- `VerticalAnchor verticalRelativeTo()` — What `offsetY()` or `verticalAlignment()` of a floating area counts from; the paragraph by default.
 - `Length width()` — The width of the area.
 - `PositionedArea withAltText(String value)` — Returns a copy with `altText()` set.
+- `PositionedArea withHorizontalAlignment(HorizontalFloatAlignment value)` — Returns a copy with `horizontalAlignment()` set.
+- `PositionedArea withHorizontalRelativeTo(HorizontalAnchor value)` — Returns a copy with `horizontalRelativeTo()` set.
+- `PositionedArea withOffsetX(Length value)` — Returns a copy with `offsetX()` set.
+- `PositionedArea withOffsetY(Length value)` — Returns a copy with `offsetY()` set.
+- `PositionedArea withVerticalAlignment(VerticalFloatAlignment value)` — Returns a copy with `verticalAlignment()` set.
+- `PositionedArea withVerticalRelativeTo(VerticalAnchor value)` — Returns a copy with `verticalRelativeTo()` set.
+- `PositionedArea withWrap(ImageWrap value)` — Returns a copy with `wrap()` set.
+- `ImageWrap wrap()` — Wrapping of the text around a floating area; `ImageWrap.NONE` stands in the text flow.
 
 #### QrErrorCorrection
 
@@ -1743,6 +1787,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `PageMargins margins()` — Page margins.
 - `PageOrientation orientation()` — Orientation (portrait or landscape).
 - `PageBorders pageBorders()` — The border around the text area of every page of the section (phase AJ, AJ05); null means no page border. DOCX writes `w:pgBorders`, the PDF draws the border, ODT has no portable page border and reports it.
+- `ListNumberFormat pageNumberFormat()` — How the section's page numbers are shown (Word's `w:pgNumType w:fmt`): i, ii, iii for `ListNumberFormat.LOWER_ROMAN`. Null (default) means Arabic numerals.
 - `Integer pageNumberStart()` — First page number of the section; null means continuous.
 - `PageSize pageSize()` — Paper size.
 - `SectionStartType startType()` — How the section starts (the break before it); `SectionStartType.NEXT_PAGE` is the default.
@@ -1761,6 +1806,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `Section withMargins(PageMargins value)` — Returns a copy with `margins()` set.
 - `Section withOrientation(PageOrientation value)` — Returns a copy with `orientation()` set.
 - `Section withPageBorders(PageBorders value)` — Returns a copy with `pageBorders()` set.
+- `Section withPageNumberFormat(ListNumberFormat value)` — Returns a copy with `pageNumberFormat()` set.
 - `Section withPageNumberStart(Integer value)` — Returns a copy with `pageNumberStart()` set.
 - `Section withPageSize(PageSize value)` — Returns a copy with `pageSize()` set.
 - `Section withStartType(SectionStartType value)` — Returns a copy with `startType()` set.
@@ -1965,8 +2011,10 @@ Examples: docs/examples.md; guide: docs/guide.md.
 `final class TableOfContents extends Block implements Cloneable` — A table of contents (phase Z, Z04). The entries are the headings of the document up to `maxLevel()`; DOCX and ODT write a field so the application can fill in the page numbers, PDF renders the entries statically.
 
 - `new TableOfContents()` — Creates an instance with default values.
+- `List<Paragraph> entries()` — The entries as the source document showed them (the field's last result: entry text, page numbers, links to the headings). Null: a writer makes the entries from the headings.
 - `int maxLevel()` — Deepest heading level that appears (1–6; default 3).
 - `String title()` — Optional title above the entries.
+- `TableOfContents withEntries(List<Paragraph> value)` — Returns a copy with `entries()` set.
 - `TableOfContents withMaxLevel(int value)` — Returns a copy with `maxLevel()` set.
 - `TableOfContents withTitle(String value)` — Returns a copy with `title()` set.
 
@@ -2409,7 +2457,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `protected T copy()` — A shallow copy for the withers of this class and its subclasses.
 - `InvalidXmlCharacterBehavior invalidXmlCharacters()` — Behavior for characters that XML 1.0 does not allow (DOCX/ODT). Default is `InvalidXmlCharacterBehavior.REPLACE`.
 - `ResourceLimits limits()` — Configurable resource and document limits.
-- `Consumer<WriteProgress> progress()` — Optional progress receiver (phase AE, AE01); the writers report the completed sections.
+- `Consumer<WriteProgress> progress()` — Optional progress receiver (phase AE, AE01); the writers report the completed sections ("section"). The PDF writer also reports every page as it starts ("page", with the page count of the previous layout pass as total, 0 while unknown; a document with a table of contents or page count is laid out twice and counts again), and paged HTML every page it paints ("html page").
 - `boolean streamNonSeekableOutput()` — Whether a non-seekable target is written directly instead of building the output completely in memory. Benefit: no complete intermediate buffer (important for large documents). If the build aborts, already-written data can remain in the target. Default is `false`.
 - `UnsupportedContentBehavior unsupportedContent()` — Behavior for unsupported features. Default is `UnsupportedContentBehavior.WARN`.
 - `T withCollectMetrics(boolean value)` — Returns a copy with `collectMetrics()` set.

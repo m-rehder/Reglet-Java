@@ -1,16 +1,18 @@
 package com.maganati.reglet;
 
+import com.maganati.reglet.internal.FloatPlacement;
 import com.maganati.reglet.internal.PlacedShape;
 import com.maganati.reglet.internal.ShapeGroup;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * A block of fixed size in the text flow whose shapes and text boxes are placed by hand (ADR-0048): each item's
  * {@link DrawingShape#offsetX()} and {@link DrawingShape#offsetY()} are the position of its top left corner in the
  * area. The area takes exactly its height in the flow; the text of a text box sits at its place without an inset, and
  * what does not fit is clipped. The other placement properties of the items (wrap, anchors, alignment) are not used.
- * A form with a fixed grid is built from such areas, with tables that grow with the data between them.
+ * With a {@link #wrap()} the whole area floats like a {@link DrawingShape}. A form with a fixed grid is built from such areas, with tables that grow with the data between them.
  */
 public final class PositionedArea extends Block implements ShapeGroup, Cloneable {
     /** The most items in one area. */
@@ -21,6 +23,13 @@ public final class PositionedArea extends Block implements ShapeGroup, Cloneable
     private final List<DrawingShape> items;
     private String altText;
     private List<PlacedShape> shapes;
+    private ImageWrap wrap = ImageWrap.NONE;
+    private HorizontalAnchor horizontalRelativeTo = HorizontalAnchor.COLUMN;
+    private VerticalAnchor verticalRelativeTo = VerticalAnchor.PARAGRAPH;
+    private HorizontalFloatAlignment horizontalAlignment;
+    private VerticalFloatAlignment verticalAlignment;
+    private Length offsetX;
+    private Length offsetY;
 
     /**
      * Creates a positioned area.
@@ -99,6 +108,100 @@ public final class PositionedArea extends Block implements ShapeGroup, Cloneable
     @Override
     public boolean isFigure() {
         return false;
+    }
+
+    /** Wrapping of the text around a floating area; {@link ImageWrap#NONE} stands in the text flow. */
+    @Override
+    public ImageWrap wrap() {
+        return wrap;
+    }
+
+    /** Returns a copy with {@link #wrap()} set. */
+    public PositionedArea withWrap(ImageWrap value) {
+        Objects.requireNonNull(value, "wrap");
+        PositionedArea copy = copy();
+        copy.wrap = value;
+        return copy;
+    }
+
+    /** What {@link #offsetX()} or {@link #horizontalAlignment()} of a floating area counts from; the column by default. */
+    public HorizontalAnchor horizontalRelativeTo() {
+        return horizontalRelativeTo;
+    }
+
+    /** Returns a copy with {@link #horizontalRelativeTo()} set. */
+    public PositionedArea withHorizontalRelativeTo(HorizontalAnchor value) {
+        Objects.requireNonNull(value, "horizontalRelativeTo");
+        PositionedArea copy = copy();
+        copy.horizontalRelativeTo = value;
+        return copy;
+    }
+
+    /** What {@link #offsetY()} or {@link #verticalAlignment()} of a floating area counts from; the paragraph by default. */
+    public VerticalAnchor verticalRelativeTo() {
+        return verticalRelativeTo;
+    }
+
+    /** Returns a copy with {@link #verticalRelativeTo()} set. */
+    public PositionedArea withVerticalRelativeTo(VerticalAnchor value) {
+        Objects.requireNonNull(value, "verticalRelativeTo");
+        PositionedArea copy = copy();
+        copy.verticalRelativeTo = value;
+        return copy;
+    }
+
+    /** Aligns a floating area within {@link #horizontalRelativeTo()}; when set, {@link #offsetX()} is ignored. */
+    public HorizontalFloatAlignment horizontalAlignment() {
+        return horizontalAlignment;
+    }
+
+    /** Returns a copy with {@link #horizontalAlignment()} set. */
+    public PositionedArea withHorizontalAlignment(HorizontalFloatAlignment value) {
+        PositionedArea copy = copy();
+        copy.horizontalAlignment = value;
+        return copy;
+    }
+
+    /** Aligns a floating area within {@link #verticalRelativeTo()}; when set, {@link #offsetY()} is ignored. */
+    public VerticalFloatAlignment verticalAlignment() {
+        return verticalAlignment;
+    }
+
+    /** Returns a copy with {@link #verticalAlignment()} set. */
+    public PositionedArea withVerticalAlignment(VerticalFloatAlignment value) {
+        PositionedArea copy = copy();
+        copy.verticalAlignment = value;
+        return copy;
+    }
+
+    /** Horizontal offset of a floating area; null means 0. */
+    public Length offsetX() {
+        return offsetX;
+    }
+
+    /** Returns a copy with {@link #offsetX()} set. */
+    public PositionedArea withOffsetX(Length value) {
+        PositionedArea copy = copy();
+        copy.offsetX = value;
+        return copy;
+    }
+
+    /** Vertical offset of a floating area; null means 0. */
+    public Length offsetY() {
+        return offsetY;
+    }
+
+    /** Returns a copy with {@link #offsetY()} set. */
+    public PositionedArea withOffsetY(Length value) {
+        PositionedArea copy = copy();
+        copy.offsetY = value;
+        return copy;
+    }
+
+    /** Internal API: the position of a floating area. */
+    @Override
+    public FloatPlacement placement() {
+        return new FloatPlacement(horizontalRelativeTo, verticalRelativeTo, horizontalAlignment, verticalAlignment, offsetX, offsetY);
     }
 
     private PositionedArea copy() {

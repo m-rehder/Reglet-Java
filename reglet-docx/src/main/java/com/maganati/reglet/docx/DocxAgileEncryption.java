@@ -2,6 +2,7 @@ package com.maganati.reglet.docx;
 
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.internal.Cancellation;
+import com.maganati.reglet.internal.CompoundFile;
 import com.maganati.reglet.internal.ReaderGuard;
 import com.maganati.reglet.internal.xml.XAttribute;
 import com.maganati.reglet.internal.xml.XDocument;

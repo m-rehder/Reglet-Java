@@ -90,16 +90,13 @@ public final class EmbeddedObject extends Block implements Cloneable {
         return copy;
     }
 
-    /** The preview picture (PNG or JPEG), or null. */
+    /** The preview picture (PNG, JPEG, or SVG as the readers make of an EMF or WMF preview), or null. ODT writes an SVG preview as it is, DOCX as a placeholder. */
     public ImageBlock preview() {
         return preview;
     }
 
     /** Returns a copy with {@link #preview()} set. */
     public EmbeddedObject withPreview(ImageBlock value) {
-        if (value != null && value.mediaType() == ImageMediaType.SVG) {
-            throw new IllegalArgumentException("The preview of an embedded object must be a PNG or JPEG.");
-        }
         EmbeddedObject copy = copy();
         copy.preview = value;
         return copy;

@@ -1,6 +1,7 @@
 package com.maganati.reglet.docx;
 
 import com.maganati.reglet.*;
+import com.maganati.reglet.internal.BlockCollector;
 import com.maganati.reglet.internal.*;
 import com.maganati.reglet.internal.xml.*;
 import java.io.IOException;
@@ -3495,84 +3496,4 @@ public final class DocxDocumentReader implements DocumentFormatReader {
     private record SectionProps(PageSize pageSize, PageMargins margins, PageOrientation orientation, String headerReference, String footerReference,
             String firstHeaderReference, String firstFooterReference, String evenHeaderReference, String evenFooterReference, Integer textColumns,
             SectionStartType startType, PageBorders pageBorders, Length headerDistance, Length footerDistance) {}
-
-    /**
-     * Collects blocks and combines consecutive list items of the same numbering into one list. The level of an item
-     * ({@code w:ilvl}) opens a nested list inside the item of the level above.
-     */
-    private static final class BlockCollector {
-        private final List<Block> blocks = new ArrayList<>();
-
-        /** The open lists by nesting position. */
-        private final List<OpenList> open = new ArrayList<>();
-
-        /** An open list: its items, its nesting position and its level in the numbering. */
-        private record OpenList(NumberingDefinition definition, int level, int sourceLevel, List<List<Block>> items) {}
-
-        void add(Block block) {
-            closeLevels(0);
-            blocks.add(block);
-        }
-
-        /**
-         * Adds a list item. The level is the depth of the item inside the numbering; the items of a deeper level become a
-         * nested list inside the last item of the level above.
-         */
-        void addListItem(NumberingDefinition definition, int level, ListItem item) {
-            // A level deeper than the open ones has no parent: it becomes the next level.
-            int target = Math.min(level, open.size());
-
-            // The levels below the item end here.
-            closeLevels(target + 1);
-
-            if (open.size() > target && open.get(target).definition().name().equals(definition.name())) {
-                open.get(target).items().add(new ArrayList<>(item.blocks()));
-                return;
-            }
-
-            // A different numbering at the level: the list of the level ends here.
-            closeLevels(target);
-
-            OpenList list = new OpenList(definition, target, level, new ArrayList<>());
-            list.items().add(new ArrayList<>(item.blocks()));
-            open.add(list);
-        }
-
-        List<Block> toList() {
-            closeLevels(0);
-            return blocks;
-        }
-
-        /**
-         * Closes the levels from the given one on: their lists become nested lists inside the last item of the level
-         * above, the outermost one a block of its own.
-         */
-        private void closeLevels(int from) {
-            while (open.size() > from) {
-                OpenList list = open.remove(open.size() - 1);
-
-                List<ListItem> items = new ArrayList<>();
-                for (List<Block> item : list.items()) {
-                    items.add(new ListItem(item));
-                }
-                // w:ilvl selects the level; keep it as the minimum nesting depth.
-                ListBlock block = new ListBlock(list.definition().name(), items)
-                        .withNestingLevel(Math.clamp(list.sourceLevel() + 1, 1, ListBlock.MAX_NESTING_LEVEL));
-
-                if (list.level() == 0 || open.isEmpty()) {
-                    blocks.add(block);
-                    continue;
-                }
-
-                // The nested list belongs to the last item of the list above.
-                OpenList parent = open.get(open.size() - 1);
-                if (parent.items().isEmpty()) {
-                    blocks.add(block);
-                    continue;
-                }
-
-                parent.items().get(parent.items().size() - 1).add(block);
-            }
-        }
-    }
 }
