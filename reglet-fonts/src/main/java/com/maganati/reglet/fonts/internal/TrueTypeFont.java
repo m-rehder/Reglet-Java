@@ -400,6 +400,38 @@ public final class TrueTypeFont {
      * otherwise take that many copies of it.
      */
     public static byte[] extractMember(byte[] data, int offset) {
+        int[][] records = memberRecords(data, offset);
+        int directory = 12 + (records.length * 16);
+        int size = directory;
+        for (int[] record : records) {
+            size += (record[2] + 3) & ~3;
+        }
+
+        byte[] result = new byte[size];
+        System.arraycopy(data, offset, result, 0, 12);
+        int position = directory;
+        for (int table = 0; table < records.length; table++) {
+            int record = records[table][0];
+            int tableOffset = records[table][1];
+            int length = records[table][2];
+            int target = 12 + (table * 16);
+            System.arraycopy(data, record, result, target, 8);
+            writeU32(result, target + 8, position);
+            writeU32(result, target + 12, length);
+            System.arraycopy(data, tableOffset, result, position, length);
+            position += (length + 3) & ~3;
+        }
+
+        return result;
+    }
+
+    /** Fails as {@link #extractMember} would, without the copy. */
+    public static void checkMember(byte[] data, int offset) {
+        memberRecords(data, offset);
+    }
+
+    /** The tables of one font of a collection: where the record, the table and its length are. */
+    private static int[][] memberRecords(byte[] data, int offset) {
         int numTables = readU16(data, offset + 4);
         int directory = 12 + (numTables * 16);
         if (offset + (long) directory > data.length) {
@@ -423,22 +455,7 @@ public final class TrueTypeFont {
             }
         }
 
-        byte[] result = new byte[(int) size];
-        System.arraycopy(data, offset, result, 0, 12);
-        int position = directory;
-        for (int table = 0; table < numTables; table++) {
-            int record = records[table][0];
-            int tableOffset = records[table][1];
-            int length = records[table][2];
-            int target = 12 + (table * 16);
-            System.arraycopy(data, record, result, target, 8);
-            writeU32(result, target + 8, position);
-            writeU32(result, target + 12, length);
-            System.arraycopy(data, tableOffset, result, position, length);
-            position += (length + 3) & ~3;
-        }
-
-        return result;
+        return records;
     }
 
     private static Table require(Map<String, Table> tables, String tag) {

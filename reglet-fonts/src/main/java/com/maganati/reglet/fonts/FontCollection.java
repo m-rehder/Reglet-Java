@@ -2,8 +2,6 @@ package com.maganati.reglet.fonts;
 
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.FontException;
-import com.maganati.reglet.UnsupportedFeatureException;
-import com.maganati.reglet.fonts.internal.TrueTypeFont;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -108,14 +106,16 @@ public final class FontCollection {
             throw new FontException("The font files could not be read.", readError[0]);
         }
 
-        return choose(faces);
+        // The data of the chosen ones is read now: the directory may be gone later.
+        return choose(faces, true);
     }
 
     /**
      * Loads the installed TrueType fonts from the standard font directories of the platform. Files that are not
      * TrueType outlines or are corrupted are skipped; directories that cannot be read are ignored. When several fonts
      * claim the same family and style, the one whose weight is closest to 400 (700 for bold) wins, then the one with a
-     * plain style name (Regular, Bold, Italic, …), then the first in file order.
+     * plain style name (Regular, Bold, Italic, …), then the first in file order. A font's data is read when it is first
+     * needed and may be dropped when memory runs short; a font removed meanwhile then gives a {@link FontException}.
      */
     public static FontCollection fromSystem() {
         return fromDirectories(systemFontDirectories());
@@ -145,33 +145,23 @@ public final class FontCollection {
             faces.addAll(loadUsable(files, new Exception[1]));
         }
 
-        return choose(faces);
+        return choose(faces, false);
     }
 
     /**
-     * The fonts of the files that can be used; CFF outlines, broken files and unreadable files are skipped. The first
-     * read error (not a broken font) lands in {@code readError[0]}.
+     * The fonts of the files that can be used, without their data; CFF outlines, broken files and unreadable files are
+     * skipped. The first read error (not a broken font) lands in {@code readError[0]}.
      */
     private static List<FontFace> loadUsable(List<Path> files, Exception[] readError) {
         List<FontFace> faces = new ArrayList<>();
         for (Path file : files) {
-            List<byte[]> members;
             try {
-                members = TrueTypeFont.collectionMembers(Files.readAllBytes(file));
+                faces.addAll(FontFace.scan(file));
             } catch (FontException exception) {
                 continue;
             } catch (IOException | SecurityException exception) {
                 if (readError[0] == null) {
                     readError[0] = exception;
-                }
-                continue;
-            }
-
-            for (byte[] member : members) {
-                try {
-                    faces.add(FontFace.load(member));
-                } catch (FontException | UnsupportedFeatureException | DocumentValidationException exception) {
-                    // One unusable font of a collection is skipped, the others stay.
                 }
             }
         }
@@ -187,7 +177,7 @@ public final class FontCollection {
      * style name, then the first. A family's Light, Condensed and Regular all claim "normal"; the first was taken
      * before, so Chalkboard SE came out as Light.
      */
-    private static FontCollection choose(List<FontFace> faces) {
+    private static FontCollection choose(List<FontFace> faces, boolean load) {
         Map<String, Integer> best = new HashMap<>();
         for (int i = 0; i < faces.size(); i++) {
             FontFace face = faces.get(i);
@@ -197,7 +187,7 @@ public final class FontCollection {
 
         FontCollection collection = EMPTY;
         for (int i : new TreeSet<>(best.values())) {
-            collection = collection.add(faces.get(i));
+            collection = collection.add(load ? faces.get(i).loaded() : faces.get(i));
         }
 
         return collection;

@@ -202,6 +202,25 @@ class FontsTest {
     }
 
     @Test
+    void installedFontsAreReadWhenNeeded(@TempDir Path directory) throws Exception {
+        Path single = Files.write(directory.resolve("one.ttf"), font("One"));
+        Path several = Files.write(directory.resolve("more.ttc"), collection(font("Two"), bold("Three")));
+        FontCollection installed = FontCollection.fromDirectories(List.of(directory.toString()));
+        FontCollection loaded = FontCollection.fromDirectory(directory);
+
+        // Keeping the data of every installed font filled the heap: the data is the file's, or the one font's of a collection.
+        FontFace three = installed.faces("Three").getFirst();
+        assertTrue(three.isBold() && three.supports('A'));
+        assertArrayEquals(FontFace.loadFile(several, "Three").data(), three.data());
+        assertArrayEquals(Files.readAllBytes(single), installed.faces("One").getFirst().data());
+
+        // A directory given by the caller may go after loading; an installed font that went is an error of its own.
+        Files.delete(several);
+        assertEquals("Two", FontFace.load(loaded.faces("Two").getFirst().data()).familyName());
+        assertThrows(FontException.class, () -> installed.faces("Two").getFirst().data());
+    }
+
+    @Test
     void collectionFontsLoadByFamily(@TempDir Path directory) throws Exception {
         byte[] ttc = collection(font("LatinSans"), font("LatinSans UI"), font("KanjiSans"));
         assertEquals(List.of("LatinSans", "LatinSans UI", "KanjiSans"),
