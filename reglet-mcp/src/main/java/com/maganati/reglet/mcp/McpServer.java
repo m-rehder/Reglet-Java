@@ -37,12 +37,12 @@ public final class McpServer {
                 schema(required("output_path", string("The file to write, ending in .docx, .xml, .odt, .pdf, .html, .md, .txt or .rtf.")), required("markdown", string("The content as Markdown.")),
                         optional("title", string("The document title (metadata)."), null), optional("overwrite", bool("Replace the file if it exists."), false)),
                 a -> documents.createDocument(a.string("output_path"), a.string("markdown"), a.string("title"), a.bool("overwrite")));
-        add("convert_document", "Converts a document between DOCX, Word XML (.xml), ODT, PDF, HTML, Markdown, plain text and RTF; the formats come from the file extensions. Reading keeps the content (text, formatting, tables, lists, pictures), not every layout detail.", false,
-                schema(required("input_path", string("The file to read (.docx, .xml, .odt, .pdf, .html, .md, .txt or .rtf).")), required("output_path", string("The file to write (.docx, .xml, .odt, .pdf, .html, .md, .txt or .rtf).")),
+        add("convert_document", "Converts a document between DOCX, Word XML (.xml), ODT, PDF, HTML, Markdown, plain text and RTF (and reads Word 97–2003 .doc); the formats come from the file extensions. Reading keeps the content (text, formatting, tables, lists, pictures), not every layout detail.", false,
+                schema(required("input_path", string("The file to read (.docx, .xml, .odt, .pdf, .html, .md, .txt, .rtf or .doc).")), required("output_path", string("The file to write (.docx, .xml, .odt, .pdf, .html, .md, .txt or .rtf).")),
                         optional("overwrite", bool("Replace the output file if it exists."), false)),
                 a -> documents.convertDocument(a.string("input_path"), a.string("output_path"), a.bool("overwrite")));
-        add("read_document", "Reads a DOCX, ODT, PDF, HTML, Markdown, text or RTF file and returns its content as Markdown-like text: headings, paragraphs, lists and tables.", true,
-                schema(required("path", string("The file to read (.docx, .xml, .odt, .pdf, .html, .md, .txt or .rtf).")),
+        add("read_document", "Reads a DOCX, ODT, PDF, HTML, Markdown, text, RTF or DOC file and returns its content as Markdown-like text: headings, paragraphs, lists and tables.", true,
+                schema(required("path", string("The file to read (.docx, .xml, .odt, .pdf, .html, .md, .txt, .rtf or .doc).")),
                         optional("max_characters", integer("The most characters to return (default 20000)."), (long) DocumentTools.DEFAULT_MAX_CHARACTERS)),
                 a -> documents.readDocument(a.string("path"), a.integer("max_characters", DocumentTools.DEFAULT_MAX_CHARACTERS)));
         add("fill_template", "Fills the {{Name}} placeholders of a DOCX or ODT template with text and writes the result in the same format; styles and layout of the template stay.", false,

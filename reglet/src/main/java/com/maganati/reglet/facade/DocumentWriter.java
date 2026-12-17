@@ -3,6 +3,7 @@ package com.maganati.reglet.facade;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.DocumentWriteException;
 import com.maganati.reglet.PortableDocument;
+import com.maganati.reglet.UnsupportedFeatureException;
 import com.maganati.reglet.WriteOptions;
 import com.maganati.reglet.WriteResult;
 import com.maganati.reglet.docx.DocxDocumentWriter;
@@ -116,12 +117,16 @@ public final class DocumentWriter {
             case MARKDOWN -> new MarkdownDocumentWriter().write(document, output, (MarkdownWriteOptions) options);
             case TEXT -> new TextDocumentWriter().write(document, output, (TextWriteOptions) options);
             case RTF -> new RtfDocumentWriter().write(document, output, (RtfWriteOptions) options);
+            case DOC -> throw readOnly();
         };
     }
 
     private static void validateOptions(DocumentFormat format, WriteOptions<?> options) {
         if (format == null) {
             throw new IllegalArgumentException("Unknown output format.");
+        }
+        if (format == DocumentFormat.DOC) {
+            throw readOnly();
         }
         boolean mismatch = options != null && switch (format) {
             case DOCX, FLAT_OPC -> !(options instanceof DocxWriteOptions);
@@ -131,12 +136,17 @@ public final class DocumentWriter {
             case MARKDOWN -> !(options instanceof MarkdownWriteOptions);
             case TEXT -> !(options instanceof TextWriteOptions);
             case RTF -> !(options instanceof RtfWriteOptions);
+            case DOC -> true;
         };
         if (mismatch) {
             throw new DocumentValidationException("The options do not match the format " + NAMES[format.ordinal()] + ".", "options");
         }
     }
 
+    private static UnsupportedFeatureException readOnly() {
+        return new UnsupportedFeatureException("DOC is read only (ADR-0053); write DOCX instead.");
+    }
+
     /** The .NET names of the formats, for messages. */
-    static final String[] NAMES = {"Docx", "Odt", "Pdf", "Html", "Markdown", "Text", "FlatOpc", "Rtf"};
+    static final String[] NAMES = {"Docx", "Odt", "Pdf", "Html", "Markdown", "Text", "FlatOpc", "Rtf", "Doc"};
 }

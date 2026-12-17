@@ -89,6 +89,7 @@ Deliberate differences from C#: an undefined enum value (`(Kind)99`) becomes `nu
 | FontChecks, EastAsianFontChecks | reglet-fonts: FontsTest; the PDF, DOCX and ODT cases: FontsInPdfTest |
 | MarkdownChecks | reglet-markdown: MarkdownTest |
 | RtfChecks, RtfReadChecks | reglet-rtf: RtfTest (without the parts that run LibreOffice and TextEdit) |
+| DocChecks | reglet-doc: DocTest; the facade: reglet DocumentWriterTest |
 | ListIndentChecks, ContentsTemplateChecks | ListIndentTest |
 | ListLabelChecks | ListLabelTest |
 | TocCopyChecks | TocCopyTest |

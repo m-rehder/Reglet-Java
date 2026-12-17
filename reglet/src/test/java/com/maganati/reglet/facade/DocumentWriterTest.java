@@ -66,12 +66,14 @@ class DocumentWriterTest {
         assertEquals(DocumentFormat.MARKDOWN, DocumentWriter.formatFromPath("b.MARKDOWN"));
         assertEquals(DocumentFormat.TEXT, DocumentWriter.formatFromPath("c.txt"));
         assertEquals(DocumentFormat.RTF, DocumentWriter.formatFromPath("d.rtf"));
+        assertEquals(DocumentFormat.DOC, DocumentWriter.formatFromPath("e.doc"));
+        assertThrows(UnsupportedFeatureException.class, () -> DocumentWriter.write(PortableDocument.create().paragraph("x").build(), new ByteArrayOutputStream(), DocumentFormat.DOC));
         assertEquals(DocumentFormat.FLAT_OPC, DocumentWriter.formatFromPath("a.xml"));
         assertThrows(UnsupportedOperationException.class, () -> DocumentWriter.formatFromPath("a.wpd"));
         assertThrows(UnsupportedFeatureException.class, () -> DocumentWriter.formatFromPath("report"));
         assertThrows(UnsupportedFeatureException.class, () -> DocumentWriter.formatFromPath("dir.docx/report"));
         UnsupportedFeatureException unknown = assertThrows(UnsupportedFeatureException.class, () -> DocumentWriter.formatFromPath("report.WPD"));
-        assertEquals("Unknown file extension '.wpd'. Allowed are .docx, .odt, .pdf, .html, .md, .txt, .xml and .rtf.", unknown.getMessage());
+        assertEquals("Unknown file extension '.wpd'. Allowed are .docx, .odt, .pdf, .html, .md, .txt, .xml, .rtf and .doc (read only).", unknown.getMessage());
 
         Path existing = directory.resolve("existing.docx");
         Files.writeString(existing, "Original");

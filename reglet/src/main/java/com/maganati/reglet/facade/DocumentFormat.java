@@ -21,7 +21,9 @@ public enum DocumentFormat {
     /** Flat OPC: a DOCX package as one XML file, Word's "Word XML Document" ({@code .xml}, ADR-0053). */
     FLAT_OPC,
     /** Rich Text Format ({@code .rtf}; ADR-0053). */
-    RTF;
+    RTF,
+    /** Word 97–2003 ({@code .doc}); read only (ADR-0053). */
+    DOC;
 
     /** Determines the format from a file extension (normalized); shared by reader and writer. */
     static DocumentFormat fromPath(String path) {
@@ -34,7 +36,7 @@ public enum DocumentFormat {
         int dot = path.lastIndexOf('.');
         String extension = dot > slash && dot < path.length() - 1 ? path.substring(dot).toLowerCase(Locale.ROOT) : "";
         if (extension.isEmpty()) {
-            throw new UnsupportedFeatureException("The file has no extension. Allowed are .docx, .odt, .pdf, .html, .md, .txt, .xml and .rtf.");
+            throw new UnsupportedFeatureException("The file has no extension. Allowed are .docx, .odt, .pdf, .html, .md, .txt, .xml, .rtf and .doc (read only).");
         }
         return switch (extension) {
             case ".docx" -> DOCX;
@@ -44,8 +46,9 @@ public enum DocumentFormat {
             case ".md", ".markdown" -> MARKDOWN;
             case ".txt" -> TEXT;
             case ".rtf" -> RTF;
+            case ".doc" -> DOC;
             case ".xml" -> FLAT_OPC;
-            default -> throw new UnsupportedFeatureException("Unknown file extension '" + extension + "'. Allowed are .docx, .odt, .pdf, .html, .md, .txt, .xml and .rtf.");
+            default -> throw new UnsupportedFeatureException("Unknown file extension '" + extension + "'. Allowed are .docx, .odt, .pdf, .html, .md, .txt, .xml, .rtf and .doc (read only).");
         };
     }
 }

@@ -188,7 +188,11 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   substitute), and .NET knows more code pages (EBCDIC, ISCII), which are reported here and read as Windows-1252.
   Found in .NET on the way: a tracked change in a note, header or footer of a DOCX got the id of one in the text, so text after the
   note lost its mark in RTF (fixed there; Java was right). With it the checks that write RTF (`reglet-compat/README.md`)
-- [ ] New packages one by one: DOC, Imaging (PNG, XPS), CSS
+- [x] DOC: `reglet-doc` (reader), `DocumentFormat.DOC` (read only), the MCP tools. It hands its RTF to the public RTF reader, so no
+  internals are opened. 481 DOC files of the corpus (the refused ones included) as RTF, DOCX and HTML and 2,000 damaged copies of
+  them as RTF and text: the same but for the PNG compression and, in 10 damaged copies, the refusal: nine have another message, one
+  .NET reads because the offset of a mini sector overflows there
+- [ ] New packages one by one: Imaging (PNG, XPS), CSS
 - [ ] At the end: guide, feature matrix and `llms.txt` for the new formats and options
 
 In Java: `ImageConversion.ForReading`/`Decode` → `internal.ImageReading`, `ReaderGuard.Warn` → `internal.WarningList.addOnce` (the

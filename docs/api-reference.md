@@ -28,10 +28,11 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `TEXT` — Plain text (`.txt`; ADR-0053).
 - `FLAT_OPC` — Flat OPC: a DOCX package as one XML file, Word's "Word XML Document" (`.xml`, ADR-0053).
 - `RTF` — Rich Text Format (`.rtf`; ADR-0053).
+- `DOC` — Word 97–2003 (`.doc`); read only (ADR-0053).
 
 #### DocumentReader
 
-`final class DocumentReader` — Entry point of the library: reads a DOCX, ODT, PDF, HTML, Markdown, text or RTF file into an immutable `PortableDocument` content model. The format is recognized from the extension of a path, or specified explicitly for a stream. Layout is not preserved. Interrupting the thread cancels the read.
+`final class DocumentReader` — Entry point of the library: reads a DOCX, ODT, PDF, HTML, Markdown, text, RTF or DOC file into an immutable `PortableDocument` content model. The format is recognized from the extension of a path, or specified explicitly for a stream. Layout is not preserved. Interrupting the thread cancels the read.
 
 - `static DocumentFormat formatFromPath(String path)` — Determines the source format from a file extension (normalized).
 - `static ReadResult read(InputStream input, DocumentFormat format) throws IOException` — Reads a stream in the specified format into the content model; the stream is not closed.
@@ -2784,6 +2785,17 @@ Examples: docs/examples.md; guide: docs/guide.md.
 
 - `new RtfWriteOptions()` — Creates options with default values.
 - `static final RtfWriteOptions DEFAULT` — The default options.
+
+## reglet-doc
+
+### com.maganati.reglet.doc
+
+#### DocDocumentReader
+
+`final class DocDocumentReader implements DocumentFormatReader` — Reads Word 97–2003 binary documents (`.doc`, MS-DOC) into a `com.maganati.reglet.PortableDocument` (ADR-0053 phase 9): text with its character and paragraph formatting, styles and headings, lists, tables with merged and nested cells, pictures, links and other fields with their result, bookmarks, footnotes and endnotes, comments, tracked changes, headers, footers and sections, and the document properties. The file is translated into the RTF Word would write for it and read as RTF. Encrypted documents and Word 6.0/95 files are refused; what the model cannot hold is reported.
+
+- `new DocDocumentReader()` — Creates the reader.
+- `ReadResult read(InputStream input) throws IOException`
 
 ## reglet-pdf
 

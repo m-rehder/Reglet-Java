@@ -2,7 +2,9 @@ package com.maganati.reglet.facade;
 
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.ReadResult;
+import com.maganati.reglet.doc.DocDocumentReader;
 import com.maganati.reglet.docx.DocxDocumentReader;
+import com.maganati.reglet.doc.DocDocumentReader;
 import com.maganati.reglet.docx.DocxReadOptions;
 import com.maganati.reglet.html.HtmlDocumentReader;
 import com.maganati.reglet.internal.Cancellation;
@@ -21,7 +23,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Entry point of the library: reads a DOCX, ODT, PDF, HTML, Markdown, text or RTF file into an immutable {@link PortableDocument} content model.
+ * Entry point of the library: reads a DOCX, ODT, PDF, HTML, Markdown, text, RTF or DOC file into an immutable {@link PortableDocument} content model.
  * The format is recognized from the extension of a path, or specified explicitly for a stream. Layout is not preserved.
  * Interrupting the thread cancels the read.
  */
@@ -58,7 +60,7 @@ public final class DocumentReader {
             case DOCX, FLAT_OPC -> new DocxDocumentReader().read(input, DocxReadOptions.DEFAULT.withPassword(password));
             case ODT -> new OdtDocumentReader().read(input, OdtReadOptions.DEFAULT.withPassword(password));
             case PDF -> new PdfDocumentReader().read(input, PdfReadOptions.DEFAULT.withPassword(password));
-            case HTML, MARKDOWN, TEXT, RTF -> dispatch(input, format);
+            case HTML, MARKDOWN, TEXT, RTF, DOC -> dispatch(input, format);
         };
     }
 
@@ -90,6 +92,7 @@ public final class DocumentReader {
             case MARKDOWN -> new MarkdownDocumentReader().read(input);
             case TEXT -> new TextDocumentReader().read(input);
             case RTF -> new RtfDocumentReader().read(input);
+            case DOC -> new DocDocumentReader().read(input);
         };
     }
 }
