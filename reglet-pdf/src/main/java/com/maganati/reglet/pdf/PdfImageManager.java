@@ -2,6 +2,7 @@ package com.maganati.reglet.pdf;
 
 import java.nio.charset.StandardCharsets;
 import com.maganati.reglet.ImageBlock;
+import com.maganati.reglet.ImageException;
 import com.maganati.reglet.ImageMediaType;
 import com.maganati.reglet.ResourceLimits;
 import com.maganati.reglet.UnsupportedFeatureException;
@@ -9,24 +10,30 @@ import com.maganati.reglet.internal.ImageGuard;
 import com.maganati.reglet.internal.ImageLayout;
 import com.maganati.reglet.internal.ImageMetadata;
 import com.maganati.reglet.internal.ImageMetadataReader;
+import com.maganati.reglet.internal.UnsupportedFeatureHandler;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-/** Embeds images as XObjects: JPEG directly via DCTDecode, PNG decoded (with a soft mask for transparency). */
+/**
+ * Embeds images as XObjects: JPEG directly via DCTDecode, PNG decoded (with a soft mask for transparency); the place of a PNG
+ * with damaged data stays empty (reported).
+ */
 final class PdfImageManager {
     private final PdfFileWriter file;
     private final PdfResourceManager resources;
     private final ResourceLimits limits;
+    private final UnsupportedFeatureHandler handler;
     private final boolean pdfA;
     // shortcut: C# keys by record value equality, here by instance; equal but distinct ImageBlocks are embedded twice.
     private final Map<ImageBlock, PdfImageHandle> images = new IdentityHashMap<>();
 
-    PdfImageManager(PdfFileWriter file, PdfResourceManager resources, ResourceLimits limits, boolean pdfA) {
+    PdfImageManager(PdfFileWriter file, PdfResourceManager resources, ResourceLimits limits, UnsupportedFeatureHandler handler, boolean pdfA) {
         this.pdfA = pdfA;
         this.file = Objects.requireNonNull(file, "file");
         this.resources = Objects.requireNonNull(resources, "resources");
         this.limits = Objects.requireNonNull(limits, "limits");
+        this.handler = Objects.requireNonNull(handler, "handler");
     }
 
     PdfImageHandle image(ImageBlock image) {
@@ -89,7 +96,15 @@ final class PdfImageManager {
     }
 
     private void writePng(int objectNumber, byte[] data) {
-        PdfImageData decoded = PdfPngDecoder.decode(data);
+        PdfImageData decoded;
+        try {
+            decoded = PdfPngDecoder.decode(data);
+        } catch (ImageException exception) {
+            // One damaged picture does not cost the document: an empty form XObject keeps its place and alternative text.
+            handler.reportOnce("PDF: a damaged PNG image is left out (" + exception.getMessage() + ")");
+            file.writeStreamObject(objectNumber, new byte[0], "/Type /XObject /Subtype /Form /BBox [0 0 1 1]");
+            return;
+        }
         byte[] compressed = PdfStreamCompressor.compress(decoded.samples());
         // Transparency becomes a soft mask (ISO 32000-1, 11.6.5.3), so a logo keeps the background it is placed on.
         String softMask = "";

@@ -240,7 +240,7 @@ final class PdfDocumentBuilder {
             file.enableEncryption(security, encryptObject);
         }
         PdfResourceManager resources = new PdfResourceManager();
-        PdfImageManager images = new PdfImageManager(file, resources, options.limits(), options.pdfA() != PdfAConformance.NONE);
+        PdfImageManager images = new PdfImageManager(file, resources, options.limits(), handler, options.pdfA() != PdfAConformance.NONE);
         // watermark transparency (S04) as a graphics state (ca/CA).
         String watermarkExtGState = null;
         if (options.pageTemplate() != null && options.pageTemplate().watermark() != null) {

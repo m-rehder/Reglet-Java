@@ -27,7 +27,6 @@ import com.maganati.reglet.Field;
 import com.maganati.reglet.HeaderFooter;
 import com.maganati.reglet.Heading;
 import com.maganati.reglet.ImageBlock;
-import com.maganati.reglet.ImageException;
 import com.maganati.reglet.ImageMediaType;
 import com.maganati.reglet.IndexEntry;
 import com.maganati.reglet.Inline;
@@ -50,6 +49,9 @@ import com.maganati.reglet.TableBlock;
 import com.maganati.reglet.TableCell;
 import com.maganati.reglet.TableRow;
 import com.maganati.reglet.TextRun;
+import com.maganati.reglet.UnsupportedContentBehavior;
+import com.maganati.reglet.UnsupportedFeatureException;
+import com.maganati.reglet.WriteResult;
 import com.maganati.reglet.docx.DocxSignatureReader;
 import com.maganati.reglet.docx.DocxWriteOptions;
 import com.maganati.reglet.facade.DocumentFormat;
@@ -566,8 +568,16 @@ class MalformedInputTest {
         chunk(png, "IDAT", Base64.getDecoder().decode(
                 "eD9jYOcTlVHWMrSwd/MNiU7KLCiva+2ZPGvhivXb9h45fenmg+fvvv5h5hKUkFfTNbF28gwIj0vNKa5q7OifNnfJ6k07Dxw/d/XO41cff/xn4xWRVtI0MLdz9QmOSszIL6tt6Z40c8HydVv3HD518cZRZ2+//GbiFBCXU9UxtnL08A+LTckuqmxo75s6Z/GqjTv2Hzt75fajlx++/2PlEZZS1NA3s3XxDopMSM8rrWnumjhj/rK1W3YfOnnh+r2nbz7/YuTgF5NV0TaydHD3C41JziqsqG/rnTJ70coN2/cdPXP51sMX77/9ZeEWklRQ2zO1cfYKjIhPyy2pbuqcMH3e0jWbdx08cf7a3SevP/1kIMH/AF2akl8="));
         chunk(png, "IEND", new byte[0]);
-        assertThrows(ImageException.class, () -> write(new PortableDocument(new DocumentMetadata(), new Section(new ImageBlock(png.toByteArray(), ImageMediaType.PNG))), DocumentFormat.PDF),
-                "PDF: a PNG with damaged zlib data is an image error.");
+
+        // One damaged PNG stopped the whole PDF: now it is left out and reported.
+        PortableDocument damaged = new PortableDocument(new DocumentMetadata(), new Section(List.of(
+                new ImageBlock(png.toByteArray(), ImageMediaType.PNG), new Paragraph(new TextRun("after")))));
+        ByteArrayOutputStream pdf = new ByteArrayOutputStream();
+        WriteResult result = new PdfDocumentWriter().write(damaged, pdf);
+        assertEquals(1, result.warnings().stream().filter(warning -> warning.message().contains("damaged PNG")).count());
+        assertTrue(new PdfDocumentReader().readPageTexts(new ByteArrayInputStream(pdf.toByteArray())).getFirst().contains("after"));
+        assertThrows(UnsupportedFeatureException.class, () -> new PdfDocumentWriter().write(damaged, new ByteArrayOutputStream(),
+                new PdfWriteOptions().withUnsupportedContent(UnsupportedContentBehavior.FAIL)));
     }
 
     @Test
