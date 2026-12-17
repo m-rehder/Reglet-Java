@@ -1,5 +1,8 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.internal.ListNumbers;
+import com.maganati.reglet.ListNumberFormat;
+import java.util.function.IntConsumer;
 import com.maganati.reglet.AlignmentTab;
 import com.maganati.reglet.Block;
 import com.maganati.reglet.BorderStyle;
@@ -128,6 +131,10 @@ final class PdfPageRenderer {
     private HeaderFooter evenHeader;
     private HeaderFooter evenFooter;
     private Integer pageNumberStart;
+    private ListNumberFormat pageNumberFormat;
+
+    /** Called with the number of a page as it starts (for the progress of a write). */
+    IntConsumer pageListener = page -> {};
     private int sectionStartPage;
     private PdfContentWriter content = new PdfContentWriter();
     private int pageObject;
@@ -240,6 +247,11 @@ final class PdfPageRenderer {
         return (pageNumberStart != null ? pageNumberStart : sectionStartPage) + (pageNumber - sectionStartPage);
     }
 
+    /** The displayed page number as the section shows it (iii, C …). */
+    String displayPageNumberText() {
+        return ListNumbers.format(displayPageNumber(), pageNumberFormat != null ? pageNumberFormat : ListNumberFormat.DECIMAL);
+    }
+
     int currentPageObject() {
         return pageObject;
     }
@@ -297,6 +309,7 @@ final class PdfPageRenderer {
         evenHeader = section.evenHeader();
         evenFooter = section.evenFooter();
         pageNumberStart = section.pageNumberStart();
+        pageNumberFormat = section.pageNumberFormat();
         sectionStartPage = pageNumber + 1;
         lineNumbering = section.lineNumbering();
         if (section.lineNumbering() != null && section.lineNumbering().restart() == LineNumberRestart.NEW_SECTION) {
@@ -959,6 +972,18 @@ final class PdfPageRenderer {
             content.showText(font.encode(text));
         }
         content.endText();
+
+        // Character spacing, scaling and the render mode are text state, kept past ET: back to their defaults, or every
+        // later piece of text would be spaced, scaled or only stroked.
+        if (Math.abs(characterSpacing) > 1e-9) {
+            content.setCharacterSpacing(0);
+        }
+        if (Math.abs(horizontalScaling - 100) > 1e-9) {
+            content.setHorizontalScaling(100);
+        }
+        if (font.syntheticBold()) {
+            content.setTextRenderMode(0);
+        }
     }
 
     /** Draws after the page's body (images in front of the text, OF-B06). */
@@ -1049,6 +1074,11 @@ final class PdfPageRenderer {
     }
 
     private void reservePendingFootnotes() {
+        // Without pending notes the footnote font is not needed (PDF/A and PDF/UA may have no default font).
+        if (pendingFootnotes.isEmpty()) {
+            return;
+        }
+
         int remaining = Math.max(0, maxFootnoteLines() - (int) Math.rint(footnoteHeight / footnoteLineHeight()));
         while (remaining > 0 && !pendingFootnotes.isEmpty()) {
             PendingFootnote note = pendingFootnotes.removeFirst();
@@ -1187,6 +1217,7 @@ final class PdfPageRenderer {
         if (pageObjects.size() >= maxPages) {
             throw new DocumentValidationException("PDF: the document needs more than " + maxPages + " pages (ResourceLimits.MaxPages).");
         }
+        pageListener.accept(pageObjects.size() + 1);
         pageNumber++;
         if (lineNumbering != null && lineNumbering.restart() == LineNumberRestart.NEW_PAGE) {
             lineCounter = 0;

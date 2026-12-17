@@ -39,6 +39,11 @@ final class PdfFile {
     private int encryptObjectNumber = -1;
     long objectStreamBudget = ReaderGuard.MAX_INPUT_BYTES;
 
+    /** The highest object number of the cross-reference table, 0 without objects. */
+    int highestObjectNumber() {
+        return Math.max(offsets.keySet().stream().mapToInt(Integer::intValue).max().orElse(0), compressed.keySet().stream().mapToInt(Integer::intValue).max().orElse(0));
+    }
+
     private PdfFile(byte[] data, Map<Integer, Integer> offsets, Map<Integer, Compressed> compressed, PdfDictionary trailer) {
         this.data = data;
         this.offsets = offsets;

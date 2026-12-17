@@ -1,5 +1,6 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.internal.ReaderGuard;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.internal.NetChar;
 import java.io.ByteArrayOutputStream;
@@ -23,6 +24,7 @@ final class PdfIncrementalUpdate implements PdfObjectSink {
     private final Map<Integer, Long> offsets = new HashMap<>();
     private final long previousOffset;
     private int next;
+    private long bytes;
 
     PdfIncrementalUpdate(PdfFile file, byte[] existing) {
         Objects.requireNonNull(file, "file");
@@ -35,7 +37,14 @@ final class PdfIncrementalUpdate implements PdfObjectSink {
         // An encrypted file: the appended strings and streams are encrypted with its key and method (ADR-0052).
         encryptor = file.isEncrypted() ? file.encryptor() : null;
         this.existing = existing;
-        next = (int) (file.trailer().get("Size") instanceof PdfInteger size ? size.value() : 1);
+
+        // Above every object the file has: /Size may be missing (a rebuilt trailer) or smaller than the cross-reference
+        // table, and a new object with a number in use would replace that object.
+        long first = Math.max(file.trailer().get("Size") instanceof PdfInteger size ? size.value() : 1, file.highestObjectNumber() + 1L);
+        if (first > Integer.MAX_VALUE - 1_000_000) {
+            throw new DocumentValidationException("The PDF leaves no free object numbers; an incremental update is not possible.");
+        }
+        next = (int) first;
         previousOffset = findStartXref(existing);
     }
 
@@ -48,6 +57,9 @@ final class PdfIncrementalUpdate implements PdfObjectSink {
     }
 
     int reserve() {
+        if (next == Integer.MAX_VALUE) {
+            throw new DocumentValidationException("The update needs more objects than a PDF can have.");
+        }
         return next++;
     }
 
@@ -63,7 +75,7 @@ final class PdfIncrementalUpdate implements PdfObjectSink {
         body.accept(tokens);
         tokens.suppressEncryption = true;
         tokens.writeRaw("\nendobj\n");
-        objects.add(new Entry(number, buffer.toByteArray()));
+        add(number, buffer.toByteArray());
     }
 
     void writeRawObject(int number, byte[] body) {
@@ -76,7 +88,16 @@ final class PdfIncrementalUpdate implements PdfObjectSink {
         tokens.writeRaw(number + " 0 obj\n");
         buffer.writeBytes(body);
         tokens.writeRaw("\nendobj\n");
-        objects.add(new Entry(number, buffer.toByteArray()));
+        add(number, buffer.toByteArray());
+    }
+
+    /** Keeps an object; the update as a whole is bounded like a decoded stream, whatever the file asks for. */
+    private void add(int number, byte[] body) {
+        bytes += body.length;
+        if (bytes > ReaderGuard.MAX_DECODED_BYTES) {
+            throw new DocumentValidationException("The update of the PDF exceeds the size limit.");
+        }
+        objects.add(new Entry(number, body));
     }
 
     long offsetOf(int number) {
@@ -98,7 +119,7 @@ final class PdfIncrementalUpdate implements PdfObjectSink {
         tokens.writeRaw("<< /Length " + data.length + (extraDictionary == null ? "" : " " + extraDictionary) + " >>\nstream\n");
         buffer.writeBytes(data);
         tokens.writeRaw("\nendstream\nendobj\n");
-        objects.add(new Entry(number, buffer.toByteArray()));
+        add(number, buffer.toByteArray());
     }
 
     byte[] complete() {

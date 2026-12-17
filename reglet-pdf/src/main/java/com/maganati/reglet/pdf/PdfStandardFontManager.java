@@ -7,6 +7,9 @@ final class PdfStandardFontManager {
     private final PdfFileWriter file;
     private final PdfResourceManager resources;
 
+    /** Whether a standard font has been drawn with (it is not embedded). */
+    boolean used;
+
     PdfStandardFontManager(PdfFileWriter file, PdfResourceManager resources) {
         this.file = Objects.requireNonNull(file, "file");
         this.resources = Objects.requireNonNull(resources, "resources");
@@ -15,6 +18,7 @@ final class PdfStandardFontManager {
     /** Returns the resource name (e.g. {@code F1}) for a default font. */
     String font(String baseFont) {
         Objects.requireNonNull(baseFont, "baseFont");
+        used = true;
         String key = "standardfont:" + baseFont;
         int objectNumber = file.registry().getOrAdd(key, () -> {
             int number = file.reserveObject();

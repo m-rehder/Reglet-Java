@@ -1,5 +1,6 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.internal.PngEncoder;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.ImageBlock;
 import com.maganati.reglet.ImageMediaType;
@@ -7,12 +8,9 @@ import com.maganati.reglet.ReadWarning;
 import com.maganati.reglet.UnsupportedFeatureException;
 import com.maganati.reglet.internal.ImageMetadata;
 import com.maganati.reglet.internal.ImageMetadataReader;
-import java.io.ByteArrayOutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.zip.CRC32;
 
 /** Recovers the image XObjects of a page as PNG or JPEG image blocks (ADR-0033). */
 final class PdfImageRecovery {
@@ -56,7 +54,7 @@ final class PdfImageRecovery {
                     alpha = null;
                 }
             }
-            return new ImageBlock(pngEncode(w, h, components, samples, alpha), ImageMediaType.PNG);
+            return new ImageBlock(PngEncoder.encode(w, h, components, samples, alpha), ImageMediaType.PNG);
         } catch (UnsupportedFeatureException | IllegalArgumentException exception) {
             return skip(warnings, "an image that cannot be decoded");
         }
@@ -105,57 +103,5 @@ final class PdfImageRecovery {
             }
         }
         return null;
-    }
-
-    private static void writeInt(ByteArrayOutputStream output, long value) {
-        output.write((int) (value >>> 24));
-        output.write((int) (value >>> 16));
-        output.write((int) (value >>> 8));
-        output.write((int) value);
-    }
-
-    private static void chunk(ByteArrayOutputStream output, String type, byte[] data) {
-        writeInt(output, data.length);
-        byte[] typed = new byte[4 + data.length];
-        System.arraycopy(type.getBytes(StandardCharsets.US_ASCII), 0, typed, 0, 4);
-        System.arraycopy(data, 0, typed, 4, data.length);
-        output.writeBytes(typed);
-        CRC32 crc = new CRC32();
-        crc.update(typed);
-        writeInt(output, crc.getValue());
-    }
-
-    private static byte[] pngEncode(int width, int height, int components, byte[] samples, byte[] alpha) {
-        int channels = components + (alpha == null ? 0 : 1);
-        byte[] raw = new byte[height * (1 + width * channels)];
-        int o = 0;
-        for (int y = 0; y < height; y++) {
-            raw[o++] = 0;
-            for (int x = 0; x < width; x++) {
-                for (int c = 0; c < components; c++) {
-                    raw[o++] = samples[(y * width + x) * components + c];
-                }
-                if (alpha != null) {
-                    raw[o++] = alpha[y * width + x];
-                }
-            }
-        }
-        ByteArrayOutputStream png = new ByteArrayOutputStream();
-        png.writeBytes(new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A});
-        byte[] header = new byte[13];
-        header[0] = (byte) (width >>> 24);
-        header[1] = (byte) (width >>> 16);
-        header[2] = (byte) (width >>> 8);
-        header[3] = (byte) width;
-        header[4] = (byte) (height >>> 24);
-        header[5] = (byte) (height >>> 16);
-        header[6] = (byte) (height >>> 8);
-        header[7] = (byte) height;
-        header[8] = 8;
-        header[9] = (byte) (components == 1 ? (alpha == null ? 0 : 4) : (alpha == null ? 2 : 6));
-        chunk(png, "IHDR", header);
-        chunk(png, "IDAT", PdfStreamCompressor.compress(raw));
-        chunk(png, "IEND", new byte[0]);
-        return png.toByteArray();
     }
 }

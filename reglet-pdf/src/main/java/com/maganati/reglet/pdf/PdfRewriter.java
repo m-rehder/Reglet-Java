@@ -117,7 +117,7 @@ public final class PdfRewriter {
                 continue;
             }
             if (metadata != null && Integer.valueOf(oldNumber).equals(xmpOldNumber)) {
-                writer.writeStreamObject(newNumber, PdfDocumentBuilder.buildXmp(metadata, PdfAIdentity.conformance(file)), "/Type /Metadata /Subtype /XML");
+                writer.writeStreamObject(newNumber, PdfDocumentBuilder.buildXmp(metadata, PdfAIdentity.conformance(file), PdfAIdentity.claimsPdfUA(file)), "/Type /Metadata /Subtype /XML");
                 continue;
             }
             PdfValue remapped = copier.remap(file.object(oldNumber));

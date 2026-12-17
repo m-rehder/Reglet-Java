@@ -16,6 +16,7 @@ public final class PdfWriteOptions extends WriteOptions<PdfWriteOptions> {
     private Map<String, byte[]> fonts;
     private FontCollection fontCollection;
     private PdfAConformance pdfA = PdfAConformance.NONE;
+    private boolean pdfUA;
     private List<PdfAttachment> attachments;
     private byte[] iccProfile;
     private PageTemplate pageTemplate;
@@ -67,6 +68,23 @@ public final class PdfWriteOptions extends WriteOptions<PdfWriteOptions> {
     public PdfWriteOptions withPdfA(PdfAConformance value) {
         PdfWriteOptions copy = copy();
         copy.pdfA = Objects.requireNonNull(value, "pdfA");
+        return copy;
+    }
+
+    /**
+     * Claims PDF/UA-1 (ISO 14289-1) in the XMP metadata, which needs every font embedded: give the fonts in
+     * {@link #fontCollection()} or {@link #fonts()}. Text in a standard font (Helvetica, Times, Courier), which cannot be
+     * embedded, leaves the claim out with a warning. Warns about a missing title or language and images without alternative
+     * text. Default: {@code false}.
+     */
+    public boolean pdfUA() {
+        return pdfUA;
+    }
+
+    /** Returns a copy with {@link #pdfUA()} set. */
+    public PdfWriteOptions withPdfUA(boolean value) {
+        PdfWriteOptions copy = copy();
+        copy.pdfUA = value;
         return copy;
     }
 

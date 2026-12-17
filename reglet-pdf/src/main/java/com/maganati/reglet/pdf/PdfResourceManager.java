@@ -67,6 +67,11 @@ final class PdfResourceManager {
     void writePage(PdfTokenWriter tokens, byte[] content) {
         Objects.requireNonNull(tokens, "tokens");
         Objects.requireNonNull(content, "content");
+        if (images.isEmpty()) {
+            write(tokens, List.of());
+            return;
+        }
+
         Set<String> drawn = new HashSet<>();
         Matcher matcher = DRAWN.matcher(new String(content, StandardCharsets.ISO_8859_1));
         while (matcher.find()) {

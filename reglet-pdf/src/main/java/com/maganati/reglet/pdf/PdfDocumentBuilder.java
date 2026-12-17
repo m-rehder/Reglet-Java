@@ -1,5 +1,8 @@
 package com.maganati.reglet.pdf;
 
+import java.io.UncheckedIOException;
+import java.io.IOException;
+import java.io.ByteArrayOutputStream;
 import com.maganati.reglet.Block;
 import com.maganati.reglet.DocumentMetadata;
 import com.maganati.reglet.DocumentValidationException;
@@ -103,17 +106,33 @@ final class PdfDocumentBuilder {
             List<Integer> pages = null;
             Integer totalPages = null;
             Map<String, Integer> bookmarkPages = null;
+            int lastCount = 0;
             for (int pass = 0; pass < 3; pass++) {
                 List<Integer> collected = new ArrayList<>();
                 Map<String, Integer> collectedBookmarks = new HashMap<>();
-                // A layout pass only counts: its output is never read, so it is not kept in memory.
-                int count = buildCore(document, new CountingOutputStream(OutputStream.nullOutputStream()), options,
-                        new UnsupportedFeatureHandler(handler.behavior(), new ArrayList<>()),
+
+                // The first pass only counts, its output is never read. A later pass works with the numbers the final pass
+                // would get, so once they turn out stable its output is the document: it is kept in memory, and the document
+                // is laid out twice instead of three times (a signature needs the final pass of its own).
+                ByteArrayOutputStream kept = pass > 0 && options.signature() == null ? new ByteArrayOutputStream() : null;
+                UnsupportedFeatureHandler passHandler = handler.fork();
+                int count = buildCore(document, new CountingOutputStream(kept != null ? kept : OutputStream.nullOutputStream()), options, passHandler,
                         new LayoutPass(needsToc ? pages : null, needsToc ? collected : null, needsPageCount ? (totalPages != null ? totalPages : 0) : null,
                                 needsPageRefs ? bookmarkPages : null, needsPageRefs ? collectedBookmarks : null),
-                        false);
+                        false, lastCount);
                 boolean stable = (!needsToc || (pages != null && pages.equals(collected))) && (!needsPageCount || Objects.equals(totalPages, count))
                         && (!needsPageRefs || (bookmarkPages != null && bookmarkPages.equals(collectedBookmarks)));
+                if (stable && kept != null) {
+                    handler.adopt(passHandler);
+                    try {
+                        kept.writeTo(output);
+                    } catch (IOException exception) {
+                        throw new UncheckedIOException(exception);
+                    }
+                    return count;
+                }
+
+                lastCount = count;
                 pages = needsToc ? collected : null;
                 totalPages = needsPageCount ? count : null;
                 bookmarkPages = needsPageRefs ? collectedBookmarks : null;
@@ -121,9 +140,9 @@ final class PdfDocumentBuilder {
                     break;
                 }
             }
-            return buildCore(document, output, options, handler, new LayoutPass(pages, null, totalPages, bookmarkPages, null), true);
+            return buildCore(document, output, options, handler, new LayoutPass(pages, null, totalPages, bookmarkPages, null), true, lastCount);
         }
-        return buildCore(document, output, options, handler, LayoutPass.NONE, true);
+        return buildCore(document, output, options, handler, LayoutPass.NONE, true, 0);
     }
 
     private static List<HeaderFooter> bands(PortableDocument document, PdfWriteOptions options) {
@@ -189,7 +208,7 @@ final class PdfDocumentBuilder {
     }
 
     private static int buildCore(PortableDocument document, OutputStream output, PdfWriteOptions options, UnsupportedFeatureHandler handler, LayoutPass pass,
-            boolean finalPass) {
+            boolean finalPass, int expectedPages) {
         PdfFileWriter file = new PdfFileWriter(output);
         // BJ02: the signature field and the signature dictionary (with the placeholders).
         PdfSignatureWriter signature = null;
@@ -219,7 +238,7 @@ final class PdfDocumentBuilder {
             file.enableEncryption(security, encryptObject);
         }
         PdfResourceManager resources = new PdfResourceManager();
-        PdfImageManager images = new PdfImageManager(file, resources, options.limits());
+        PdfImageManager images = new PdfImageManager(file, resources, options.limits(), options.pdfA() != PdfAConformance.NONE);
         // watermark transparency (S04) as a graphics state (ca/CA).
         String watermarkExtGState = null;
         if (options.pageTemplate() != null && options.pageTemplate().watermark() != null) {
@@ -238,7 +257,7 @@ final class PdfDocumentBuilder {
         PdfTrueTypeFontManager embeddedFonts = new PdfTrueTypeFontManager(file, resources, options.kerning(), options.ligatures());
         PdfFontCatalog fontCatalog = new PdfFontCatalog(standardFonts, embeddedFonts, allFonts != null ? allFonts.where(FontFace::canEmbed) : null,
                 options.pdfA() != PdfAConformance.NONE, document.defaults().fontFamily(),
-                allFonts != null ? allFonts.where(face -> !face.canEmbed()) : null, handler);
+                allFonts != null ? allFonts.where(face -> !face.canEmbed()) : null, handler, options.pdfUA());
         // Headers, footers and page decoration are drawn on every page; their warnings are reported once each.
         List<WriteWarning> pageWarnings = new ArrayList<>();
         UnsupportedFeatureHandler pageHandler = new UnsupportedFeatureHandler(handler.behavior(), pageWarnings);
@@ -274,6 +293,10 @@ final class PdfDocumentBuilder {
         PdfBlockRenderer bandBlocks = new PdfBlockRenderer(renderer, images, pageHandler, outline, List.of(), numbering, null, null, fields, options.hyphenation(),
                 true, applyDefaults);
         List<com.maganati.reglet.ParagraphStyle> sourceStyles = document.sourceStyles() != null ? document.sourceStyles() : List.of();
+        if (options.progress() != null) {
+            // The total is the page count of the previous layout pass, 0 while it is unknown.
+            renderer.pageListener = page -> options.progress().accept(new WriteProgress("page", page, expectedPages));
+        }
         renderer.bandRenderer = bandContent -> bandBlocks.renderBand(bandContent, document.defaults(), document.styles(), sourceStyles);
         for (int sectionIndex = 0; sectionIndex < document.sections().size(); sectionIndex++) {
             Cancellation.check();
@@ -302,6 +325,23 @@ final class PdfDocumentBuilder {
         for (String message : new LinkedHashSet<>(pageWarnings.stream().map(WriteWarning::message).toList())) {
             handler.report(message);
         }
+        // PDF/UA wants every font embedded; the standard fonts cannot be (phase 11d): such a file does not claim it.
+        boolean claimsUA = options.pdfUA() && !standardFonts.used;
+        if (options.pdfUA()) {
+            if (standardFonts.used) {
+                handler.report("PDF/UA: text is drawn with a standard font (Helvetica, Times or Courier), which is not embedded, so the file does not claim PDF/UA; provide the fonts in PdfWriteOptions.FontCollection or PdfWriteOptions.Fonts.");
+            }
+            if (document.metadata().title() == null || document.metadata().title().isEmpty()) {
+                handler.report("PDF/UA: the document has no title; set DocumentMetadata.Title.");
+            }
+            if (document.metadata().language() == null || document.metadata().language().isEmpty()) {
+                handler.report("PDF/UA: the document has no language; set DocumentMetadata.Language.");
+            }
+            if (structure.hasFigureWithoutAlt()) {
+                handler.report("PDF/UA: an image has no alternative text.");
+            }
+        }
+
         structure.write();
         outline.write();
         Integer destinationNamesObject = outline.hasNamedDestinations() ? outline.writeNames() : null;
@@ -451,7 +491,7 @@ final class PdfDocumentBuilder {
             }
         }));
         file.writeObject(infoObject, tokens -> writeInfo(tokens, document.metadata()));
-        file.writeStreamObject(metadataObject, buildXmp(document.metadata(), options.pdfA()), "/Type /Metadata /Subtype /XML");
+        file.writeStreamObject(metadataObject, buildXmp(document.metadata(), options.pdfA(), claimsUA), "/Type /Metadata /Subtype /XML");
         // The embedded fonts are written last: only now the drawn glyphs are known.
         embeddedFonts.finish();
         file.writeObject(resourcesObject, resources::write);
@@ -570,7 +610,23 @@ final class PdfDocumentBuilder {
         return builder.toString();
     }
 
-    static byte[] buildXmp(DocumentMetadata metadata, PdfAConformance pdfA) {
+    /** The PDF/A extension schema that describes the {@code pdfuaid} namespace (ISO 14289-1, 5). */
+    private static final String PDF_UA_EXTENSION_SCHEMA =
+            "<rdf:Description rdf:about=\"\" xmlns:pdfaExtension=\"http://www.aiim.org/pdfa/ns/extension/\" xmlns:pdfaSchema=\"http://www.aiim.org/pdfa/ns/schema#\" xmlns:pdfaProperty=\"http://www.aiim.org/pdfa/ns/property#\">\n"
+            + "<pdfaExtension:schemas><rdf:Bag><rdf:li rdf:parseType=\"Resource\">\n"
+            + "<pdfaSchema:schema>PDF/UA Universal Accessibility Schema</pdfaSchema:schema>\n"
+            + "<pdfaSchema:namespaceURI>http://www.aiim.org/pdfua/ns/id/</pdfaSchema:namespaceURI>\n"
+            + "<pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix>\n"
+            + "<pdfaSchema:property><rdf:Seq><rdf:li rdf:parseType=\"Resource\">\n"
+            + "<pdfaProperty:name>part</pdfaProperty:name>\n"
+            + "<pdfaProperty:valueType>Integer</pdfaProperty:valueType>\n"
+            + "<pdfaProperty:category>internal</pdfaProperty:category>\n"
+            + "<pdfaProperty:description>Indicates, which part of ISO 14289 standard is followed</pdfaProperty:description>\n"
+            + "</rdf:li></rdf:Seq></pdfaSchema:property>\n"
+            + "</rdf:li></rdf:Bag></pdfaExtension:schemas>\n"
+            + "</rdf:Description>\n";
+
+    static byte[] buildXmp(DocumentMetadata metadata, PdfAConformance pdfA, boolean pdfUA) {
         StringBuilder builder = new StringBuilder();
         builder.append("<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n");
         builder.append("<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n");
@@ -580,11 +636,17 @@ final class PdfDocumentBuilder {
         if (pdfA != PdfAConformance.NONE) {
             builder.append(" xmlns:pdfaid=\"http://www.aiim.org/pdfa/ns/id/\"");
         }
+        if (pdfUA) {
+            builder.append(" xmlns:pdfuaid=\"http://www.aiim.org/pdfua/ns/id/\"");
+        }
         builder.append(">\n");
         builder.append("<pdf:Producer>Reglet</pdf:Producer>\n");
         if (pdfA != PdfAConformance.NONE) {
             builder.append("<pdfaid:part>").append(pdfA == PdfAConformance.PDF_A3B ? "3" : "2").append("</pdfaid:part>\n");
             builder.append("<pdfaid:conformance>B</pdfaid:conformance>\n");
+        }
+        if (pdfUA) {
+            builder.append("<pdfuaid:part>1</pdfuaid:part>\n");
         }
         if (metadata.title() != null && !metadata.title().isEmpty()) {
             builder.append("<dc:title><rdf:Alt><rdf:li xml:lang=\"x-default\">").append(escapeXml(metadata.title())).append("</rdf:li></rdf:Alt></dc:title>\n");
@@ -598,7 +660,12 @@ final class PdfDocumentBuilder {
         if (metadata.language() != null && !metadata.language().isEmpty()) {
             builder.append("<dc:language><rdf:Bag><rdf:li>").append(escapeXml(metadata.language())).append("</rdf:li></rdf:Bag></dc:language>\n");
         }
-        builder.append("</rdf:Description>\n</rdf:RDF>\n</x:xmpmeta>\n");
+        builder.append("</rdf:Description>\n");
+        if (pdfUA && pdfA != PdfAConformance.NONE) {
+            // PDF/A-2 and -3 accept only predefined XMP schemas or described ones; pdfuaid is not predefined.
+            builder.append(PDF_UA_EXTENSION_SCHEMA);
+        }
+        builder.append("</rdf:RDF>\n</x:xmpmeta>\n");
         builder.append("<?xpacket end=\"w\"?>");
         return builder.toString().getBytes(StandardCharsets.UTF_8);
     }

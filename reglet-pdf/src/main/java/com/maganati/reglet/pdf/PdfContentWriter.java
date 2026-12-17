@@ -375,8 +375,44 @@ final class PdfContentWriter {
         }
     }
 
+    /**
+     * Thousandths written by hand: formatting was a large part of writing a page. Near a midpoint the format's 15-digit
+     * rounding may decide differently, so there, and for huge values or NaN, it gives null.
+     */
+    static String fastNumber(double value) {
+        double scaled = value * 1000;
+        if (!(Math.abs(scaled) < 1e9 && Math.abs(scaled - Math.floor(scaled) - 0.5) > 1e-4)) {
+            return null;
+        }
+        long units = Math.round(scaled);
+        if (units == 0) {
+            return "0";
+        }
+        long magnitude = Math.abs(units);
+        StringBuilder text = new StringBuilder(12);
+        if (units < 0) {
+            text.append('-');
+        }
+        text.append(magnitude / 1000);
+        int fraction = (int) (magnitude % 1000);
+        if (fraction != 0) {
+            text.append('.').append((char) ('0' + fraction / 100));
+            if (fraction % 100 != 0) {
+                text.append((char) ('0' + fraction / 10 % 10));
+                if (fraction % 10 != 0) {
+                    text.append((char) ('0' + fraction % 10));
+                }
+            }
+        }
+        return text.toString();
+    }
+
     /** {@code value.ToString("0.###")}, with "-0" written as "0". */
     static String number(double value) {
+        String fast = fastNumber(value);
+        if (fast != null) {
+            return fast;
+        }
         String text = NetFormat.fixed(value, 3);
         return text.equals("-0") || text.isEmpty() ? "0" : text;
     }

@@ -29,7 +29,8 @@ final class PdfHtmlWriter {
         WriteResult result = new PdfDocumentWriter().write(document, buffer, pdf);
         List<WriteWarning> warnings = new ArrayList<>(result.warnings());
         FontCollection fonts = PdfDocumentBuilder.resolveFonts(pdf);
-        String html = PdfHtmlPages.pagesToHtml(buffer.toByteArray(), document.metadata(), fonts, settings, new UnsupportedFeatureHandler(pdf.unsupportedContent(), warnings));
+        String html = PdfHtmlPages.pagesToHtml(buffer.toByteArray(), document.metadata(), fonts, settings, new UnsupportedFeatureHandler(pdf.unsupportedContent(), warnings),
+                pdf.progress());
         output.write(html.getBytes(StandardCharsets.UTF_8));
         Map<String, WriteWarning> distinct = new LinkedHashMap<>();
         for (WriteWarning warning : warnings) {

@@ -522,7 +522,8 @@ class PdfFormTest {
                 PdfWriteOptions.DEFAULT.withSignature(new PdfSignatureOptions(signer.certificate(), signer.key())));
         byte[] bytes = buffer.toByteArray();
         Edited flat = flatten(bytes, null);
-        assertTrue(PdfSignatureReader.read(flat.bytes()).size() == 1 && flat.result().warnings().isEmpty(), "flattening keeps the signature: " + messages(flat.result()));
+        assertTrue(PdfSignatureReader.read(flat.bytes()).size() == 1 && flat.result().warnings().size() == 1
+                && count(flat.result(), "report the signature as broken") == 1, "flattening keeps the signature and says that it breaks: " + messages(flat.result()));
         String signature = read(bytes).stream().filter(field -> field.kind() == PdfFormFieldKind.SIGNATURE).findFirst().orElseThrow().name();
         assertEquals(1, count(flatten(bytes, List.of(signature)).result(), "is a signature"), "a named signature is reported");
 
@@ -531,5 +532,77 @@ class PdfFormTest {
         assertTrue(signatures.size() == 1 && signatures.get(0).isValid(), signatures.toString());
         assertEquals("Ada", byName(filled).get("name").value(), "filled after signing");
         assertNull(byName(bytes).get("name").value());
+    }
+
+    /** FillsAuditCases: what the audit of the whole .NET repository found in the form editor. */
+    @Test
+    void fillsAuditCases() throws IOException {
+        String page = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [5 0 R] >>";
+        String pages = "<< /Type /Pages /Kids [3 0 R] /Count 1 >>";
+
+        // A trailer whose /Size is below the objects of the table: the new objects get numbers above all of them.
+        byte[] small = latin(handmade("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R] >> >>", pages, page, "<< >>",
+                "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [100 700 300 720] >>")).replace("/Size 6", "/Size 3").getBytes(StandardCharsets.ISO_8859_1);
+        Edited smallFilled = fill(small, values("name", "Hello"));
+        String smallTail = "\n" + appended(smallFilled.bytes(), small);
+        assertTrue(smallFilled.result().warnings().isEmpty() && smallTail.contains("\n6 0 obj\n") && !smallTail.contains("\n3 0 obj\n") && !smallTail.contains("\n4 0 obj\n"),
+                "a small /Size does not make the update replace objects");
+        assertEquals("Hello", byName(smallFilled.bytes()).get("name").value());
+
+        // A check box whose on states are named like the words for true: the named state is set, not the first one.
+        byte[] boxes = handmade("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>", pages,
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [5 0 R 6 0 R] >>",
+                "<< /FT /Btn /T (choice) /V /Off /Kids [5 0 R 6 0 R] >>",
+                "<< /Type /Annot /Subtype /Widget /Parent 4 0 R /Rect [10 180 22 192] /AS /Off /AP << /N << /0 7 0 R /Off 7 0 R >> >> >>",
+                "<< /Type /Annot /Subtype /Widget /Parent 4 0 R /Rect [30 180 42 192] /AS /Off /AP << /N << /1 7 0 R /Off 7 0 R >> >> >>",
+                "<< /Type /XObject /Subtype /Form /BBox [0 0 12 12] /Length 0 >>\nstream\n\nendstream");
+        assertTrue(appended(fill(boxes, values("choice", "1")).bytes(), boxes).contains("/V /1"), "the state \"1\" of a check box is that state");
+        assertTrue(appended(fill(boxes, values("choice", "true")).bytes(), boxes).contains("/V /0"), "true is the first state of a check box");
+
+        // Two fields of one name: both get the value.
+        byte[] twins = handmade("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R 4 0 R] >> >>", pages,
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [5 0 R 4 0 R] >>",
+                "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [100 600 300 620] >>",
+                "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [100 700 300 720] >>");
+        assertEquals(List.of("Hello", "Hello"), read(fill(twins, values("name", "Hello")).bytes()).stream().map(PdfFormField::value).toList());
+
+        // One widget listed many times, among the kids and the annotations: one appearance, not one for each mention.
+        String repeated = "5 0 R ".repeat(300);
+        StringBuilder options = new StringBuilder();
+        for (int index = 0; index < 300; index++) {
+            options.append("(o").append(index).append(") ");
+        }
+        byte[] list = handmade("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>", pages,
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [" + repeated + "] >>",
+                "<< /FT /Ch /T (list) /Opt [" + options + "] /V (o1) /Kids [" + repeated + "] >>",
+                "<< /Type /Annot /Subtype /Widget /Parent 4 0 R /Rect [100 600 300 700] >>");
+        int filledLength = fill(list, values("list", "o2")).bytes().length;
+        int flatLength = flatten(list, null).bytes().length;
+        assertTrue(filledLength < 10 * list.length && flatLength < 10 * list.length, list.length + " -> " + filledLength + " and " + flatLength);
+
+        // A long value in a very wide multiline field: wrapped in linear time.
+        byte[] wide = handmade("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R] >> >>", pages, page, "<< >>",
+                "<< /Type /Annot /Subtype /Widget /FT /Tx /Ff 4096 /T (note) /Rect [0 0 1000000000 50] /V (" + "a ".repeat(80_000) + ") >>");
+        org.junit.jupiter.api.Assertions.assertTimeout(java.time.Duration.ofSeconds(4), () -> flatten(wide, null));
+        String wrapped = latin(fill(handmade("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R] >> >>", pages, page, "<< >>",
+                "<< /Type /Annot /Subtype /Widget /FT /Tx /Ff 4096 /T (note) /DA (/Helv 10 Tf 0 g) /Rect [0 0 60 100] >>"),
+                values("note", "aaaa bbbb cccc  dddd\neeee")).bytes());
+        assertTrue(wrapped.contains("(aaaa bbbb) Tj") && wrapped.contains("(cccc  dddd) Tj") && wrapped.contains("(eeee) Tj"), "a multiline value breaks at the spaces that fit");
+
+        // A null value is the caller's mistake, not a damaged file.
+        Map<String, String> nothing = new java.util.HashMap<>();
+        nothing.put("name", null);
+        assertEquals(IllegalArgumentException.class, org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> fill(twins, nothing)).getClass());
+
+        // A certified file (/Perms /DocMDP) and a signed signature field: the update is said to touch the signature.
+        byte[] certified = handmade("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R] >> /Perms << /DocMDP 4 0 R >> >>", pages, page, "<< /Type /Sig >>",
+                "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [100 700 300 720] >>");
+        assertEquals(1, count(fill(certified, values("name", "Hello")).result(), "signed or certified"), "filling a certified form is reported");
+        assertEquals(0, count(fill(certified, values("other", "Hello")).result(), "signed or certified"), "a certified form that stays as it is has no such warning");
+        byte[] signed = handmade("<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R 4 0 R] /SigFlags 3 >> >>", pages,
+                "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Annots [5 0 R 4 0 R] >>",
+                "<< /Type /Annot /Subtype /Widget /FT /Sig /T (sig) /Rect [0 0 0 0] /V << /Type /Sig >> >>",
+                "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V (Ada) /Rect [100 700 300 720] >>");
+        assertEquals(1, count(flatten(signed, null).result(), "report the signature as broken"), "flattening a signed form is reported");
     }
 }

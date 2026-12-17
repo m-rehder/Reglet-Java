@@ -72,7 +72,8 @@ class DiagnosticsAndFontsTest {
         assertEquals(2, odt.size());
         List<WriteProgress> pdf = new ArrayList<>();
         new PdfDocumentWriter().write(document, new ByteArrayOutputStream(), PdfWriteOptions.DEFAULT.withProgress(pdf::add));
-        assertEquals(2, pdf.size());
+        assertEquals(2, pdf.stream().filter(item -> item.step().equals("section")).count());
+        assertEquals(List.of(1, 2), pdf.stream().filter(item -> item.step().equals("page")).map(WriteProgress::completed).toList(), "every page as it starts");
     }
 
     // --- FontEmbeddingChecks -------------------------------------------------------------------------------------

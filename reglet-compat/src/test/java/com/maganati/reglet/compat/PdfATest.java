@@ -207,4 +207,80 @@ class PdfATest {
             Files.deleteIfExists(path);
         }
     }
+
+    private record Written(byte[] bytes, List<String> warnings) {}
+
+    private static Written uaDocument(PdfWriteOptions options, String title, boolean image) throws IOException {
+        com.maganati.reglet.PortableDocumentBuilder builder = PortableDocument.create().metadata(title, null, null, null, "en", null).paragraph("Hello");
+        if (image) {
+            builder = builder.image(java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="),
+                    com.maganati.reglet.ImageMediaType.PNG);
+        }
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        List<String> warnings = new PdfDocumentWriter().write(builder.build(), buffer, options.withFonts(Map.of("", SyntheticFont.pdfA())))
+                .warnings().stream().map(com.maganati.reglet.WriteWarning::message).toList();
+        return new Written(buffer.toByteArray(), warnings);
+    }
+
+    /** Phase 11a: PDF/UA-1 is claimed only on request, needs embedded fonts and warns about gaps. */
+    @Test
+    void claimsPdfUAOnRequest() throws IOException {
+        PdfWriteOptions request = PdfWriteOptions.DEFAULT.withPdfUA(true);
+        assertFalse(latin(write(PdfWriteOptions.DEFAULT, "Hello")).contains("pdfuaid"), "no PDF/UA claim by default");
+        Written ua = uaDocument(request, "Report", false);
+        assertTrue(latin(ua.bytes()).contains("<pdfuaid:part>1</pdfuaid:part>") && !latin(ua.bytes()).contains("pdfaExtension"));
+        assertEquals(List.of(), ua.warnings());
+
+        // With PDF/A the pdfuaid schema must be described (PDF/A-2, 6.6.2.3).
+        String both = latin(uaDocument(request.withPdfA(PdfAConformance.PDF_A2B), "Report", false).bytes());
+        assertTrue(both.contains("<pdfaid:part>2</pdfaid:part>") && both.contains("<pdfaSchema:namespaceURI>http://www.aiim.org/pdfua/ns/id/</pdfaSchema:namespaceURI>"));
+
+        List<String> gaps = uaDocument(request, null, true).warnings();
+        assertTrue(gaps.stream().anyMatch(warning -> warning.contains("no title")) && gaps.stream().anyMatch(warning -> warning.contains("alternative text")), gaps.toString());
+
+        // Standard fonts cannot be embedded: the file is written without the claim and says so; PDF/A still refuses them.
+        PortableDocument standard = PortableDocument.create().paragraph("Hello").build();
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        assertTrue(new PdfDocumentWriter().write(standard, buffer, request).warnings().stream().anyMatch(warning -> warning.message().contains("does not claim PDF/UA")));
+        assertFalse(latin(buffer.toByteArray()).contains("pdfuaid"));
+        assertThrows(UnsupportedFeatureException.class, () -> new PdfDocumentWriter().write(standard, new ByteArrayOutputStream(), request.withPdfA(PdfAConformance.PDF_A2B)));
+
+        // An embedded font without a glyph for a character: PDF/UA forbids the replacement glyph as PDF/A does.
+        assertThrows(UnsupportedFeatureException.class, () -> write(request, "漢"));
+
+        // A metadata edit keeps the claim; copied pages lose the structure tree and with it the claim, also in a compressed XMP.
+        byte[] compressed = withCompressedXmp(ua.bytes());
+        for (byte[] source : List.of(ua.bytes(), compressed)) {
+            assertTrue(latin(rewritten(source, new DocumentMetadata().withTitle("New"))).contains("<pdfuaid:part>1</pdfuaid:part>"), "a rewrite keeps the PDF/UA claim");
+            for (byte[] copied : List.of(extracted(source), merged(source, source))) {
+                assertTrue(!latin(copied).contains("pdfuaid:part") && latin(copied).contains("<x:xmpmeta"), "copied pages keep the XMP without the PDF/UA claim");
+            }
+        }
+    }
+
+    /** The PDF with its XMP replaced, in an incremental update, by a Flate-compressed copy. */
+    private static byte[] withCompressedXmp(byte[] pdf) throws IOException {
+        String text = latin(pdf);
+        java.util.regex.Matcher header = Pattern.compile("(\\d+) 0 obj\\n<< /Length (\\d+) /Type /Metadata /Subtype /XML >>\\nstream\\n").matcher(text);
+        assertTrue(header.find());
+        ByteArrayOutputStream packed = new ByteArrayOutputStream();
+        try (java.util.zip.DeflaterOutputStream deflater = new java.util.zip.DeflaterOutputStream(packed)) {
+            deflater.write(pdf, header.end(), Integer.parseInt(header.group(2)));
+        }
+        java.util.regex.Matcher size = Pattern.compile("/Size (\\d+)").matcher(text);
+        java.util.regex.Matcher root = Pattern.compile("/Root (\\d+ 0 R)").matcher(text);
+        assertTrue(size.find() && root.find());
+        String previous = text.substring(text.lastIndexOf("startxref") + 9).strip().split("\\s")[0];
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        output.writeBytes(pdf);
+        output.write('\n');
+        int offset = output.size();
+        output.writeBytes((header.group(1) + " 0 obj\n<< /Length " + packed.size() + " /Type /Metadata /Subtype /XML /Filter /FlateDecode >>\nstream\n").getBytes(StandardCharsets.ISO_8859_1));
+        output.writeBytes(packed.toByteArray());
+        output.writeBytes("\nendstream\nendobj\n".getBytes(StandardCharsets.ISO_8859_1));
+        int xref = output.size();
+        output.writeBytes(("xref\n" + header.group(1) + " 1\n" + String.format("%010d", offset) + " 00000 n \ntrailer\n<< /Size " + size.group(1) + " /Root " + root.group(1)
+                + " /Prev " + previous + " >>\nstartxref\n" + xref + "\n%%EOF\n").getBytes(StandardCharsets.ISO_8859_1));
+        return output.toByteArray();
+    }
 }

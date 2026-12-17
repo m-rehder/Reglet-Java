@@ -1,5 +1,6 @@
 package com.maganati.reglet.pdf;
 
+import java.time.Duration;
 import com.maganati.reglet.DocumentFormatWriter;
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.WriteMetrics;
@@ -46,12 +47,13 @@ public final class PdfDocumentWriter implements DocumentFormatWriter {
         try {
             if (effective.signature() != null) {
                 // BJ02: the signature covers the written bytes, so the document is built in memory, signed and transferred.
+                long started = System.nanoTime();
                 SeekableBuffer buffer = new SeekableBuffer();
                 int pages = PdfDocumentBuilder.build(revised, buffer, effective, handler);
                 buffer.writeTo(output);
                 output.flush();
                 WriteResult result = new WriteResult(warnings);
-                return effective.collectMetrics() ? result.withMetrics(new WriteMetrics().withPages(pages).withBytes((long) buffer.size())) : result;
+                return effective.collectMetrics() ? result.withMetrics(new WriteMetrics().withDuration(Duration.ofNanos(System.nanoTime() - started)).withPages(pages).withBytes((long) buffer.size())) : result;
             }
             return WriterOutput.write(output, stream -> {
                 BufferedOutputStream buffered = new BufferedOutputStream(stream, 65536);

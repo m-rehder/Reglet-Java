@@ -1,5 +1,10 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.internal.ListNumbers;
+import com.maganati.reglet.internal.ListIndents;
+import com.maganati.reglet.internal.DatePicture;
+import com.maganati.reglet.ListSuffix;
+import java.util.IdentityHashMap;
 import com.maganati.reglet.AlphabeticalIndex;
 import com.maganati.reglet.Block;
 import com.maganati.reglet.Bookmark;
@@ -32,7 +37,6 @@ import com.maganati.reglet.LineSpacingRule;
 import com.maganati.reglet.ListBlock;
 import com.maganati.reglet.ListItem;
 import com.maganati.reglet.ListKind;
-import com.maganati.reglet.ListNumberFormat;
 import com.maganati.reglet.NumberingDefinition;
 import com.maganati.reglet.NumberingLevel;
 import com.maganati.reglet.PageBreak;
@@ -76,7 +80,6 @@ import com.maganati.reglet.internal.RunFormatResolver;
 import com.maganati.reglet.internal.ShapeGroup;
 import com.maganati.reglet.internal.UnsupportedFeatureHandler;
 import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -97,8 +100,6 @@ import java.util.function.Supplier;
  * the generated lists (table of contents, figures, index).
  */
 final class PdfBlockRenderer {
-    private static final double LIST_INDENT = 36;
-    private static final double LIST_HANGING = 18;
     private static final double SUPERSCRIPT_SHIFT_FACTOR = 0.33;
     private static final double SUBSCRIPT_SHIFT_FACTOR = 0.15;
     private static final double SMALL_CAPS_SIZE_FACTOR = 0.8;
@@ -145,6 +146,10 @@ final class PdfBlockRenderer {
     }
 
     private final PdfPageRenderer page;
+    private final Map<ImageBlock, SvgDrawing> vectorDrawings = new IdentityHashMap<>();
+
+    /** One picture an object, so that its drawing is converted once however often the object is laid out. */
+    private final Map<EmbeddedObject, ImageBlock> previews = new IdentityHashMap<>();
     private final PdfImageManager images;
     private final PdfOutline outline;
     private final List<HeadingEntry> headings;
@@ -292,7 +297,10 @@ final class PdfBlockRenderer {
             }
             case FormField field -> renderFormField(field, indent);
             case Chart chart -> renderChart(chart, indent);
-            case ShapeGroup group -> renderShapeGroup(group, indent);
+            case ShapeGroup group -> {
+                renderShapeGroup(group, indent);
+                renderAnchorParagraph(group.wrap(), indent, listLevel, next);
+            }
             case Equation equation -> renderEquation(equation, indent);
             default -> {
             }
@@ -324,6 +332,12 @@ final class PdfBlockRenderer {
      * area takes exactly its height.
      */
     private void renderShapeGroup(ShapeGroup group, double indent) {
+        if (group.wrap() != ImageWrap.NONE) {
+            renderFloating(group.wrap(), group.placement(), group.altText(), null, () -> null, group.width().points(), group.height().points(),
+                    (width, height, x, y) -> drawShapeGroup(group, Math.min(1, width / group.width().points()), x, y + height), group.isFigure() ? "Figure" : "Div");
+            return;
+        }
+
         double gap = group.isFigure() ? Math.min(6, page.contentHeight() / 10) : 0;
         double scale = Math.min(1, Math.min(Math.max(1, page.contentWidth() - indent) / group.width().points(),
                 Math.max(1, page.contentHeight() - gap) / group.height().points()));
@@ -345,10 +359,21 @@ final class PdfBlockRenderer {
             double shapeHeight = placed.shape().height().points();
             double x = left + placed.x().points();
             double y = top - placed.y().points() - shapeHeight;
-            page.drawShape(placed.shape(), width, shapeHeight, x, y);
-            if (placed.shape().content() != null) {
-                drawTextBoxContent(placed.shape().content(), width, shapeHeight, x, y, inset);
-            }
+            drawTurnedShape(placed.shape(), width, shapeHeight, x, y, inset);
+        }
+    }
+
+    /** A shape with its text, turned about its centre; (x, y) is the lower left corner of the unturned box. */
+    private void drawTurnedShape(DrawingShape shape, double width, double height, double x, double y, double inset) {
+        if (shape.rotation() != 0) {
+            page.beginRotation(x + width / 2, y + height / 2, shape.rotation());
+        }
+        page.drawShape(shape, width, height, x, y);
+        if (shape.content() != null) {
+            drawTextBoxContent(shape.content(), width, height, x, y, inset);
+        }
+        if (shape.rotation() != 0) {
+            page.endRotation();
         }
     }
 
@@ -367,8 +392,8 @@ final class PdfBlockRenderer {
             return null;
         }
         ImageBlock preview = embedded.preview();
-        return new ImageBlock(preview.rawData(), preview.mediaType()).withWidth(embedded.width()).withHeight(embedded.height())
-                .withAltText(!embedded.progId().isEmpty() ? embedded.progId() : null);
+        return previews.computeIfAbsent(embedded, object -> new ImageBlock(preview.rawData(), preview.mediaType()).withWidth(object.width())
+                .withHeight(object.height()).withAltText(!object.progId().isEmpty() ? object.progId() : null));
     }
 
     void renderEndnotes() {
@@ -480,18 +505,7 @@ final class PdfBlockRenderer {
 
     private void renderShape(DrawingShape shape, double indent) {
         String tag = shape.kind() == ShapeKind.TEXT_BOX ? "Div" : null;
-        BoxDrawer draw = (width, height, x, y) -> {
-            if (shape.rotation() != 0) {
-                page.beginRotation(x + width / 2, y + height / 2, shape.rotation());
-            }
-            page.drawShape(shape, width, height, x, y);
-            if (shape.content() != null) {
-                drawTextBoxContent(shape.content(), width, height, x, y, 4);
-            }
-            if (shape.rotation() != 0) {
-                page.endRotation();
-            }
-        };
+        BoxDrawer draw = (width, height, x, y) -> drawTurnedShape(shape, width, height, x, y, 4);
         if (shape.wrap() != ImageWrap.NONE) {
             renderFloating(shape.wrap(), FloatPlacement.of(shape), shape.altText(), null, () -> null, shape.width().points(), Math.max(shape.height().points(), 1),
                     draw, tag != null ? tag : "Figure");
@@ -697,7 +711,12 @@ final class PdfBlockRenderer {
         page.advance(height + gap);
     }
 
-    private void renderVectorImage(ImageBlock image, double indent) {
+    /** An SVG converted once (the resources it registers are the document's), null (reported) when it cannot be. */
+    private SvgDrawing vectorDrawing(ImageBlock image) {
+        if (vectorDrawings.containsKey(image)) {
+            return vectorDrawings.get(image);
+        }
+
         images.check(image);
         List<String> warnings = new ArrayList<>();
         SvgDrawing drawing = SvgConverter.tryConvert(image.rawData(), page::alphaState, warnings, page::renderSvgText, page::registerSvgGradient,
@@ -708,6 +727,14 @@ final class PdfBlockRenderer {
         warnings.forEach(handler::report);
         if (drawing == null) {
             handler.report("PDF: the SVG image could not be converted.");
+        }
+        vectorDrawings.put(image, drawing);
+        return drawing;
+    }
+
+    private void renderVectorImage(ImageBlock image, double indent) {
+        SvgDrawing drawing = vectorDrawing(image);
+        if (drawing == null) {
             return;
         }
         ImageLayout.Size size = ImageLayout.resolve(image);
@@ -872,13 +899,17 @@ final class PdfBlockRenderer {
         return NetText.trim(builder.toString());
     }
 
+    private static String dateText(DateField field) {
+        return DatePicture.format(field.value() != null ? field.value() : OffsetDateTime.now(), field.format());
+    }
+
     private void appendInlines(StringBuilder builder, List<Inline> inlines) {
         for (Inline inline : inlines) {
             switch (inline) {
                 case TextRun run when !Boolean.TRUE.equals(RunFormatResolver.resolve(run, null, RunFormatResolver.find(characterStyles, run.characterStyleName())).hidden()) ->
                     builder.append(run.text());
                 case Hyperlink hyperlink -> appendInlines(builder, hyperlink.inlines());
-                case DateField dateField -> builder.append((dateField.value() != null ? dateField.value() : OffsetDateTime.now()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd")));
+                case DateField dateField -> builder.append(dateText(dateField));
                 default -> {
                 }
             }
@@ -1170,7 +1201,12 @@ final class PdfBlockRenderer {
                 PdfFontHandle hangingFont = page.fonts().font(null, marker.bold(), false);
                 double markerEnd = markerStart + hangingFont.measure(marker.text(), defaults.fontSize().points());
                 double minGap = defaults.fontSize().points() * MIN_TAB_GAP_EM;
-                if (markerEnd + minGap > leftEdge + firstLineOffset) {
+                if (marker.suffix() == ListSuffix.NOTHING) {
+                    // The text follows the marker directly (SPACE: after the width of a space).
+                    firstLineOffset = markerEnd - leftEdge;
+                } else if (marker.suffix() == ListSuffix.SPACE) {
+                    firstLineOffset = markerEnd + hangingFont.measure(" ", defaults.fontSize().points()) - leftEdge;
+                } else if (markerEnd + minGap > leftEdge + firstLineOffset) {
                     firstLineOffset = nextTab(null, page.contentLeft(), markerEnd, minGap).x() - leftEdge;
                 }
             }
@@ -1358,26 +1394,48 @@ final class PdfBlockRenderer {
     private void renderList(ListBlock list, int parentLevel) {
         // The level follows the actual nesting; NestingLevel can increase it.
         int level = Math.max(list.nestingLevel(), parentLevel + 1);
-        double markerX = page.contentLeft() + (level * LIST_INDENT) - LIST_HANGING;
-        double contentIndent = level * LIST_INDENT;
         try (ParagraphSpacing.Scope scope = spacing.enterList(list)) {
             NumberingLevel spec = numbering.level(list, level);
+            NumberingDefinition definition = numbering.definition(list);
+            int levelIndex = Math.clamp(level, 1, NumberingDefinition.MAX_LEVELS) - 1;
+            // The text starts at the level's indent (ListIndents), the marker at its first-line indent.
+            double contentIndent = ListIndents.left(spec, levelIndex);
             // OF-B02: a list continues the numbering of the same definition and level.
             ListCounter counter = new ListCounter(list.numberingName(), level);
             int number = spec.kind() == ListKind.NUMBER ? listNumbers.getOrDefault(counter, spec.start() - 1) : 0;
             for (ListItem item : list.items()) {
+                // An item that only holds a nested list (as Word writes deeper ODT levels) has no number or marker of its
+                // own: its lists are drawn at their own level, as DOCX writes them.
+                if (holdsOnlyLists(item)) {
+                    for (Block nested : item.blocks()) {
+                        renderBlock(nested, contentIndent, level, null);
+                    }
+                    continue;
+                }
+
                 number++;
-                // A new item restarts the deeper levels, as Word and LibreOffice count them.
+                // A new item restarts the deeper levels, as Word and LibreOffice count them; its own number is known to the
+                // lists inside it (a label such as "%1.%2" shows it).
                 for (int deeper = level + 1; deeper <= NumberingDefinition.MAX_LEVELS; deeper++) {
                     listNumbers.remove(new ListCounter(list.numberingName(), deeper));
                 }
-                ListMarker marker = new ListMarker(spec.kind() == ListKind.NUMBER ? formatListNumber(number, spec.format()) + "." : bullet(level), markerX,
-                        spec.numberColor(), spec.numberBold());
+                if (spec.kind() == ListKind.NUMBER) {
+                    listNumbers.put(counter, number);
+                }
+
+                // The marker stands where the item's first line starts: the paragraph's own indents over the level's.
+                ParagraphStyle firstStyle = firstStyle(item);
+                double markerX = page.contentLeft() + ListIndents.itemLeft(spec, levelIndex, firstStyle) + ListIndents.itemFirstLine(spec, firstStyle);
+                ListMarker marker = new ListMarker(spec.kind() == ListKind.NUMBER
+                        ? label(list, definition, levelIndex, number, listNumbers) : bulletOf(spec, level),
+                        markerX, spec.numberColor(), spec.numberBold() || isMarkBold(firstStyle), spec.suffix());
                 for (int index = 0; index < item.blocks().size(); index++) {
                     Block block = item.blocks().get(index);
                     Block next = index + 1 < item.blocks().size() ? item.blocks().get(index + 1) : null;
                     switch (block) {
-                        case Paragraph paragraph -> new ParagraphLayout(styleOf(paragraph), paragraph.inlines(), null, contentIndent).marker(marker)
+                        // (the numbered paragraph's first line starts with its marker, which stands at its first-line indent)
+                        case Paragraph paragraph -> new ParagraphLayout(marker == null ? styleOf(paragraph) : styleOf(paragraph).withFirstLineIndent(null),
+                                paragraph.inlines(), null, contentIndent).marker(marker)
                                 .compact(spacing.isCompact(paragraph)).render();
                         case Heading heading -> renderHeading(heading, contentIndent, marker, firstLineHeight(next));
                         default -> {
@@ -1399,46 +1457,6 @@ final class PdfBlockRenderer {
                 listNumbers.put(counter, number);
             }
         }
-    }
-
-    private static String formatListNumber(int number, ListNumberFormat format) {
-        return switch (format) {
-            case LOWER_ROMAN -> toRoman(number).toLowerCase(java.util.Locale.ROOT);
-            case UPPER_ROMAN -> toRoman(number);
-            case LOWER_LETTER -> toLetters(number).toLowerCase(java.util.Locale.ROOT);
-            case UPPER_LETTER -> toLetters(number);
-            default -> Integer.toString(number);
-        };
-    }
-
-    private static final int[] ROMAN_VALUES = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
-    private static final String[] ROMAN_TEXTS = {"M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"};
-
-    private static String toRoman(int number) {
-        if (number < 1 || number > 3999) {
-            return Integer.toString(number);
-        }
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < ROMAN_VALUES.length; i++) {
-            while (number >= ROMAN_VALUES[i]) {
-                builder.append(ROMAN_TEXTS[i]);
-                number -= ROMAN_VALUES[i];
-            }
-        }
-        return builder.toString();
-    }
-
-    private static String toLetters(int number) {
-        if (number < 1) {
-            return Integer.toString(number);
-        }
-        StringBuilder builder = new StringBuilder();
-        while (number > 0) {
-            number--;
-            builder.insert(0, (char) ('A' + number % 26));
-            number /= 26;
-        }
-        return builder.toString();
     }
 
     private void renderTable(TableBlock table) {
@@ -1783,6 +1801,18 @@ final class PdfBlockRenderer {
                         page.drawMath(mathBox, x + shift, top - mathBox.ascent * mathScale, mathScale);
                         page.endStructure();
                     }));
+                }
+                case DrawingShape shape -> {
+                    // In a cell a shape stands in the line, also a floating one, as a picture does.
+                    flushText.run();
+                    double shapeScale = Math.min(1, Math.min(available / Math.max(1, shape.width().points()), maxBoxHeight / Math.max(1, shape.height().points())));
+                    double shapeWidth = shape.width().points() * shapeScale;
+                    double shapeHeight = shape.height().points() * shapeScale;
+                    CellLine line = new CellLine(null, shapeWidth, Math.max(1, shapeHeight),
+                            (x, top) -> drawTurnedShape(shape, shapeWidth, shapeHeight, x, top - shapeHeight, 4));
+                    line.figure = shape.content() == null;
+                    line.altText = shape.altText();
+                    lines.add(line);
                 }
                 case ShapeGroup group -> {
                     flushText.run();
@@ -2361,7 +2391,7 @@ final class PdfBlockRenderer {
             }
             if (inline instanceof com.maganati.reglet.PageNumberField) {
                 // The page number follows the section's numbering (PageNumberStart), as in the header/footer.
-                atoms.add(fieldAtom(Integer.toString(page.displayPageNumber()), headingSize, paragraphStyle));
+                atoms.add(fieldAtom(page.displayPageNumberText(), headingSize, paragraphStyle));
                 continue;
             }
             if (inline instanceof com.maganati.reglet.PageCountField) {
@@ -2373,8 +2403,7 @@ final class PdfBlockRenderer {
                 continue;
             }
             if (inline instanceof DateField dateField) {
-                atoms.add(fieldAtom((dateField.value() != null ? dateField.value() : OffsetDateTime.now()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd")), headingSize,
-                        paragraphStyle));
+                atoms.add(fieldAtom(dateText(dateField), headingSize, paragraphStyle));
                 continue;
             }
             if (inline instanceof com.maganati.reglet.AlignmentTab) {
@@ -2436,9 +2465,22 @@ final class PdfBlockRenderer {
                 continue;
             }
             if (inline instanceof com.maganati.reglet.InlineImage inlineImage) {
+                // An inline SVG (also an EMF or WMF read as one) is drawn as vectors; its raster fallback stands in when it cannot be.
+                SvgDrawing vector = inlineImage.image().mediaType() == ImageMediaType.SVG ? vectorDrawing(inlineImage.image()) : null;
+                ImageLayout.Size vectorSize = vector != null ? ImageLayout.resolve(inlineImage.image()) : null;
+                if (vector != null && vectorSize.width().points() > 0 && vectorSize.height().points() > 0) {
+                    double vectorFit = Math.min(1, Math.min(page.contentWidth() / vectorSize.width().points(), page.contentHeight() * 0.9 / vectorSize.height().points()));
+                    RunFormat vectorFormat = plainRunFormat(null, headingSize, paragraphStyle);
+                    TextAtom vectorAtom = plainAtom("\uFFFC", vectorFormat.font(), vectorFormat.size(), vectorFormat.color());
+                    vectorAtom.image = new InlineImageBox(null, vectorSize.width().points() * vectorFit, vectorSize.height().points() * vectorFit,
+                            inlineImage.image().crop(), inlineImage.image().altText(), vector);
+                    atoms.add(vectorAtom);
+                    continue;
+                }
+
                 ImageBlock image = inlineImage.image().mediaType() == ImageMediaType.SVG ? inlineImage.image().rasterFallback() : inlineImage.image();
                 if (image == null) {
-                    handler.report("PDF: an inline SVG image without a raster fallback is left out.");
+                    handler.report("PDF: an inline SVG image that cannot be drawn and has no raster fallback is left out.");
                     continue;
                 }
                 // As a block image does, a picture larger than the page is scaled down to fit.
@@ -2446,7 +2488,7 @@ final class PdfBlockRenderer {
                 double fit = Math.min(1, Math.min(page.contentWidth() / handle.width(), page.contentHeight() * 0.9 / handle.height()));
                 RunFormat format = plainRunFormat(null, headingSize, paragraphStyle);
                 TextAtom atom = plainAtom("￼", format.font(), format.size(), format.color());
-                atom.image = new InlineImageBox(handle, handle.width() * fit, handle.height() * fit, image.crop(), inlineImage.image().altText());
+                atom.image = new InlineImageBox(handle, handle.width() * fit, handle.height() * fit, image.crop(), inlineImage.image().altText(), null);
                 atoms.add(atom);
                 continue;
             }
@@ -2998,10 +3040,9 @@ final class PdfBlockRenderer {
             if (!result.isEmpty()) {
                 TextAtom previous = result.get(result.size() - 1);
                 if (isText(previous) && isText(atom)) {
-                    String previousText = previous.text;
-                    int lastIndex = previousText.length() - (Character.isLowSurrogate(previousText.charAt(previousText.length() - 1)) && previousText.length() > 1 ? 2 : 1);
-                    if (spaced.test(convertToUtf32(previousText, lastIndex), convertToUtf32(atom.text, 0))) {
-                        TextAtom eastAsian = spacingKind(convertToUtf32(atom.text, 0)) == SpacingClass.EAST_ASIAN ? atom : previous;
+                    int next = scalar(atom.text.codePointAt(0));
+                    if (spaced.test(scalar(previous.text.codePointBefore(previous.text.length())), next)) {
+                        TextAtom eastAsian = spacingKind(next) == SpacingClass.EAST_ASIAN ? atom : previous;
                         TextAtom gap = atom.copy();
                         gap.text = "";
                         gap.gap = 0.25 * eastAsian.fontSize;
@@ -3049,19 +3090,9 @@ final class PdfBlockRenderer {
         return result;
     }
 
-    /** C# {@code char.ConvertToUtf32(text, index)}; throws for an unpaired surrogate like .NET. */
-    private static int convertToUtf32(String text, int index) {
-        char c = text.charAt(index);
-        if (Character.isHighSurrogate(c)) {
-            if (index + 1 < text.length() && Character.isLowSurrogate(text.charAt(index + 1))) {
-                return Character.toCodePoint(c, text.charAt(index + 1));
-            }
-            throw new IllegalArgumentException("Found a high surrogate char without a following low surrogate at index: " + index);
-        }
-        if (Character.isLowSurrogate(c)) {
-            throw new IllegalArgumentException("Found a low surrogate char without a preceding high surrogate at index: " + index);
-        }
-        return c;
+    /** A lone surrogate (from a damaged source) counts as U+FFFD. */
+    private static int scalar(int codePoint) {
+        return codePoint >= Character.MIN_SURROGATE && codePoint <= Character.MAX_SURROGATE ? 0xFFFD : codePoint;
     }
 
     private static SpacingClass spacingKind(int codePoint) {
@@ -3369,7 +3400,13 @@ final class PdfBlockRenderer {
                         page.beginAlt(image.altText());
                     }
                     drawCropped(image.crop(), image.width(), image.height(), imageLeft, baseline,
-                            (drawWidth, drawHeight, drawX, drawY) -> page.drawImage(image.handle().resourceName(), drawWidth, drawHeight, drawX, drawY));
+                            (drawWidth, drawHeight, drawX, drawY) -> {
+                                if (image.vector() != null) {
+                                    page.drawVector(image.vector(), drawWidth, drawHeight, drawX, drawY);
+                                } else {
+                                    page.drawImage(image.handle().resourceName(), drawWidth, drawHeight, drawX, drawY);
+                                }
+                            });
                     if (hasAlt) {
                         page.endMarkedContent();
                     }
@@ -3602,6 +3639,30 @@ final class PdfBlockRenderer {
         return atoms;
     }
 
+    /** A bullet level's own character when the font can draw it, else the default bullet of the level. */
+    private String bulletOf(NumberingLevel spec, int level) {
+        return spec.label() != null && page.fonts().font(null, false, false).canEncode(spec.label()) ? spec.label() : bullet(level);
+    }
+
+    /** The label of a numbered item: its own number and, for a label such as "%1.%2", the counters of the levels above. */
+    private static String label(ListBlock list, NumberingDefinition definition, int levelIndex, int number, Map<ListCounter, Integer> counters) {
+        return ListNumbers.label(definition, levelIndex, at -> at == levelIndex ? number
+                : counters.getOrDefault(new ListCounter(list.numberingName(), at + 1), definition.levels().get(at).start()));
+    }
+
+    private static boolean holdsOnlyLists(ListItem item) {
+        return !item.blocks().isEmpty() && item.blocks().stream().allMatch(block -> block instanceof ListBlock);
+    }
+
+    /** The style of the item's first paragraph, the default without one. */
+    private ParagraphStyle firstStyle(ListItem item) {
+        return !item.blocks().isEmpty() && item.blocks().get(0) instanceof Paragraph paragraph ? styleOf(paragraph) : ParagraphStyle.DEFAULT;
+    }
+
+    private static boolean isMarkBold(ParagraphStyle style) {
+        return Boolean.TRUE.equals(style.markBold() != null ? style.markBold() : style.bold());
+    }
+
     private String bullet(int level) {
         String symbol = switch ((level - 1) % 3) {
             case 0 -> "•";
@@ -3611,7 +3672,19 @@ final class PdfBlockRenderer {
         return page.fonts().font(null, false, false).canEncode(symbol) ? symbol : "•";
     }
 
+    /**
+     * Lists in a table cell become paragraphs with a hanging indent, laid out as {@link #renderList} lays out a list in the
+     * body: the text at the level's indent and the item's own ({@link ListIndents}), the marker at its first-line indent, the
+     * label with the numbers of the levels above (counted through the cell), the level's suffix (a tab to the text, a space
+     * or nothing) and the mark's bold; an item that only holds nested lists has no marker of its own. Further paragraphs of
+     * an item line up with its text.
+     */
     private List<Block> flattenCellLists(List<Block> blocks, int parentLevel, NumberingLookup lookup, Function<Integer, String> bulletOf) {
+        return flattenCellLists(blocks, parentLevel, 0, lookup, bulletOf, new HashMap<>());
+    }
+
+    private List<Block> flattenCellLists(List<Block> blocks, int parentLevel, double parentIndent, NumberingLookup lookup, Function<Integer, String> bulletOf,
+            Map<ListCounter, Integer> counters) {
         List<Block> result = new ArrayList<>();
         for (Block block : blocks) {
             if (!(block instanceof ListBlock list)) {
@@ -3620,33 +3693,61 @@ final class PdfBlockRenderer {
                     result.add(block);
                 } else {
                     ParagraphStyle style = styleOf(paragraph);
-                    result.add(new Paragraph(paragraph.inlines()).withStyle(style.withLeftIndent(Length.fromPoints(lengthOrZero(style.leftIndent()) + (parentLevel * LIST_INDENT)))));
+                    result.add(new Paragraph(paragraph.inlines()).withStyle(style.withLeftIndent(Length.fromPoints(lengthOrZero(style.leftIndent()) + parentIndent))));
                 }
                 continue;
             }
             // The level follows the actual nesting; NestingLevel can increase it (as in renderList).
             int level = Math.max(list.nestingLevel(), parentLevel + 1);
             NumberingLevel spec = lookup.level(list, level);
-            int number = spec.start();
+            NumberingDefinition definition = lookup.definition(list);
+            int levelIndex = Math.clamp(level, 1, NumberingDefinition.MAX_LEVELS) - 1;
+            double contentIndent = ListIndents.left(spec, levelIndex);
+            ListCounter counter = new ListCounter(list.numberingName(), level);
+            int number = counters.getOrDefault(counter, spec.start() - 1);
             for (ListItem item : list.items()) {
-                TextRun marker = new TextRun((spec.kind() == ListKind.NUMBER ? formatListNumber(number, spec.format()) + "." : bulletOf.apply(level)) + "\t")
-                        .withBold(spec.numberBold()).withColor(spec.numberColor());
+                if (holdsOnlyLists(item)) {
+                    result.addAll(flattenCellLists(item.blocks(), level, contentIndent, lookup, bulletOf, counters));
+                    continue;
+                }
+
                 number++;
+                for (int deeper = level + 1; deeper <= NumberingDefinition.MAX_LEVELS; deeper++) {
+                    counters.remove(new ListCounter(list.numberingName(), deeper));
+                }
+                if (spec.kind() == ListKind.NUMBER) {
+                    counters.put(counter, number);
+                }
+
+                ParagraphStyle firstStyle = firstStyle(item);
+                String label = spec.kind() == ListKind.NUMBER ? label(list, definition, levelIndex, number, counters)
+                        : spec.label() == null ? bulletOf.apply(level) : bulletOf(spec, level);
+                TextRun marker = new TextRun(label + switch (spec.suffix()) {
+                    case TAB -> "\t";
+                    case SPACE -> " ";
+                    default -> "";
+                }).withBold(spec.numberBold() || isMarkBold(firstStyle)).withColor(spec.numberColor());
+
                 // The marker goes onto the item's first paragraph; an item starting with something else gets its own line.
-                List<Block> inner = flattenCellLists(item.blocks(), level, lookup, bulletOf);
+                List<Block> inner = flattenCellLists(item.blocks(), level, contentIndent, lookup, bulletOf, counters);
                 if (!item.blocks().isEmpty() && item.blocks().get(0) instanceof Paragraph && !inner.isEmpty() && inner.get(0) instanceof Paragraph first) {
-                    inner.set(0, hanging(first, marker));
+                    inner.set(0, hanging(first, marker, ListIndents.itemFirstLine(spec, firstStyle)));
                 } else {
-                    ParagraphStyle itemStyle = new ParagraphStyle().withLeftIndent(Length.fromPoints(level * LIST_INDENT));
-                    inner.add(0, hanging(new Paragraph(List.of()).withStyle(itemStyle), marker));
+                    ParagraphStyle itemStyle = new ParagraphStyle().withLeftIndent(Length.fromPoints(contentIndent));
+                    inner.add(0, hanging(new Paragraph(List.of()).withStyle(itemStyle), marker, ListIndents.firstLine(spec)));
                 }
                 result.addAll(inner);
+            }
+
+            // A later list of the same definition in the cell continues the count.
+            if (spec.kind() == ListKind.NUMBER) {
+                counters.put(counter, number);
             }
         }
         return result;
     }
 
-    private Paragraph hanging(Paragraph paragraph, TextRun marker) {
+    private Paragraph hanging(Paragraph paragraph, TextRun marker, double firstLine) {
         ParagraphStyle style = styleOf(paragraph);
         List<Inline> inlines = new ArrayList<>();
         inlines.add(marker);
@@ -3656,7 +3757,7 @@ final class PdfBlockRenderer {
         if (style.tabStops() != null) {
             tabStops.addAll(style.tabStops());
         }
-        return new Paragraph(inlines).withStyle(style.withFirstLineIndent(Length.fromPoints(-LIST_HANGING)).withTabStops(tabStops));
+        return new Paragraph(inlines).withStyle(style.withFirstLineIndent(Length.fromPoints(firstLine)).withTabStops(tabStops));
     }
 
     /** A footnote: its number and text. */
@@ -3678,9 +3779,10 @@ final class PdfBlockRenderer {
         }
     }
 
-    private record InlineImageBox(PdfImageHandle handle, double width, double height, ImageCrop crop, String altText) {}
+    /** An inline picture: a raster image's handle, or an SVG's drawing. */
+    private record InlineImageBox(PdfImageHandle handle, double width, double height, ImageCrop crop, String altText, SvgDrawing vector) {}
 
-    private record ListMarker(String text, double x, Color color, boolean bold) {}
+    private record ListMarker(String text, double x, Color color, boolean bold, ListSuffix suffix) {}
 
     /** Draws a box line at (x, top). */
     @FunctionalInterface

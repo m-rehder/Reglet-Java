@@ -146,13 +146,19 @@ final class PdfChartPainter {
         if (width(text, size) <= available) {
             return text;
         }
-        for (int length = text.length() - 1; length > 0; length--) {
-            String candidate = text.substring(0, length) + "…";
-            if (width(candidate, size) <= available) {
-                return candidate;
+        // Binary search for the longest prefix that fits: trying every length measured a 5,000-character label
+        // millions of times, on every page that repeats the chart.
+        int fits = 0;
+        int tooLong = text.length();
+        while (tooLong - fits > 1) {
+            int length = (fits + tooLong) / 2;
+            if (width(text.substring(0, length) + "…", size) <= available) {
+                fits = length;
+            } else {
+                tooLong = length;
             }
         }
-        return "";
+        return fits == 0 ? "" : text.substring(0, fits) + "…";
     }
 
     private void paint() {

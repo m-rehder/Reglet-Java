@@ -1,5 +1,7 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.WriteProgress;
+import java.util.function.Consumer;
 import com.maganati.reglet.DocumentMetadata;
 import com.maganati.reglet.ImageBlock;
 import com.maganati.reglet.ImageMediaType;
@@ -30,7 +32,8 @@ import java.util.Set;
 final class PdfHtmlPages {
     private PdfHtmlPages() {}
 
-    static String pagesToHtml(byte[] data, DocumentMetadata metadata, FontCollection fonts, PdfHtmlOptions settings, UnsupportedFeatureHandler handler) {
+    static String pagesToHtml(byte[] data, DocumentMetadata metadata, FontCollection fonts, PdfHtmlOptions settings, UnsupportedFeatureHandler handler,
+            Consumer<WriteProgress> progress) {
         PdfFile file = PdfFile.load(data);
         List<PdfDocumentReader.PageEntry> pages = PdfDocumentReader.pages(file);
         // Ids and font families carry a token of the document, so two fragments on one host page do not collide.
@@ -38,9 +41,12 @@ final class PdfHtmlPages {
         String token = p + HexFormat.of().formatHex(PdfCrypto.sha256(data)).substring(0, 8).toLowerCase(Locale.ROOT);
         HtmlPagePainter painter = new HtmlPagePainter(file, fonts, p, token, handler);
         StringBuilder body = new StringBuilder();
-        for (PdfDocumentReader.PageEntry page : pages) {
+        for (int index = 0; index < pages.size(); index++) {
             Cancellation.check();
-            painter.paint(page, body);
+            painter.paint(pages.get(index), body);
+            if (progress != null) {
+                progress.accept(new WriteProgress("html page", index + 1, pages.size()));
+            }
         }
         StringBuilder html = new StringBuilder();
         if (settings.output() != HtmlOutput.FRAGMENT) {
@@ -824,6 +830,10 @@ final class PdfHtmlPages {
         }
 
         private static String n(double value) {
+            String fast = PdfContentWriter.fastNumber(value);
+            if (fast != null) {
+                return fast;
+            }
             double rounded = NetMath.round(value, 3);
             return NetFormat.fixed(rounded == 0 ? 0 : rounded, 3);
         }

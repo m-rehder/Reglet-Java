@@ -9,6 +9,12 @@ final class PdfToUnicodeMap {
     private static final int MAX_CODE = 0xFFFF;
     private final Map<Integer, String> map = new HashMap<>();
 
+    /**
+     * The characters bfrange entries may still write: a long target times 65,536 codes, range after range, would take
+     * gigabytes; a real map writes a few characters a code.
+     */
+    private long rangeCharacters = 1 << 22;
+
     private PdfToUnicodeMap() {}
 
     static PdfToUnicodeMap parse(String cmap) {
@@ -78,7 +84,7 @@ final class PdfToUnicodeMap {
                 // target is UTF-16BE; per code the last code unit is incremented (ISO 32000-1, 9.10.3).
                 String prefix = baseText.substring(0, baseText.length() - 1);
                 char lastUnit = baseText.charAt(baseText.length() - 1);
-                for (int code = start; code <= end && lastUnit + (code - start) <= Character.MAX_VALUE; code++) {
+                for (int code = start; code <= end && lastUnit + (code - start) <= Character.MAX_VALUE && (rangeCharacters -= baseText.length()) >= 0; code++) {
                     map.put(code, prefix + (char) (lastUnit + (code - start)));
                 }
             }

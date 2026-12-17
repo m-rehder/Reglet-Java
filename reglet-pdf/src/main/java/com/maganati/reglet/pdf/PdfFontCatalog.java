@@ -26,6 +26,9 @@ final class PdfFontCatalog {
     private final PdfTrueTypeFontManager embeddedFonts;
     private final FontCollection embeddedSources;
     private final boolean requireEmbeddedFonts;
+
+    /** PDF/A and PDF/UA forbid drawing the replacement glyph of an embedded font. */
+    private final boolean requireGlyphs;
     private final String defaultFamily;
     private final Map<String, PdfFontHandle> handles = new HashMap<>();
     private final FontCollection restrictedFonts;
@@ -41,11 +44,13 @@ final class PdfFontCatalog {
 
     PdfFontCatalog(PdfStandardFontManager standardFonts, PdfTrueTypeFontManager embeddedFonts, FontCollection embeddedSources,
             boolean requireEmbeddedFonts, String defaultFamily) {
-        this(standardFonts, embeddedFonts, embeddedSources, requireEmbeddedFonts, defaultFamily, null, null);
+        this(standardFonts, embeddedFonts, embeddedSources, requireEmbeddedFonts, defaultFamily, null, null, false);
     }
 
     PdfFontCatalog(PdfStandardFontManager standardFonts, PdfTrueTypeFontManager embeddedFonts, FontCollection embeddedSources,
-            boolean requireEmbeddedFonts, String defaultFamily, FontCollection restrictedFonts, UnsupportedFeatureHandler handler) {
+            boolean requireEmbeddedFonts, String defaultFamily, FontCollection restrictedFonts, UnsupportedFeatureHandler handler,
+            boolean requireGlyphs) {
+        this.requireGlyphs = requireGlyphs || requireEmbeddedFonts;
         this.restrictedFonts = restrictedFonts;
         this.handler = handler;
         this.standardFonts = Objects.requireNonNull(standardFonts, "standardFonts");
@@ -112,7 +117,7 @@ final class PdfFontCatalog {
                     PdfEmbeddedFont embedded = embeddedFonts.font(lookup, match.face());
                     handle = new PdfFontHandle(() -> embedded.resourceName, new PdfEmbeddedFontMetrics(embedded.font), true,
                             text -> encodeGlyphs(embedded, text), text -> canEncodeGlyphs(embedded.font, text), match.syntheticBold(),
-                            match.syntheticItalic(), embedded.shaper, embedded::recordShaped, requireEmbeddedFonts);
+                            match.syntheticItalic(), embedded.shaper, embedded::recordShaped, requireGlyphs);
                     handles.put(embeddedKey, handle);
                 }
                 return handle;

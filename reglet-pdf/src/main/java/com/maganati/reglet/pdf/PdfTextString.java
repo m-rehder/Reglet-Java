@@ -88,6 +88,13 @@ final class PdfTextString {
                 rest = "/" + rest;
             }
             target = match.group(1).toLowerCase(Locale.ROOT) + "://" + user + host + port + rest;
+        } else if (target.regionMatches(true, 0, "mailto:", 0, 7) && target.indexOf('@') > 0 && target.indexOf('@') == target.lastIndexOf('@')) {
+            // One address: the scheme and the host in lower case, as .NET's Uri writes them.
+            int query = target.indexOf('?') >= 0 ? target.indexOf('?') : target.length();
+            int at = target.indexOf('@');
+            if (at < query) {
+                target = "mailto:" + target.substring(7, at) + target.substring(at, query).toLowerCase(Locale.ROOT) + target.substring(query);
+            }
         }
 
         StringBuilder builder = new StringBuilder(target.length());

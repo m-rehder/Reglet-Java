@@ -1,5 +1,6 @@
 package com.maganati.reglet.pdf;
 
+import java.nio.charset.StandardCharsets;
 import com.maganati.reglet.ImageBlock;
 import com.maganati.reglet.ImageMediaType;
 import com.maganati.reglet.ResourceLimits;
@@ -17,10 +18,12 @@ final class PdfImageManager {
     private final PdfFileWriter file;
     private final PdfResourceManager resources;
     private final ResourceLimits limits;
+    private final boolean pdfA;
     // shortcut: C# keys by record value equality, here by instance; equal but distinct ImageBlocks are embedded twice.
     private final Map<ImageBlock, PdfImageHandle> images = new IdentityHashMap<>();
 
-    PdfImageManager(PdfFileWriter file, PdfResourceManager resources, ResourceLimits limits) {
+    PdfImageManager(PdfFileWriter file, PdfResourceManager resources, ResourceLimits limits, boolean pdfA) {
+        this.pdfA = pdfA;
         this.file = Objects.requireNonNull(file, "file");
         this.resources = Objects.requireNonNull(resources, "resources");
         this.limits = Objects.requireNonNull(limits, "limits");
@@ -56,10 +59,33 @@ final class PdfImageManager {
         String colorSpace = switch (metadata.components()) {
             case 1 -> "/DeviceGray";
             case 3 -> "/DeviceRGB";
-            default -> throw new UnsupportedFeatureException("Only grayscale and RGB JPEG are supported (found: " + metadata.components() + " components).");
+            case 4 -> {
+                // The output intent of PDF/A is sRGB, which allows no DeviceCMYK. Adobe's programs store CMYK inverted and
+                // mark it (APP14).
+                if (pdfA) {
+                    throw new UnsupportedFeatureException("A CMYK JPEG is not allowed in PDF/A with an sRGB output intent.");
+                }
+                yield "/DeviceCMYK" + (hasAdobeMarker(data) ? " /Decode [1 0 1 0 1 0 1 0]" : "");
+            }
+            default -> throw new UnsupportedFeatureException("Only grayscale, RGB and CMYK JPEG are supported (found: " + metadata.components() + " components).");
         };
         file.writeStreamObject(objectNumber, data, "/Type /XObject /Subtype /Image /Width " + metadata.pixelWidth() + " /Height " + metadata.pixelHeight()
                 + " /ColorSpace " + colorSpace + " /BitsPerComponent 8 /Filter /DCTDecode");
+    }
+
+    private static boolean hasAdobeMarker(byte[] data) {
+        for (int offset = 2; offset + 9 <= data.length && (data[offset] & 0xFF) == 0xFF && (data[offset + 1] & 0xFF) != 0xDA;) {
+            int marker = data[offset + 1] & 0xFF;
+            if (marker == 0xFF) {
+                offset++; // a fill byte
+                continue;
+            }
+            if (marker == 0xEE && new String(data, offset + 4, 5, StandardCharsets.ISO_8859_1).equals("Adobe")) {
+                return true;
+            }
+            offset += 2 + ((data[offset + 2] & 0xFF) << 8 | (data[offset + 3] & 0xFF));
+        }
+        return false;
     }
 
     private void writePng(int objectNumber, byte[] data) {

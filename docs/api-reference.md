@@ -3190,6 +3190,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `PdfPageMode pageMode()` — Mode the viewer opens the document in (`/PageMode`); `PdfPageMode.DEFAULT` writes nothing.
 - `PageTemplate pageTemplate()` — Optional page template (phase S, S04): headers/footers, watermark and page frame.
 - `PdfAConformance pdfA()` — Desired PDF/A conformance (phase R). Default: `PdfAConformance.NONE`.
+- `boolean pdfUA()` — Claims PDF/UA-1 (ISO 14289-1) in the XMP metadata, which needs every font embedded: give the fonts in `fontCollection()` or `fonts()`. Text in a standard font (Helvetica, Times, Courier), which cannot be embedded, leaves the claim out with a warning. Warns about a missing title or language and images without alternative text. Default: `false`.
 - `PdfRevisionMode revisions()` — Which state of the tracked changes the PDF shows (ADR-0027).
 - `PdfSignatureOptions signature()` — Optional digital signature (detached CMS SignedData); a signed document is built in memory and cannot be encrypted.
 - `PdfViewerPreferences viewerPreferences()` — Window flags of the viewer (`/ViewerPreferences`, OF-F02).
@@ -3207,6 +3208,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `PdfWriteOptions withPageMode(PdfPageMode value)` — Returns a copy with `pageMode()` set.
 - `PdfWriteOptions withPageTemplate(PageTemplate value)` — Returns a copy with `pageTemplate()` set.
 - `PdfWriteOptions withPdfA(PdfAConformance value)` — Returns a copy with `pdfA()` set.
+- `PdfWriteOptions withPdfUA(boolean value)` — Returns a copy with `pdfUA()` set.
 - `PdfWriteOptions withRevisions(PdfRevisionMode value)` — Returns a copy with `revisions()` set.
 - `PdfWriteOptions withSignature(PdfSignatureOptions value)` — Returns a copy with `signature()` set.
 - `PdfWriteOptions withViewerPreferences(PdfViewerPreferences value)` — Returns a copy with `viewerPreferences()` set.

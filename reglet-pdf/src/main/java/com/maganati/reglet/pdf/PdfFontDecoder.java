@@ -176,7 +176,7 @@ final class PdfFontDecoder {
                 if (list != null) {
                     for (int offset = 0; offset < list.items().size() && firstCid + offset <= 0xFFFF; offset++) {
                         Double value = file.number(list.items().get(offset));
-                        if (value != null) {
+                        if (firstCid + offset >= 0 && value != null) {
                             map.put((int) (firstCid + offset), value);
                         }
                     }
@@ -186,7 +186,8 @@ final class PdfFontDecoder {
                 Long lastCid = index + 2 < items.size() ? file.integer(items.get(index + 1)) : null;
                 Double value = lastCid != null ? file.number(items.get(index + 2)) : null;
                 if (lastCid != null && value != null) {
-                    for (long cid = firstCid; cid <= Math.min(lastCid, 0xFFFF); cid++) {
+                    // From 0: a negative first CID from a file would fill millions of entries no code reaches.
+                    for (long cid = Math.max(firstCid, 0); cid <= Math.min(lastCid, 0xFFFF); cid++) {
                         map.put((int) cid, value);
                     }
                     index += 3;

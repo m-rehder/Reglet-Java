@@ -50,7 +50,10 @@ final class PdfFormEditor {
     private final List<PdfEmbeddedFont> embedded = new ArrayList<>();
     private final Set<FontFace> restricted = Collections.newSetFromMap(new IdentityHashMap<>());
 
+    private final boolean flatten;
+
     private PdfFormEditor(byte[] bytes, List<String> warnings, PdfFormFillOptions options, boolean flatten) {
+        this.flatten = flatten;
         this.options = options;
         original = bytes;
         file = PdfFile.load(bytes, options.password());
@@ -82,20 +85,20 @@ final class PdfFormEditor {
             warnings.add("PDF: the font family \"" + family + "\" is not in the fonts of the options; values are drawn without it.");
         }
 
-        Map<String, PdfAcroFormTree.Field> fields = new HashMap<>();
+        // Fields of one name are one field to the form's user (ISO 32000-1, 12.7.3.2): each gets the value.
+        Map<String, List<PdfAcroFormTree.Field>> fields = new HashMap<>();
         for (PdfAcroFormTree.Field field : editor.tree.fields()) {
-            fields.putIfAbsent(field.name, field);
+            fields.computeIfAbsent(field.name, name -> new ArrayList<>()).add(field);
         }
         for (Map.Entry<String, String> entry : values.entrySet()) {
-            PdfAcroFormTree.Field field = fields.get(entry.getKey());
-            if (field == null) {
+            List<PdfAcroFormTree.Field> named = fields.get(entry.getKey());
+            if (named == null) {
                 warnings.add("PDF: no field is named \"" + entry.getKey() + "\"; its value is not filled.");
                 continue;
             }
-            if (entry.getValue() == null) {
-                throw new NullPointerException("values");
+            for (PdfAcroFormTree.Field field : named) {
+                editor.fillField(field, entry.getValue());
             }
-            editor.fillField(field, entry.getValue());
         }
 
         editor.dropXfa();
@@ -280,10 +283,9 @@ final class PdfFormEditor {
             }
         }
         String lower = NetText.trim(value).toLowerCase(Locale.ROOT);
-        String on = switch (lower) {
-            case "true", "1", "yes", "on", "x" -> states.isEmpty() ? null : states.get(0);
-            default -> states.contains(value) ? value : null;
-        };
+        // A state of the box first: boxes with the states "0" and "1" exist, and "1" then means that state.
+        String on = states.contains(value) ? value
+                : Set.of("true", "1", "yes", "on", "x").contains(lower) && !states.isEmpty() ? states.get(0) : null;
         if (on == null && !(lower.equals("false") || lower.equals("0") || lower.equals("no") || lower.equals("off") || lower.isEmpty())) {
             warnings.add("PDF: \"" + value + "\" is no state of the check box \"" + field.name + "\" (true, false or " + String.join(", ", states)
                     + "); it is not filled.");
@@ -678,18 +680,28 @@ final class PdfFormEditor {
     /** Lines of at most {@code width}: the paragraphs of the text broken at spaces (a long word stays whole). */
     private static List<String> wrap(String text, double width, ToDoubleFunction<String> measure) {
         List<String> lines = new ArrayList<>();
+        double space = measure.applyAsDouble(" ");
         for (String paragraph : text.replace("\r\n", "\n").split("\n", -1)) {
-            String line = "";
+            // The width of the line is kept, not measured again for each word: a long line in a wide field stays linear.
+            StringBuilder line = new StringBuilder();
+            double lineWidth = 0;
             for (String word : paragraph.split(" ", -1)) {
-                String candidate = line.isEmpty() ? word : line + " " + word;
-                if (!line.isEmpty() && measure.applyAsDouble(candidate) > width) {
-                    lines.add(line);
-                    line = word;
+                double wordWidth = measure.applyAsDouble(word);
+                if (!line.isEmpty() && lineWidth + space + wordWidth > width) {
+                    lines.add(line.toString());
+                    line.setLength(0);
+                    line.append(word);
+                    lineWidth = wordWidth;
                 } else {
-                    line = candidate;
+                    if (!line.isEmpty()) {
+                        line.append(' ');
+                        lineWidth += space;
+                    }
+                    line.append(word);
+                    lineWidth += wordWidth;
                 }
             }
-            lines.add(line);
+            lines.add(line.toString());
         }
         return lines;
     }
@@ -780,8 +792,9 @@ final class PdfFormEditor {
             int next = 0;
             StringBuilder drawing = new StringBuilder("Q\n");
             Map<String, PdfValue> forms = new LinkedHashMap<>();
+            Set<Integer> drawn = new HashSet<>();
             for (PdfValue annotation : annotations) {
-                if (!(annotation instanceof PdfReference reference) || !ours.contains(reference.objectNumber())) {
+                if (!(annotation instanceof PdfReference reference) || !ours.contains(reference.objectNumber()) || !drawn.add(reference.objectNumber())) {
                     continue;
                 }
                 Placed placed = widgets.get(reference.objectNumber());
@@ -1040,6 +1053,16 @@ final class PdfFormEditor {
         // Nothing to change (no value filled, nothing flattened): the file as it is, without an empty revision.
         if (changes.isEmpty() && embedded.isEmpty()) {
             return original;
+        }
+
+        // The signed bytes stay, but the update changes what the signature covered: said here, not found in a viewer.
+        PdfDictionary catalog = file.dictionary(file.trailer().get("Root"));
+        PdfDictionary permissions = catalog != null ? file.dictionary(catalog.get("Perms")) : null;
+        if (permissions != null && permissions.get("DocMDP") != null
+                || tree.fields().stream().anyMatch(field -> field.kind() == PdfFormFieldKind.SIGNATURE && field.value != null)) {
+            warnings.add(flatten
+                    ? "PDF: the file is signed or certified; flattening changes its pages, so viewers will report the signature as broken."
+                    : "PDF: the file is signed or certified; the filled values are changes after the signature, which viewers report and a certification or a field lock may forbid.");
         }
 
         for (PdfEmbeddedFont font : embedded) {

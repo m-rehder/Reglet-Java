@@ -163,7 +163,13 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   and ODT files of the corpus as HTML and 3,746 HTML files (the corpus and those outputs) read and written as HTML and DOCX: the
   same as .NET but for the compression of pictures inside SVG and two damaged files, in which the JDK decodes a broken UTF-8
   sequence into another number of replacement characters
-- [ ] PDF, facade, MCP; then the changed and new C# checks of these modules in `reglet-compat`
+- [x] PDF: list labels, indents and suffixes as in DOCX, turned and floating groups, shapes in cells, inline SVG as vectors, CMYK
+  JPEG, page number formats, PDF/UA-1 (`PdfWriteOptions.pdfUA`), the second layout pass as the document, the progress of pages,
+  the fixes of the .NET audit in forms, updates and font tables. 3,723 DOCX and ODT files of the corpus as PDF (streams inflated):
+  the same as .NET but for the text of an SVG error (3 files), files with the time or a GUID of now, and the order of the
+  structure elements in 5 files, where .NET reuses the place of a removed entry in its `Dictionary`.
+  Not ported: `LayoutPause` (pauses for WebAssembly). With the CSS layout come `PdfTag`, translations, bookmarks of a canvas page
+- [ ] Facade, MCP; then the changed and new C# checks of these modules in `reglet-compat`
 
 In Java: `ImageConversion.ForReading`/`Decode` → `internal.ImageReading`, `ReaderGuard.Warn` → `internal.WarningList.addOnce` (the
 readers create a `WarningList`), `TextBoxContent.Flatten(…, out simplified)` → record `Flat`.

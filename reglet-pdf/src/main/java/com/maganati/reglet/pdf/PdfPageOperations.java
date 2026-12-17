@@ -252,6 +252,8 @@ public final class PdfPageOperations {
         Integer infoObject = null;
         Integer metadataObject = null;
         PdfValue outputIntents = null;
+        // The copied pages lose the structure tree, so a PDF/UA claim of the metadata goes.
+        boolean dropsUaClaim = false;
         if (metadataSource != null) {
             if (metadataSource.trailer().get("Info") instanceof PdfReference infoReference) {
                 infoObject = copier.copyReference(metadataSource, infoReference.objectNumber());
@@ -263,6 +265,7 @@ public final class PdfPageOperations {
                 Integer part = PdfAIdentity.part(metadataSource);
                 if (part == null || documents.stream().allMatch(document -> part.equals(PdfAIdentity.part(document.file())))) {
                     metadataObject = copier.copyReference(metadataSource, metadataReference.objectNumber());
+                    dropsUaClaim = PdfAIdentity.claimsPdfUA(metadataSource);
                     PdfValue intents = sourceCatalog.get("OutputIntents");
                     if (part != null && intents != null) {
                         outputIntents = copier.remap(metadataSource, intents);
@@ -298,7 +301,13 @@ public final class PdfPageOperations {
                 entries.put("Parent", new PdfReference(pagesObject));
                 remapped = new PdfDictionary(entries);
             }
-            if (remapped instanceof PdfStreamValue stream) {
+            if (remapped instanceof PdfStreamValue stream && dropsUaClaim && Integer.valueOf(newNumber).equals(metadataObject)) {
+                // Written decoded, so a compressed XMP loses its claim too.
+                Map<String, PdfValue> entries = new LinkedHashMap<>(stream.dictionary().entries());
+                entries.keySet().removeAll(List.of("Filter", "DecodeParms"));
+                writer.writeStreamObject(newNumber, PdfAIdentity.withoutPdfUA(file.decodeStream((PdfStreamValue) copier.queue.get(index)[2])),
+                        serializeDictionary(new PdfDictionary(entries)));
+            } else if (remapped instanceof PdfStreamValue stream) {
                 writer.writeStreamObject(newNumber, stream.raw(), serializeDictionary(stream.dictionary()));
             } else {
                 PdfValue body = remapped;

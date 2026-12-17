@@ -27,7 +27,10 @@ final class PdfGlyphNames {
             return name;
         }
         if (name.startsWith("uni") && name.length() >= 7 && name.substring(3, 7).chars().allMatch(c -> Character.digit(c, 16) >= 0)) {
-            return new String(Character.toChars(Integer.parseInt(name.substring(3, 7), 16)));
+            int code = Integer.parseInt(name.substring(3, 7), 16);
+            if (code < Character.MIN_SURROGATE || code > Character.MAX_SURROGATE) {
+                return String.valueOf((char) code);
+            }
         }
         // A letter with an accent: Aacute, odieresis, ccedilla ...
         for (String[] accent : ACCENTS) {

@@ -47,7 +47,7 @@ public final class PdfCanvas {
         measureFonts = new PdfFontCatalog(new PdfStandardFontManager(file, resources),
                 new PdfTrueTypeFontManager(file, resources, this.options.kerning(), this.options.ligatures()),
                 PdfDocumentBuilder.resolveFonts(this.options),
-                this.options.pdfA() != PdfAConformance.NONE, null);
+                this.options.pdfA() != PdfAConformance.NONE, null, null, null, this.options.pdfUA());
     }
 
     /** Title, author, creator and the other metadata of the file. */

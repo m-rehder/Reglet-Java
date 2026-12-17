@@ -126,6 +126,11 @@ final class PdfStructureTree {
         }
     }
 
+    /** Whether an image (a {@code Figure}) has no alternative text, which PDF/UA forbids. */
+    boolean hasFigureWithoutAlt() {
+        return elements.values().stream().anyMatch(element -> element.role.equals("Figure") && (element.alt == null || element.alt.isEmpty()));
+    }
+
     void write() {
         for (Element element : elements.values()) {
             file.writeObject(element.object, tokens -> writeElement(tokens, element));

@@ -62,8 +62,10 @@ public final class PdfForm {
      * @param values the values by field name: the text of a text field, an option (text or export value) of a choice
      *     field, {@code true}/{@code false} (or an on state) of a check box, the export value of a radio button
      * @param options fonts to embed for values outside WinAnsi and the password; null for Helvetica only
-     * @return what could not be filled
+     * @return what could not be filled, and whether the file is signed or certified (the values then are changes after the
+     *     signature)
      * @throws IOException reading the source or writing the destination failed
+     * @throws IllegalArgumentException a value is null
      * @throws com.maganati.reglet.DocumentValidationException the file is not a readable PDF, has no form, or is encrypted
      *     and the password is wrong
      */
@@ -72,6 +74,12 @@ public final class PdfForm {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(destination, "destination");
         Objects.requireNonNull(values, "values");
+
+        // Checked here: inside the guard a wrong argument would be reported as a damaged file.
+        if (values.values().stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("A value is null; fill an empty string to clear a field.");
+        }
+
         byte[] bytes = ReaderGuard.readAllBounded(source, "PDF");
         PdfFormEditor.Result result = ReaderGuard.run("PDF",
                 () -> PdfFormEditor.fill(bytes, values, options != null ? options : PdfFormFillOptions.DEFAULT));
@@ -92,7 +100,7 @@ public final class PdfForm {
      * @param names the fully qualified names of the fields to flatten; null for every field
      * @param options fonts for the values of fields that have no appearance of their own (the form leaves them to the
      *     viewer) and are drawn here, and the password; null for Helvetica only
-     * @return what could not be flattened
+     * @return what could not be flattened, and whether the file is signed or certified (flattening then breaks the signature)
      * @throws IOException reading the source or writing the destination failed
      * @throws com.maganati.reglet.DocumentValidationException the file is not a readable PDF, has no form, or is encrypted
      *     and the password is wrong

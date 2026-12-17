@@ -11,7 +11,7 @@ import java.util.function.Supplier;
 /** A resolved font: resource name, metrics and encoding. */
 final class PdfFontHandle {
     private static final String MISSING_GLYPH_MESSAGE =
-            "PDF/A: the embedded font has no glyph for a character of the text, and PDF/A forbids drawing the replacement glyph; embed a font that contains it.";
+            "PDF/A and PDF/UA: the embedded font has no glyph for a character of the text, and PDF/A and PDF/UA forbid drawing the replacement glyph; embed a font that contains it.";
 
     private final Supplier<String> resourceNameFactory;
     private final PdfFontMetrics metrics;

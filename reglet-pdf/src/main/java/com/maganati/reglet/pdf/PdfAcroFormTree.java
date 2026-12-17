@@ -255,9 +255,12 @@ final class PdfAcroFormTree {
         if (kids.isEmpty()) {
             field.widgets.add(new Widget(number, dictionary));
         } else {
+            // A widget listed twice is one widget: each gets an appearance of its own when the field is filled.
+            Set<Integer> listed = new HashSet<>();
             for (PdfValue kid : kids) {
-                if (file.dictionary(kid) instanceof PdfDictionary widget) {
-                    field.widgets.add(new Widget(kid instanceof PdfReference widgetReference ? widgetReference.objectNumber() : null, widget));
+                Integer kidNumber = kid instanceof PdfReference widgetReference ? widgetReference.objectNumber() : null;
+                if ((kidNumber == null || listed.add(kidNumber)) && file.dictionary(kid) instanceof PdfDictionary widget) {
+                    field.widgets.add(new Widget(kidNumber, widget));
                 }
             }
         }
