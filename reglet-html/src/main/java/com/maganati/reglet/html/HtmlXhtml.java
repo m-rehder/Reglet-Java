@@ -1,5 +1,7 @@
 package com.maganati.reglet.html;
 
+import com.maganati.reglet.html.internal.HtmlNode;
+import com.maganati.reglet.html.internal.HtmlParser;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;

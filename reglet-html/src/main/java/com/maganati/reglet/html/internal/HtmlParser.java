@@ -1,4 +1,4 @@
-package com.maganati.reglet.html;
+package com.maganati.reglet.html.internal;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -18,13 +18,13 @@ import com.maganati.reglet.internal.NetChar;
  * elements, raw text elements, character references. It builds the tree without recursion and never reads anything
  * from outside the string.
  */
-final class HtmlParser {
+public final class HtmlParser {
     private HtmlParser() {}
 
     /** The deepest nesting of the tree; deeper elements are attached to the deepest one. */
-    static final int MAX_DEPTH = 256;
+    public static final int MAX_DEPTH = 256;
 
-    static final Set<String> VOID = Set.of(
+    public static final Set<String> VOID = Set.of(
         "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr");
 
     private static final Set<String> RAW_TEXT = Set.of("script", "style", "textarea", "title");
@@ -37,7 +37,7 @@ final class HtmlParser {
         "td", "th", "table", "li", "body", "html", "blockquote", "div", "section", "article", "aside", "header", "footer", "nav",
         "main", "figure", "center", "details", "form", "fieldset", "dd", "dt", "caption");
 
-    static HtmlNode parse(String html) {
+    public static HtmlNode parse(String html) {
         return parse(html, 5_000_000);
     }
 
@@ -45,7 +45,7 @@ final class HtmlParser {
         return Character.isLetterOrDigit(c) || c == '-' || c == ':';
     }
 
-    static HtmlNode parse(String html, int maxNodes) {
+    public static HtmlNode parse(String html, int maxNodes) {
         HtmlNode root = new HtmlNode("#root", null);
         List<HtmlNode> open = new ArrayList<>();
         open.add(root);
@@ -330,7 +330,7 @@ final class HtmlParser {
     }
 
     /** Replaces character references (numeric and the named ones above); an unknown one stays as written. */
-    static String decodeReferences(String text) {
+    public static String decodeReferences(String text) {
         if (text.indexOf('&') < 0) {
             return text;
         }

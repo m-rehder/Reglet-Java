@@ -3380,6 +3380,33 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `WriteResult write(PortableDocument document, OutputStream output) throws IOException`
 - `WriteResult write(PortableDocument document, OutputStream output, PdfWriteOptions options) throws IOException` — Writes the document as XPS with the given layout options (null for the defaults); encryption, a signature and PDF/A are ignored.
 
+## reglet-css
+
+### com.maganati.reglet.css
+
+#### HtmlPdfOptions
+
+`record HtmlPdfOptions(PageSize pageSize, PageMargins margins, PdfWriteOptions pdf)` — Options of `HtmlPdfWriter`.
+
+- `new HtmlPdfOptions(PageSize pageSize, PageMargins margins, PdfWriteOptions pdf)` — Creates the options.
+- `static final HtmlPdfOptions DEFAULT` — The options with their defaults: A4, 10 mm margins, the default PDF options.
+- `PageMargins margins()`
+- `PageSize pageSize()`
+- `PdfWriteOptions pdf()`
+- `HtmlPdfOptions withMargins(PageMargins value)` — These options with other page margins.
+- `HtmlPdfOptions withPageSize(PageSize value)` — These options with another paper.
+- `HtmlPdfOptions withPdf(PdfWriteOptions value)` — These options with other PDF options.
+
+#### HtmlPdfWriter
+
+`final class HtmlPdfWriter` — Writes HTML as PDF with a CSS layout: the boxes of CSS 2.1 laid out on pages, not mapped to the document model as `com.maganati.reglet.html.HtmlDocumentReader` does: blocks and inline text with the box model (margins that collapse, padding, borders, backgrounds), lists, tables, floats, positioned boxes, flex containers, images from `data:` URIs and pages from `@page` with their margin boxes and named pages. Nothing is fetched: external style sheets and images are left out.
+
+- `new HtmlPdfWriter()` — Creates the writer.
+- `WriteResult write(String html, OutputStream output) throws IOException` — Writes an HTML document or fragment as PDF with the default options.
+- `WriteResult write(String html, OutputStream output, HtmlPdfOptions options) throws IOException` — Writes an HTML document or fragment as PDF; the result holds the warnings: what the layout left out or laid out otherwise than CSS says.
+- `WriteResult write(byte[] html, OutputStream output) throws IOException` — Writes HTML given as bytes with the default options.
+- `WriteResult write(byte[] html, OutputStream output, HtmlPdfOptions options) throws IOException` — Writes HTML given as bytes, its encoding taken from a byte order mark or `<meta charset>` (UTF-8 by default).
+
 ## reglet-html
 
 ### com.maganati.reglet.html

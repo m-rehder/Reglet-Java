@@ -17,6 +17,7 @@ import com.maganati.reglet.Worksheet;
 import com.maganati.reglet.WorksheetCell;
 import com.maganati.reglet.WriteOptions;
 import com.maganati.reglet.WriteResult;
+import com.maganati.reglet.css.HtmlPdfWriter;
 import com.maganati.reglet.docx.DocxWriteOptions;
 import com.maganati.reglet.facade.DocumentFormat;
 import com.maganati.reglet.facade.DocumentReader;
@@ -40,6 +41,7 @@ import com.maganati.reglet.ods.OdsWorkbookWriter;
 import com.maganati.reglet.xlsx.XlsxWorkbookReader;
 import com.maganati.reglet.xlsx.XlsxWorkbookWriter;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -92,6 +94,10 @@ public final class DocumentTools {
     public String convertDocument(String inputPath, String outputPath, boolean overwrite) {
         Path input = paths.existing(inputPath);
         Path output = paths.writable(outputPath, overwrite);
+        if (isHtml(input) && output.toString().toLowerCase(Locale.ROOT).endsWith(".pdf")) {
+            WriteResult laidOut = writeFile(output, stream -> htmlToPdf(input, stream));
+            return "Wrote " + output + " (HTML laid out with CSS)." + notes(laidOut.warnings().stream().map(warning -> "layout: " + warning.message()).toList());
+        }
         ReadResult read = guard(() -> DocumentReader.read(input));
         // XPS lies outside the facade's formats: it is written through the PDF layout (reglet-imaging).
         boolean xps = output.toString().toLowerCase(Locale.ROOT).endsWith(".xps");
@@ -327,6 +333,11 @@ public final class DocumentTools {
                     return PdfRasterizer.renderPage(source, page, options);
                 }
             });
+        } else if (isHtml(input)) {
+            // The page as convert_document writes it: the CSS layout.
+            ByteArrayOutputStream pdf = new ByteArrayOutputStream();
+            guard(() -> htmlToPdf(input, pdf)).warnings().forEach(warning -> notes.add("layout: " + warning.message()));
+            image = guard(() -> PdfRasterizer.renderPage(new ByteArrayInputStream(pdf.toByteArray()), page, options));
         } else {
             ReadResult read = guard(() -> DocumentReader.read(input));
             DocumentPageImages drawn = guard(() -> DocumentRasterizer.renderPage(read.document(), page, options, null));
@@ -340,6 +351,19 @@ public final class DocumentTools {
         });
         image.warnings().forEach(warning -> notes.add(warning.message()));
         return "Wrote " + output + " (" + image.width() + " × " + image.height() + " pixels)." + notes(notes);
+    }
+
+    private static boolean isHtml(Path path) {
+        String name = path.toString().toLowerCase(Locale.ROOT);
+        return name.endsWith(".html") || name.endsWith(".htm");
+    }
+
+    /** HTML as PDF with the CSS layout, its encoding from a byte order mark or {@code <meta charset>}. */
+    private static WriteResult htmlToPdf(Path input, OutputStream output) throws IOException {
+        if (Files.size(input) > MAX_INPUT_BYTES) {
+            throw new McpException("The input is larger than " + (MAX_INPUT_BYTES / (1024 * 1024)) + " MB.");
+        }
+        return new HtmlPdfWriter().write(Files.readAllBytes(input), output);
     }
 
     /** Parses "1-3,5" into 1-based page numbers (at most 10,000). */

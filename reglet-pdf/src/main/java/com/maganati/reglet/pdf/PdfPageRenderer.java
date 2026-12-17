@@ -1,5 +1,6 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.pdf.internal.PdfTag;
 import com.maganati.reglet.AlignmentTab;
 import com.maganati.reglet.Block;
 import com.maganati.reglet.BorderStyle;
@@ -76,7 +77,7 @@ final class PdfPageRenderer {
     private static final double SYNTHETIC_ITALIC_SLANT = 0.1763;
     private static final double SYNTHETIC_BOLD_STROKE_FACTOR = 0.04;
 
-    private record LinkAnnotation(String target, double x1, double y1, double x2, double y2) {}
+    private record LinkAnnotation(String target, double x1, double y1, double x2, double y2, Integer structParent) {}
 
     private record Widget(FormField field, double x, double y, double width, double height, PdfStructureTree.Annotation tag, boolean inBand) {}
 
@@ -112,6 +113,15 @@ final class PdfPageRenderer {
     private final PdfPageDecoration decoration;
     private final List<Integer> pageObjects = new ArrayList<>();
     private final List<LinkAnnotation> annotations = new ArrayList<>();
+    private final Deque<Boolean> tags = new ArrayDeque<>();
+
+    /** The artifacts open: inside one nothing is tagged. */
+    private int artifacts;
+
+    /** The offset of the translations in force, which links follow as well. */
+    private double shiftX;
+    private double shiftY;
+    private final Deque<double[]> shifts = new ArrayDeque<>();
     private final List<Widget> widgets = new ArrayList<>();
     private final List<PdfAnnotation> pageComments = new ArrayList<>();
     private final Map<String, String> alphaStates = new HashMap<>();
@@ -266,6 +276,22 @@ final class PdfPageRenderer {
 
     void endClip() {
         content.restoreState();
+    }
+
+    /** Moves everything drawn until {@link #endTranslation}, links included (a relatively positioned box). */
+    void beginTranslation(double dx, double dy) {
+        content.saveState();
+        content.concatMatrix(1, 0, 0, 1, dx, dy);
+        shifts.push(new double[] {shiftX, shiftY});
+        shiftX += dx;
+        shiftY += dy;
+    }
+
+    void endTranslation() {
+        content.restoreState();
+        double[] outer = shifts.pop();
+        shiftX = outer[0];
+        shiftY = outer[1];
     }
 
     /** At the top of a page that a hard break or a new section started. */
@@ -698,11 +724,31 @@ final class PdfPageRenderer {
     }
 
     void beginArtifact() {
+        artifacts++;
         content.beginArtifact();
     }
 
     void endArtifact() {
+        artifacts = Math.max(0, artifacts - 1);
         content.endMarkedContent();
+    }
+
+    /**
+     * Starts marked content of a tag's element (the CSS layout's tagged PDF); {@code key} places it among the element's kids.
+     * Inside an artifact or a band nothing is tagged.
+     */
+    void beginTagged(PdfTag tag, long key) {
+        boolean tagged = artifacts == 0 && !inBand;
+        tags.push(tagged);
+        if (tagged) {
+            content.beginStructure(tag.role(), structure.beginTagged(tag, key, pageObject, structParents));
+        }
+    }
+
+    void endTagged() {
+        if (!tags.isEmpty() && tags.pop()) {
+            content.endMarkedContent();
+        }
     }
 
     void writeLine(PdfFontHandle font, String text, double fontSize, Color color, double x, double y) {
@@ -1027,12 +1073,19 @@ final class PdfPageRenderer {
     }
 
     void addLinkAnnotation(String target, double x1, double x2, double baseline, double fontSize) {
+        addLinkAnnotation(target, x1, x2, baseline, fontSize, null);
+    }
+
+    /** A link; {@code tag} is its structure element (the CSS layout's tagged PDF) or null. */
+    void addLinkAnnotation(String target, double x1, double x2, double baseline, double fontSize, PdfTag tag) {
         if (suppressAnnotations) {
             return;
         }
         double ascent = fontSize * 0.8;
         double descent = fontSize * 0.25;
-        annotations.add(new LinkAnnotation(target, x1, baseline - descent, x2, baseline + ascent));
+        // An annotation cannot be an artifact: a link in a repeated header or a margin box is another object reference of its element.
+        Integer key = tag != null && !inBand ? structure.addTaggedAnnotation(tag, pageObject) : null;
+        annotations.add(new LinkAnnotation(target, x1 + shiftX, baseline - descent + shiftY, x2 + shiftX, baseline + ascent + shiftY, key));
     }
 
     List<Integer> finish() {
@@ -1263,8 +1316,12 @@ final class PdfPageRenderer {
         if (pageObjects.isEmpty() && signatureWidget != null) {
             annotationObjects.add(signatureWidget);
         }
+        boolean taggedLinks = annotations.stream().anyMatch(link -> link.structParent() != null);
         for (LinkAnnotation link : annotations) {
             int annotationObject = file.reserveObject();
+            if (link.structParent() != null) {
+                structure.setTaggedAnnotation(link.structParent(), annotationObject, currentPage);
+            }
             file.writeObject(annotationObject, tokens -> tokens.writeDictionary(annotation -> {
                 annotation.writeName("Type");
                 annotation.writeName("Annot");
@@ -1286,6 +1343,13 @@ final class PdfPageRenderer {
                 // Print flag: required for PDF/A and makes the link part of printed output.
                 annotation.writeName("F");
                 annotation.writeInteger(4);
+                if (link.structParent() != null) {
+                    // A tagged link describes itself (PDF/UA 7.18.5).
+                    annotation.writeName("StructParent");
+                    annotation.writeInteger(link.structParent());
+                    annotation.writeName("Contents");
+                    annotation.writeLiteralString(link.target().startsWith("#") ? "Link to " + link.target().substring(1) : link.target());
+                }
                 if (link.target().startsWith("#") && link.target().length() > 1) {
                     // An internal target is a bookmark: a named destination of this document.
                     annotation.writeName("Dest");
@@ -1345,6 +1409,11 @@ final class PdfPageRenderer {
             });
             page.writeName("StructParents");
             page.writeInteger(structParents);
+            if (taggedLinks) {
+                // Annotations in the order of the structure (PDF/UA 7.18.3).
+                page.writeName("Tabs");
+                page.writeName("S");
+            }
             page.writeName("Contents");
             page.writeReference(contentObject);
             if (!annotationObjects.isEmpty()) {

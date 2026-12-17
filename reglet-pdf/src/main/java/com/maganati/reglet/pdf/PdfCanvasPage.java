@@ -1,5 +1,6 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.pdf.internal.PageDrawing;
 import com.maganati.reglet.Color;
 import com.maganati.reglet.ImageBlock;
 import com.maganati.reglet.PageOrientation;
@@ -15,8 +16,11 @@ import java.util.function.Consumer;
 
 /** A page of a {@link PdfCanvas}: coordinates are points from the top left of the page, y down, shifted by {@link #translate}. */
 public final class PdfCanvasPage {
+    private record Bookmark(String name, double y) {}
+
     private final PdfCanvas canvas;
     private final List<BiConsumer<PdfPageRenderer, PdfImageManager>> operations = new ArrayList<>();
+    private final List<Bookmark> bookmarks = new ArrayList<>();
     private final Deque<double[]> states = new ArrayDeque<>();
     private final PageSize size;
     private final PageOrientation orientation;
@@ -177,10 +181,23 @@ public final class PdfCanvasPage {
         });
     }
 
-    /** Draws the recorded operations onto the current PDF page. */
-    void render(PdfPageRenderer renderer, PdfImageManager images) {
+    /** Records a drawing of the CSS layout; coordinates are those of the PDF page. */
+    void draw(Consumer<PageDrawing> operation) {
+        operations.add((renderer, images) -> operation.accept(new PdfPageDrawing(renderer, images)));
+    }
+
+    /** A named destination at a height from the top of the page, for links to {@code #name}. */
+    void addBookmark(String name, double y) {
+        bookmarks.add(new Bookmark(name, y + offsetY));
+    }
+
+    /** Draws the recorded operations onto the current PDF page and registers its named destinations. */
+    void render(PdfPageRenderer renderer, PdfImageManager images, BiConsumer<String, Double> bookmark) {
         for (BiConsumer<PdfPageRenderer, PdfImageManager> operation : operations) {
             operation.accept(renderer, images);
+        }
+        for (Bookmark mark : bookmarks) {
+            bookmark.accept(mark.name, height - mark.y);
         }
     }
 

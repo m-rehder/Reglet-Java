@@ -1,5 +1,9 @@
 package com.maganati.reglet.pdf;
 
+import java.util.function.Consumer;
+import com.maganati.reglet.pdf.internal.FontMeasure;
+import com.maganati.reglet.pdf.internal.PageDrawing;
+import com.maganati.reglet.pdf.internal.PdfCanvasAccess;
 import com.maganati.reglet.DocumentMetadata;
 import com.maganati.reglet.ImageBlock;
 import com.maganati.reglet.ImageInfo;
@@ -28,6 +32,25 @@ import java.util.Objects;
  * {@link PdfWriteOptions} as a flow document.
  */
 public final class PdfCanvas {
+    static {
+        PdfCanvasAccess.set(new PdfCanvasAccess() {
+            @Override
+            public FontMeasure font(PdfCanvas canvas, PdfCanvasFont font) {
+                return canvas.measureFonts.font(font.family(), font.bold(), font.italic());
+            }
+
+            @Override
+            public void draw(PdfCanvasPage page, Consumer<PageDrawing> operation) {
+                page.draw(operation);
+            }
+
+            @Override
+            public void addBookmark(PdfCanvasPage page, String name, double y) {
+                page.addBookmark(name, y);
+            }
+        });
+    }
+
     private final List<PdfCanvasPage> pages = new ArrayList<>();
     private final Map<String, ImageBlock> images = new HashMap<>();
     private final PdfWriteOptions options;

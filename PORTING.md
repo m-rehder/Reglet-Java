@@ -196,9 +196,14 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   `convert_document`. The PDF object model, the lexer and the fonts of the PDF reader moved to `com.maganati.reglet.pdf.internal`,
   exported to the module. Against .NET: the 3,854 PDFs its raster checks draw (damaged and hostile ones included) at 100 dpi and
   3,767 real ones (the corpus written as PDF, the PDFs of the repositories) at 72 or 110 dpi: every pixel, every warning and every
-  XPS part the same, but for one XPS link: .NET leaves out a `mailto:` with several recipients, Java keeps it. Until CSS is ported,
-  `render_page` draws HTML by the document model
-- [ ] New package: CSS
+  XPS part the same, but for one XPS link: .NET leaves out a `mailto:` with several recipients, Java keeps it
+- [x] CSS: `reglet-css` (`HtmlPdfWriter`, `HtmlPdfOptions`), HTML to PDF and the page images of HTML in the MCP server. The HTML
+  parser, the style sheets and the data URIs of the HTML reader moved to `com.maganati.reglet.html.internal`; a canvas page takes
+  drawings, tags and bookmarks through `pdf.internal.PdfCanvasAccess` and `PageDrawing`. The partial class `CssLayout` is three
+  classes here (`CssLayout`, `CssTableLayout`, `CssFlexLayout`). Against .NET: the 887 documents of its checks, 6,000 changed copies
+  of them (the 887 and 1,500 of the copies also with embedded fonts) and 3,746 HTML files of the corpus: the same PDF (streams inflated) and the same
+  warnings but for one `mailto:` link with several recipients (as in XPS), one file of random bytes read as UTF-8 and the
+  wording of three XML errors
 - [ ] At the end: guide, feature matrix and `llms.txt` for the new formats and options
 
 In Java: `ImageConversion.ForReading`/`Decode` → `internal.ImageReading`, `ReaderGuard.Warn` → `internal.WarningList.addOnce` (the

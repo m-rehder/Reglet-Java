@@ -1,7 +1,8 @@
-package com.maganati.reglet.html;
+package com.maganati.reglet.html.internal;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -16,7 +17,7 @@ import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.NetMath;
 
 /** The few CSS properties and legacy attributes the HTML reader understands (ADR-0032). */
-final class HtmlStyles {
+public final class HtmlStyles {
     private HtmlStyles() {}
 
     private static final Map<String, Color> NAMED = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
@@ -45,7 +46,7 @@ final class HtmlStyles {
     private static final double[] FONT_SIZES = {8, 10, 12, 14, 18, 24, 36};
 
     /** .NET {@code string.Trim()}: removes white space as {@code char.IsWhiteSpace} has it. */
-    static String trim(String text) {
+    public static String trim(String text) {
         int start = 0;
         int end = text.length();
         while (start < end && NetChar.isWhiteSpace(text.charAt(start))) {
@@ -76,7 +77,7 @@ final class HtmlStyles {
     }
 
     /** int.TryParse with NumberStyles.None: ASCII digits only, null on overflow. */
-    static Integer digits(String text) {
+    public static Integer digits(String text) {
         if (text == null || text.isEmpty() || !text.chars().allMatch(c -> c >= '0' && c <= '9')) {
             return null;
         }
@@ -88,7 +89,7 @@ final class HtmlStyles {
     }
 
     /** .NET {@code Split((char[])null, RemoveEmptyEntries)}: the words between white space. */
-    static List<String> words(String text) {
+    public static List<String> words(String text) {
         List<String> words = new ArrayList<>();
         int start = -1;
         for (int i = 0; i <= text.length(); i++) {
@@ -103,8 +104,8 @@ final class HtmlStyles {
         return words;
     }
 
-    static Map<String, String> declarations(String style) {
-        Map<String, String> result = new HashMap<>();
+    public static Map<String, String> declarations(String style) {
+        Map<String, String> result = new LinkedHashMap<>();
         if (NetChar.isNullOrWhiteSpace(style)) {
             return result;
         }
@@ -119,7 +120,7 @@ final class HtmlStyles {
         return result;
     }
 
-    static Color parseColor(String value) {
+    public static Color parseColor(String value) {
         if (NetChar.isNullOrWhiteSpace(value)) {
             return null;
         }
@@ -167,7 +168,7 @@ final class HtmlStyles {
     }
 
     /** A length in points; em and percent are measured against {@code reference}. */
-    static Double parseLength(String value, double reference) {
+    public static Double parseLength(String value, double reference) {
         if (NetChar.isNullOrWhiteSpace(value)) {
             return null;
         }
@@ -209,7 +210,7 @@ final class HtmlStyles {
         return text.toLowerCase(Locale.ROOT).contains(part);
     }
 
-    static HtmlFormat apply(HtmlFormat format, HtmlNode element, double baseSize) {
+    public static HtmlFormat apply(HtmlFormat format, HtmlNode element, double baseSize) {
         HtmlFormat result = format;
         switch (element.name) {
             case "b", "strong" -> result = result.withBold(true);
@@ -288,7 +289,7 @@ final class HtmlStyles {
         return result;
     }
 
-    static TextAlignment alignmentOf(HtmlNode element) {
+    public static TextAlignment alignmentOf(HtmlNode element) {
         String value = declarations(element.attribute("style")).get("text-align");
         if (value == null) {
             value = element.attribute("align");
@@ -305,7 +306,7 @@ final class HtmlStyles {
         };
     }
 
-    static Color backgroundOf(HtmlNode element) {
+    public static Color backgroundOf(HtmlNode element) {
         Map<String, String> style = declarations(element.attribute("style"));
         String value = style.get("background-color");
         if (value == null) {
@@ -324,7 +325,7 @@ final class HtmlStyles {
      *
      * @return {top, bottom, left}
      */
-    static Double[] margins(HtmlNode element, double fontSize) {
+    public static Double[] margins(HtmlNode element, double fontSize) {
         Map<String, String> style = declarations(element.attribute("style"));
         List<String> parts = style.containsKey("margin") ? words(style.get("margin")) : List.of();
         String top = style.containsKey("margin-top") ? style.get("margin-top") : !parts.isEmpty() ? parts.get(0) : null;
@@ -344,7 +345,7 @@ final class HtmlStyles {
     }
 
     /** The paragraph style a block element asks for (alignment, left margin); null when it asks for none. */
-    static ParagraphStyle paragraphOf(HtmlNode element, ParagraphStyle outer) {
+    public static ParagraphStyle paragraphOf(HtmlNode element, ParagraphStyle outer) {
         TextAlignment alignment = alignmentOf(element);
         Double margin = margins(element, 11)[2];
         if (alignment == null && (margin == null || margin <= 0)) {

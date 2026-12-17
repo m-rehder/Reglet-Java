@@ -1,5 +1,6 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.pdf.internal.FontMeasure;
 import com.maganati.reglet.UnsupportedFeatureException;
 import com.maganati.reglet.pdf.internal.PdfFontMetrics;
 import java.util.List;
@@ -10,7 +11,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /** A resolved font: resource name, metrics and encoding. */
-final class PdfFontHandle {
+final class PdfFontHandle implements FontMeasure {
     private static final String MISSING_GLYPH_MESSAGE =
             "PDF/A and PDF/UA: the embedded font has no glyph for a character of the text, and PDF/A and PDF/UA forbid drawing the replacement glyph; embed a font that contains it.";
 
@@ -66,12 +67,14 @@ final class PdfFontHandle {
         return resourceName;
     }
 
-    PdfFontMetrics metrics() {
+    @Override
+    public PdfFontMetrics metrics() {
         return metrics;
     }
 
     /** True for embedded fonts (glyph IDs), false for WinAnsi default fonts. */
-    boolean isEmbedded() {
+    @Override
+    public boolean isEmbedded() {
         return embedded;
     }
 
@@ -165,7 +168,8 @@ final class PdfFontHandle {
     }
 
     /** Measures a text in points; with a shaper, ligatures and kerning count so that wrap and output agree. */
-    double measure(String text, double fontSize) {
+    @Override
+    public double measure(String text, double fontSize) {
         String visible = visible(text);
         if (shaper == null) {
             return PdfTextMeasurer.measure(metrics, visible, fontSize);

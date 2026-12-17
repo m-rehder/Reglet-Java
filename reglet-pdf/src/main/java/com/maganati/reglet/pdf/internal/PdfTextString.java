@@ -63,7 +63,7 @@ public final class PdfTextString {
 
     /**
      * A URI as 7-bit ASCII (ISO 32000-1, 12.6.4.7): IDN host names become punycode, other non-ASCII characters are
-     * percent-encoded as UTF-8.
+     * percent-encoded as UTF-8, as are the characters no URI holds (quotation marks, angle brackets, braces and the like).
      */
     // shortcut: .NET's Uri.AbsoluteUri is reproduced for scheme://host URIs (lower-case scheme and host, punycode, a "/"
     // for an empty path); dot segments and default ports stay as written.
@@ -100,7 +100,7 @@ public final class PdfTextString {
         StringBuilder builder = new StringBuilder(target.length());
         for (byte value : target.getBytes(StandardCharsets.UTF_8)) {
             int unsigned = value & 0xFF;
-            if (unsigned > 32 && unsigned < 127) {
+            if (unsigned > 32 && unsigned < 127 && "\"<>^`{|}".indexOf(unsigned) < 0) {
                 builder.append((char) unsigned);
             } else {
                 builder.append('%').append(String.format("%02X", unsigned));

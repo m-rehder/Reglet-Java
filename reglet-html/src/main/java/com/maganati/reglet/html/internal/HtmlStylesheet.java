@@ -1,4 +1,4 @@
-package com.maganati.reglet.html;
+package com.maganati.reglet.html.internal;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -22,7 +22,7 @@ import com.maganati.reglet.internal.NetChar;
  * {@code style} as before. Selectors: type, {@code *}, {@code .class}, {@code #id}, compounds of them and the descendant
  * and child combinators; rules for print and all media, not screen-only ones.
  */
-final class HtmlStylesheet {
+public final class HtmlStylesheet {
     private HtmlStylesheet() {}
 
     private record Compound(String tag, List<String> classes, String id) {}
@@ -43,7 +43,7 @@ final class HtmlStylesheet {
 
     private static final int MAX_NESTING = 8;
 
-    static void apply(HtmlNode root, Consumer<String> warn) {
+    public static void apply(HtmlNode root, Consumer<String> warn) {
         String css = collect(root);
         if (css.isEmpty()) {
             return;
@@ -182,7 +182,7 @@ final class HtmlStylesheet {
         return false;
     }
 
-    static String stripComments(String css) {
+    public static String stripComments(String css) {
         StringBuilder builder = new StringBuilder(css.length());
         for (int i = 0; i < css.length(); i++) {
             if (css.charAt(i) == '/' && i + 1 < css.length() && css.charAt(i + 1) == '*') {

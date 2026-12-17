@@ -1,5 +1,9 @@
 package com.maganati.reglet.pdf;
 
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import com.maganati.reglet.pdf.internal.PdfTag;
 import com.maganati.reglet.pdf.internal.PdfTokenWriter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -19,19 +23,32 @@ final class PdfStructureTree {
         final String alt;
         final int parent;
         final int page;
+
+        /** The scope of a header cell, written as {@code /A <</O /Table /Scope ...>>}, or null. */
+        final String scope;
+
+        /** The kids of an element of a {@link PdfTag}: elements, marked content and annotations, written by key, then as they came. */
+        final List<Kid> ordered = new ArrayList<>();
         final List<Integer> children = new ArrayList<>();
         int[] content; // page, mcid
         /** The annotation this element stands for (an object reference, OBJR) and its page. */
         int[] reference; // annotation, page
 
         Element(int object, String role, String alt, int parent, int page) {
+            this(object, role, alt, parent, page, null);
+        }
+
+        Element(int object, String role, String alt, int parent, int page, String scope) {
             this.object = object;
             this.role = role;
             this.alt = alt;
             this.parent = parent;
             this.page = page;
+            this.scope = scope;
         }
     }
+
+    private record Kid(long key, Consumer<PdfTokenWriter> write) {}
 
     private final PdfFileWriter file;
     private final int rootObject;
@@ -43,6 +60,10 @@ final class PdfStructureTree {
     /** The parent tree entries of annotations: their /StructParent key and their element. */
     private final Map<Integer, Integer> annotationKeys = new LinkedHashMap<>();
     private int nextKey;
+
+    /** The elements of the tags drawn so far, and those of the annotations of tags not yet written. */
+    private final Map<PdfTag, Element> tagged = new IdentityHashMap<>();
+    private final Map<Integer, Element> taggedAnnotations = new HashMap<>();
 
     /** An element for an annotation and the /StructParent key the annotation takes. */
     record Annotation(int element, int key) {}
@@ -121,6 +142,71 @@ final class PdfStructureTree {
         annotationKeys.remove(key);
     }
 
+    /** The element of a tag, made with those of its parents when content is first drawn for it. */
+    private Element tagged(PdfTag tag, int pageObject) {
+        // The parents first, without recursion (a deep document).
+        Deque<PdfTag> missing = new ArrayDeque<>();
+        for (PdfTag current = tag; current != null && !tagged.containsKey(current); current = current.parent()) {
+            missing.push(current);
+        }
+        while (!missing.isEmpty()) {
+            PdfTag next = missing.pop();
+            Element parent = next.parent() == null ? document : tagged.get(next.parent());
+            Element element = new Element(file.reserveObject(), next.role(), next.alt(), parent.object, pageObject, next.scope());
+            elements.put(element.object, element);
+            tagged.put(next, element);
+            parent.ordered.add(new Kid(next.key(), kids -> kids.writeReference(element.object)));
+        }
+        return tagged.get(tag);
+    }
+
+    /** Starts marked content of a tag's element on a page; returns its MCID. {@code key} places it among the element's kids. */
+    int beginTagged(PdfTag tag, long key, int pageObject, int structParents) {
+        Element element = tagged(tag, pageObject);
+        List<Integer> page = parentTree.get(structParents);
+        int mcid = page.size();
+        page.add(element.object);
+        element.ordered.add(new Kid(key, kids -> {
+            if (pageObject == element.page) {
+                kids.writeInteger(mcid);
+            } else {
+                kids.writeDictionary(reference -> {
+                    reference.writeName("Type");
+                    reference.writeName("MCR");
+                    reference.writeName("Pg");
+                    reference.writeReference(pageObject);
+                    reference.writeName("MCID");
+                    reference.writeInteger(mcid);
+                });
+            }
+        }));
+        return mcid;
+    }
+
+    /** The /StructParent key of an annotation of a tag's element (a link); {@link #setTaggedAnnotation} names it once written. */
+    int addTaggedAnnotation(PdfTag tag, int pageObject) {
+        Element element = tagged(tag, pageObject);
+        int key = nextKey++;
+        annotationKeys.put(key, element.object);
+        taggedAnnotations.put(key, element);
+        return key;
+    }
+
+    /** Adds the written annotation of {@link #addTaggedAnnotation} to its element (an object reference, OBJR). */
+    void setTaggedAnnotation(int key, int annotation, int pageObject) {
+        Element element = taggedAnnotations.remove(key);
+        if (element != null) {
+            element.ordered.add(new Kid(Long.MAX_VALUE, kids -> kids.writeDictionary(reference -> {
+                reference.writeName("Type");
+                reference.writeName("OBJR");
+                reference.writeName("Obj");
+                reference.writeReference(annotation);
+                reference.writeName("Pg");
+                reference.writeReference(pageObject);
+            })));
+        }
+    }
+
     void end() {
         if (stack.size() > 1) {
             stack.pop();
@@ -166,8 +252,24 @@ final class PdfStructureTree {
                 dict.writeName("Alt");
                 dict.writeLiteralString(element.alt);
             }
+            if (element.scope != null) {
+                dict.writeName("A");
+                dict.writeDictionary(attributes -> {
+                    attributes.writeName("O");
+                    attributes.writeName("Table");
+                    attributes.writeName("Scope");
+                    attributes.writeName(element.scope);
+                });
+            }
             dict.writeName("K");
-            if (element.reference != null) {
+            if (!element.ordered.isEmpty()) {
+                // The sort is stable: kids of one key stay in the order they came.
+                element.ordered.sort(Comparator.comparingLong(Kid::key));
+                dict.writeArray(kids -> {
+                    element.ordered.forEach(kid -> kid.write.accept(kids));
+                    element.children.forEach(kids::writeReference);
+                });
+            } else if (element.reference != null) {
                 dict.writeDictionary(k -> {
                     k.writeName("Type");
                     k.writeName("OBJR");

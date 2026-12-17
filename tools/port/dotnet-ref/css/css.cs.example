@@ -1,0 +1,23 @@
+using System.Text; using Reglet;
+static class Cap { public static string Dir; static readonly HashSet<string> seen = []; public static void Add(string h) { lock (seen) if (Dir != null && h.Length < 3_000_000 && seen.Add(h)) File.WriteAllText($"{Dir}/c{seen.Count:0000}.html", h); } }
+static class Js {
+  // The PDF without what differs by compressor: streams inflated, lengths, cross-reference table, identifier and dates left out.
+  static string Digest(byte[] pdf) { var t = Encoding.Latin1.GetString(pdf); var sha = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256); var at = 0;
+    void Text(string x) => sha.AppendData(Encoding.Latin1.GetBytes(System.Text.RegularExpressions.Regex.Replace(x, @"/Length1? \d+|\d{10} \d{5} [nf]|startxref\s+\d+|/(?:CreationDate|ModDate) ?\([^)]*\)|/ID ?\[[^\]]*\]", "")));
+    while (true) { var s = t.IndexOf(">>\nstream\n", at, StringComparison.Ordinal); if (s < 0) { Text(t[at..]); break; }
+      var head = t[at..s]; Text(head); var dict = head[(head.LastIndexOf(" obj", StringComparison.Ordinal) + 1)..]; var n = int.Parse(System.Text.RegularExpressions.Regex.Match(dict, @"/Length (\d+)").Groups[1].Value); s += 10;
+      if (dict.Contains("/FlateDecode")) { using var z = new System.IO.Compression.ZLibStream(new MemoryStream(pdf, s, n), System.IO.Compression.CompressionMode.Decompress); var m = new MemoryStream(); z.CopyTo(m); sha.AppendData(m.ToArray()); } else sha.AppendData(pdf, s, n);
+      at = s + n; }
+    return Convert.ToHexString(sha.GetHashAndReset())[..16]; }
+  static string Expected(byte[] html, HtmlPdfOptions o) { try { var m = new MemoryStream(); var r = new HtmlPdfWriter().WriteAsync(html, m, o).GetAwaiter().GetResult(); return Digest(m.ToArray()) + "\n" + string.Concat(r.Warnings.Select(w => "  " + w.Message + "\n")); } catch (DocumentValidationException e) { return "error " + e.Message + "\n"; } }
+  static void Fixture(string dir, string zip) { var font = PdfAChecks.Font(); var fonts = FontCollection.Empty.Add("Times New Roman", FontFace.Load(font)).Add("Arial", FontFace.Load(font));
+    var embedded = new HtmlPdfOptions { PageSize = PageSize.Letter, Margins = new PageMargins(Length.FromPoints(30)), Pdf = new PdfWriteOptions { FontCollection = fonts } }; var text = new StringBuilder();
+    File.Delete(zip); using var z = System.IO.Compression.ZipFile.Open(zip, System.IO.Compression.ZipArchiveMode.Create);
+    void Put(string n, byte[] b) { var e = z.CreateEntry(n, System.IO.Compression.CompressionLevel.SmallestSize); e.LastWriteTime = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero); using var s = e.Open(); s.Write(b); }
+    Put("font.ttf", font); foreach (var f in Directory.GetFiles(dir, "*.html").Order(StringComparer.Ordinal)) { var h = File.ReadAllBytes(f); var n = Path.GetFileNameWithoutExtension(f); Put(n + ".html", h); Put(n + ".txt", Encoding.UTF8.GetBytes(Expected(h, null) + Expected(h, embedded))); } }
+  static void One(string o, string f, HtmlPdfOptions opt) { var n = o + "/" + Path.GetFileName(f);
+    try { var m = new MemoryStream(); var r = new HtmlPdfWriter().WriteAsync(File.ReadAllBytes(f), m, opt).GetAwaiter().GetResult(); File.WriteAllBytes(n + ".net", m.ToArray()); File.WriteAllText(n + ".wnet", string.Join("\n", r.Warnings.Select(w => w.Message))); }
+    catch (Exception e) { File.WriteAllText(n + ".net", "error " + e.GetType().Name + (e is DocumentValidationException ? e.Message : "")); if (e is not DocumentValidationException) Console.Error.WriteLine(n + " " + e); } }
+  static void Main(string[] a) { if (a[0] == "fixture") { Fixture(a[1], a[2]); return; } if (a[0] == "capture") { Cap.Dir = a[1]; Console.WriteLine("exit " + CssChecks.Run()); return; }
+    var opt = a.Length > 2 ? new HtmlPdfOptions { Pdf = new PdfWriteOptions { FontCollection = FontCollection.FromDirectory(a[2]) } } : null;
+    Parallel.ForEach(File.ReadAllLines(a[1]), new ParallelOptions { MaxDegreeOfParallelism = 8 }, f => { var t = new Thread(() => One(a[0], f, opt), 16 << 20); t.Start(); t.Join(); }); } }

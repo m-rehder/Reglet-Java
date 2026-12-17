@@ -1,0 +1,8 @@
+import com.maganati.reglet.*; import com.maganati.reglet.css.*; import com.maganati.reglet.fonts.*; import com.maganati.reglet.pdf.*; import java.io.*; import java.nio.file.*; import java.util.*; import java.util.concurrent.*;
+public class Js {
+  static void one(String o, Path f, HtmlPdfOptions opt) throws Exception { String n = o + "/" + f.getFileName();
+    try { ByteArrayOutputStream m = new ByteArrayOutputStream(); WriteResult r = new HtmlPdfWriter().write(Files.readAllBytes(f), m, opt); Files.write(Path.of(n + ".java"), m.toByteArray()); Files.writeString(Path.of(n + ".wjava"), String.join("\n", r.warnings().stream().map(WriteWarning::message).toList())); }
+    catch (DocumentValidationException e) { Files.writeString(Path.of(n + ".java"), "error DocumentValidationException" + e.getMessage()); }
+    catch (Throwable e) { Files.writeString(Path.of(n + ".java"), "error " + e.getClass().getSimpleName()); synchronized (System.err) { System.err.println(n + ": " + e); int i = 0; for (StackTraceElement s : e.getStackTrace()) if (i++ < 8) System.err.println("    " + s); } } }
+  public static void main(String[] a) throws Exception { HtmlPdfOptions opt = a.length > 2 ? HtmlPdfOptions.DEFAULT.withPdf(PdfWriteOptions.DEFAULT.withFontCollection(FontCollection.fromDirectory(Path.of(a[2])))) : null;
+    try (ExecutorService ex = Executors.newFixedThreadPool(8, r -> new Thread(null, r, "w", 16 << 20))) { for (String f : Files.readAllLines(Path.of(a[1]))) ex.submit(() -> { try { one(a[0], Path.of(f), opt); } catch (Throwable e) { e.printStackTrace(); } }); } } }

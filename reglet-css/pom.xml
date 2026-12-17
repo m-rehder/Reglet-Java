@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.maganati</groupId>
+    <artifactId>reglet-parent</artifactId>
+    <version>0.3.0-SNAPSHOT</version>
+  </parent>
+  <artifactId>reglet-css</artifactId>
+  <name>Reglet CSS</name>
+  <description>HTML to PDF with a CSS layout for Reglet: CSS 2.1 boxes, flex containers, tables, floats, positioning and pages.</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.maganati</groupId>
+      <artifactId>reglet-html</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.maganati</groupId>
+      <artifactId>reglet-pdf</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+  </dependencies>
+</project>

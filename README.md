@@ -26,7 +26,7 @@ Reglet needs Java 21 or later and runs on Windows, macOS and Linux. It is on Mav
 
 `reglet` is the facade (`DocumentWriter`, `DocumentReader`, mail merge) and brings the DOCX, ODT, PDF, HTML, Markdown, RTF, DOC and font
 modules with it; workbooks (`reglet-xlsx`, `reglet-ods`), the validator (`reglet-validation`), page images and XPS
-(`reglet-imaging`) and the hyphenation patterns (`reglet-hyphenation`) are dependencies of their own. Every module is a JPMS module and can be used on its own:
+(`reglet-imaging`), HTML laid out with CSS (`reglet-css`) and the hyphenation patterns (`reglet-hyphenation`) are dependencies of their own. Every module is a JPMS module and can be used on its own:
 
 | Module | Contents |
 | --- | --- |
@@ -36,6 +36,7 @@ modules with it; workbooks (`reglet-xlsx`, `reglet-ods`), the validator (`reglet
 | `reglet-rtf` | RTF 1.9, read and written |
 | `reglet-doc` | Word 97–2003 (`.doc`), read |
 | `reglet-imaging` | PDF pages and documents as PNG images, documents as XPS (optional) |
+| `reglet-css` | HTML laid out with CSS as PDF, as a browser prints it (optional) |
 | `reglet-fonts` | TrueType and OpenType fonts for the PDF |
 | `reglet-xlsx` | Excel workbooks |
 | `reglet-ods` | the same workbooks as ODS for LibreOffice Calc |

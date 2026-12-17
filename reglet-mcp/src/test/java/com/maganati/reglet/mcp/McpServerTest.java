@@ -67,6 +67,10 @@ class McpServerTest {
             String drawn = tools.renderPage("report." + extension, "page-" + extension + ".png", 1, 48, false);
             assertTrue(drawn.contains("397 × 562 pixels"), drawn);
         }
+        Files.writeString(root.resolve("styled.html"), "<style>@page { size: 96pt 72pt; margin: 0 }</style><p style='display: grid'>Styled</p>");
+        String styled = tools.convertDocument("styled.html", "styled.pdf", false);
+        assertTrue(styled.contains("laid out with CSS") && styled.contains("layout: HTML to PDF: display 'grid'"), styled);
+        assertTrue(tools.renderPage("styled.html", "styled.png", 1, 72, false).contains("96 × 72 pixels"));
         throwsMcp(() -> tools.renderPage("report.pdf", "page.png", 99, 48, false), "pageNumber");
         throwsMcp(() -> tools.renderPage("report.pdf", "page.png", 1, 601, false), "between 1 and 600");
         throwsMcp(() -> tools.renderPage("report.pdf", "page.jpg", 1, 96, false), ".png");

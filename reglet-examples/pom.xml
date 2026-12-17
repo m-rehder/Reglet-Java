@@ -65,6 +65,11 @@
     </dependency>
     <dependency>
       <groupId>com.maganati</groupId>
+      <artifactId>reglet-css</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.maganati</groupId>
       <artifactId>reglet-docx</artifactId>
       <version>${project.version}</version>
     </dependency>

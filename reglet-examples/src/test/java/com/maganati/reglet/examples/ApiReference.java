@@ -54,6 +54,7 @@ public final class ApiReference implements Doclet {
         new String[] {"reglet-doc", "com.maganati.reglet.doc"},
         new String[] {"reglet-pdf", "com.maganati.reglet.pdf"},
         new String[] {"reglet-imaging", "com.maganati.reglet.imaging"},
+        new String[] {"reglet-css", "com.maganati.reglet.css"},
         new String[] {"reglet-html", "com.maganati.reglet.html"},
         new String[] {"reglet-fonts", "com.maganati.reglet.fonts"},
         new String[] {"reglet-hyphenation", "com.maganati.reglet.hyphenation"},

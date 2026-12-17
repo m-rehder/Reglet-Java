@@ -282,7 +282,7 @@ final class PdfBlockRenderer {
                     renderAnchorParagraph(image.wrap(), indent, listLevel, next);
                 }
             }
-            case CanvasBlock canvas when canvas.drawing() instanceof PdfCanvasPage canvasPage -> canvasPage.render(page, images);
+            case CanvasBlock canvas when canvas.drawing() instanceof PdfCanvasPage canvasPage -> canvasPage.render(page, images, (name, y) -> outline.addBookmark(name, page.currentPageObject(), y));
             case EmbeddedObject embedded -> {
                 ImageBlock previewImage = previewImage(embedded);
                 if (previewImage != null) {

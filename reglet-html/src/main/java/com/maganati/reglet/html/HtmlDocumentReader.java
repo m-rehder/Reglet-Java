@@ -1,18 +1,22 @@
 package com.maganati.reglet.html;
 
+import com.maganati.reglet.html.internal.HtmlDataUri;
+import com.maganati.reglet.html.internal.HtmlEncoding;
+import com.maganati.reglet.html.internal.HtmlFormat;
+import com.maganati.reglet.html.internal.HtmlNode;
+import com.maganati.reglet.html.internal.HtmlParser;
+import com.maganati.reglet.html.internal.HtmlStyles;
+import com.maganati.reglet.html.internal.HtmlStylesheet;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import com.maganati.reglet.Block;
 import com.maganati.reglet.Color;
@@ -27,7 +31,6 @@ import com.maganati.reglet.Heading;
 import com.maganati.reglet.HeadingLevel;
 import com.maganati.reglet.Hyperlink;
 import com.maganati.reglet.ImageBlock;
-import com.maganati.reglet.ImageMediaType;
 import com.maganati.reglet.Inline;
 import com.maganati.reglet.Length;
 import com.maganati.reglet.ListBlock;
@@ -60,7 +63,6 @@ import com.maganati.reglet.internal.NetChar;
 import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.ReaderGuard;
 import com.maganati.reglet.PageBreak;
-import com.maganati.reglet.internal.ImageReading;
 import com.maganati.reglet.internal.WarningList;
 
 /**
@@ -112,71 +114,6 @@ public final class HtmlDocumentReader implements DocumentFormatReader {
     public static String toXhtml(byte[] html) {
         Objects.requireNonNull(html, "html");
         return HtmlXhtml.write(HtmlEncoding.decode(html, warning -> { }), true);
-    }
-}
-
-/** Finds the character set of an HTML byte stream: a byte order mark, then a meta tag in the first 1,024 bytes. */
-final class HtmlEncoding {
-    private HtmlEncoding() {}
-
-    static String decode(byte[] bytes, Consumer<String> warn) {
-        if (bytes.length >= 3 && (bytes[0] & 0xFF) == 0xEF && (bytes[1] & 0xFF) == 0xBB && (bytes[2] & 0xFF) == 0xBF) {
-            return new String(bytes, 3, bytes.length - 3, StandardCharsets.UTF_8);
-        }
-
-        if (bytes.length >= 2 && (bytes[0] & 0xFF) == 0xFF && (bytes[1] & 0xFF) == 0xFE) {
-            return new String(bytes, 2, bytes.length - 2, StandardCharsets.UTF_16LE);
-        }
-
-        if (bytes.length >= 2 && (bytes[0] & 0xFF) == 0xFE && (bytes[1] & 0xFF) == 0xFF) {
-            return new String(bytes, 2, bytes.length - 2, StandardCharsets.UTF_16BE);
-        }
-
-        String head = new String(bytes, 0, Math.min(bytes.length, 1024), StandardCharsets.ISO_8859_1);
-        int index = head.toLowerCase(Locale.ROOT).indexOf("charset");
-        if (index >= 0) {
-            int start = index + "charset".length();
-            while (start < head.length() && "= \"'".indexOf(head.charAt(start)) >= 0) {
-                start++;
-            }
-
-            int end = start;
-            while (end < head.length() && (Character.isLetterOrDigit(head.charAt(end)) || head.charAt(end) == '-' || head.charAt(end) == '_')) {
-                end++;
-            }
-
-            String name = head.substring(start, end);
-            switch (name.toLowerCase(Locale.ROOT)) {
-                case "utf-8", "utf8", "" -> { }
-                case "iso-8859-1", "latin1", "windows-1252", "cp1252", "us-ascii", "ascii" -> {
-                    return decodeWindows1252(bytes);
-                }
-                // Encoding.Unicode without a byte order mark is little endian.
-                case "utf-16", "utf-16le" -> {
-                    return new String(bytes, StandardCharsets.UTF_16LE);
-                }
-                case "utf-16be" -> {
-                    return new String(bytes, StandardCharsets.UTF_16BE);
-                }
-                default -> warn.accept("HTML: the character set the file names is not known; the file is read as UTF-8.");
-            }
-        }
-
-        return new String(bytes, StandardCharsets.UTF_8);
-    }
-
-    private static final char[] CP1252_HIGH = {
-        '€', '\u0081', '‚', 'ƒ', '„', '…', '†', '‡', 'ˆ', '‰', 'Š', '‹', 'Œ', '\u008D', 'Ž', '\u008F',
-        '\u0090', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u009D', 'ž', 'Ÿ',
-    };
-
-    static String decodeWindows1252(byte[] bytes) {
-        char[] chars = new char[bytes.length];
-        for (int i = 0; i < bytes.length; i++) {
-            int value = bytes[i] & 0xFF;
-            chars[i] = value >= 0x80 && value <= 0x9F ? CP1252_HIGH[value - 0x80] : (char) value;
-        }
-        return new String(chars);
     }
 }
 
@@ -1105,7 +1042,7 @@ final class HtmlConverter {
     private void readImage(HtmlNode element, HtmlFormat format, Builder builder) {
         String alt = element.attribute("alt") != null ? element.attribute("alt") : "";
         String source = element.attribute("src");
-        DataImage image = decodeDataUri(source, this::warn, media);
+        HtmlDataUri.DataImage image = HtmlDataUri.decode(source, this::warn, media);
         if (image == null) {
             // A data: URI that cannot be read has been reported where it was decoded.
             if (source == null || !source.regionMatches(true, 0, "data:", 0, 5)) {
@@ -1149,81 +1086,4 @@ final class HtmlConverter {
         return pixels != null && pixels > 0 && pixels < 100_000 ? Length.fromPoints(pixels * 0.75) : null;
     }
 
-    record DataImage(byte[] data, ImageMediaType type) {}
-
-    /** The picture of a {@code data:} URI (PNG, JPEG, SVG; GIF, BMP and TIFF converted), charged against {@code media}. */
-    static DataImage decodeDataUri(String source, Consumer<String> warn, ReaderGuard.MediaBudget media) {
-        if (source == null || !source.regionMatches(true, 0, "data:", 0, 5)) {
-            return null;
-        }
-
-        int comma = source.indexOf(',');
-        if (comma < 0) {
-            warn.accept("HTML: an image data: URI cannot be decoded.");
-            return null;
-        }
-
-        String header = source.substring(5, comma).toLowerCase(Locale.ROOT);
-        ImageMediaType type = switch (header.split(";", -1)[0]) {
-            case "image/png" -> ImageMediaType.PNG;
-            case "image/jpeg", "image/jpg" -> ImageMediaType.JPEG;
-            case "image/svg+xml" -> ImageMediaType.SVG;
-            // Converted to PNG below (ADR-0053).
-            case "image/gif", "image/bmp", "image/x-ms-bmp", "image/tiff" -> ImageMediaType.PNG;
-            default -> null;
-        };
-        if (type == null) {
-            warn.accept("HTML: an image of a type other than PNG, JPEG, SVG, GIF, BMP or TIFF is not read.");
-            return null;
-        }
-
-        String payload = source.substring(comma + 1);
-        if (payload.length() > ResourceLimits.DEFAULT.maxImageBytes() * 4 / 3 + 16) {
-            warn.accept("HTML: an image exceeds the size limit and is not read.");
-            return null;
-        }
-
-        byte[] bytes = header.contains(";base64") ? fromBase64(payload.replace(" ", "")) : unescape(payload);
-        if (bytes == null) {
-            warn.accept("HTML: an image data: URI cannot be decoded.");
-            return null;
-        }
-
-        // The bytes decide the type: BMP, GIF and TIFF become PNG, a picture under another MIME type is taken as it is.
-        ImageReading.Picture picture = ImageReading.forReading(bytes, type, "HTML", "data: URI", warn, media);
-        return picture == null ? null : new DataImage(picture.data(), picture.type());
-    }
-
-    /** {@code Convert.FromBase64String}: tab, CR and LF are ignored, the rest must be complete base64; null otherwise. */
-    private static byte[] fromBase64(String text) {
-        String compact = text.replaceAll("[\\t\\r\\n]", "");
-        if (compact.length() % 4 != 0) {
-            return null;
-        }
-        try {
-            return Base64.getDecoder().decode(compact);
-        } catch (IllegalArgumentException invalid) {
-            return null;
-        }
-    }
-
-    /**
-     * The UTF-8 bytes of {@code Uri.UnescapeDataString(text)}: percent escapes become their bytes.
-     * shortcut: an escape sequence that is no valid UTF-8 gives its bytes here, .NET keeps it as text; upgrade if
-     * such SVGs turn up.
-     */
-    private static byte[] unescape(String text) {
-        byte[] utf8 = text.getBytes(StandardCharsets.UTF_8);
-        java.io.ByteArrayOutputStream result = new java.io.ByteArrayOutputStream(utf8.length);
-        for (int index = 0; index < utf8.length; index++) {
-            if (utf8[index] == '%' && index + 2 < utf8.length
-                    && Character.digit(utf8[index + 1], 16) >= 0 && Character.digit(utf8[index + 2], 16) >= 0) {
-                result.write(Character.digit(utf8[index + 1], 16) * 16 + Character.digit(utf8[index + 2], 16));
-                index += 2;
-            } else {
-                result.write(utf8[index]);
-            }
-        }
-        return result.toByteArray();
-    }
 }

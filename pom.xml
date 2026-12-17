@@ -42,6 +42,7 @@
     <module>reglet-rtf</module>
     <module>reglet-doc</module>
     <module>reglet-imaging</module>
+    <module>reglet-css</module>
     <module>reglet-docx</module>
     <module>reglet-odt</module>
     <module>reglet-hyphenation</module>

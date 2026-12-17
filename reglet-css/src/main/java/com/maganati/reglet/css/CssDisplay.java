@@ -1,0 +1,7 @@
+package com.maganati.reglet.css;
+
+/** How a box is laid out. */
+enum CssDisplay {
+    NONE, BLOCK, INLINE, LIST_ITEM, TABLE, TABLE_ROW_GROUP, TABLE_HEADER_GROUP, TABLE_FOOTER_GROUP, TABLE_ROW, TABLE_CELL, TABLE_CAPTION, TABLE_COLUMN,
+    TABLE_COLUMN_GROUP, INLINE_BLOCK
+}
