@@ -1,5 +1,6 @@
 package com.maganati.reglet.imaging;
 
+import com.maganati.reglet.FontException;
 import com.maganati.reglet.fonts.FontCollection;
 import com.maganati.reglet.fonts.FontFace;
 import com.maganati.reglet.pdf.internal.PdfStreamValue;
@@ -32,10 +33,17 @@ final class FontCache {
         return programs.get(stream);
     }
 
-    /** An installed font's program, null when it cannot be read. */
+    /** An installed font's program, null when it cannot be read or is gone: the next font of its class stands in. */
     TrueTypeProgram standIn(FontFace face) {
         if (!standIns.containsKey(face)) {
-            standIns.put(face, TrueTypeProgram.load(face.data()) instanceof TrueTypeProgram program ? program : null);
+            TrueTypeProgram found = null;
+            try {
+                found = TrueTypeProgram.load(face.data()) instanceof TrueTypeProgram program ? program : null;
+            } catch (FontException exception) {
+                // An installed font removed since the fonts were listed.
+            }
+
+            standIns.put(face, found);
         }
 
         return standIns.get(face);

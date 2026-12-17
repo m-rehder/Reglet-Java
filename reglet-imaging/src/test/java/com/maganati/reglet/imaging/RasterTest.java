@@ -9,6 +9,7 @@ import com.maganati.reglet.Block;
 import com.maganati.reglet.Bookmark;
 import com.maganati.reglet.DocumentMetadata;
 import com.maganati.reglet.DocumentValidationException;
+import com.maganati.reglet.FontException;
 import com.maganati.reglet.Heading;
 import com.maganati.reglet.HeadingLevel;
 import com.maganati.reglet.Hyperlink;
@@ -27,11 +28,16 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.concurrent.CancellationException;
 import java.util.zip.ZipInputStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
+import org.junit.jupiter.api.io.TempDir;
 
 /** Port of the API part of RasterChecks: options and limits, documents as images, documents as XPS. */
 class RasterTest {
@@ -97,6 +103,33 @@ class RasterTest {
         } finally {
             Thread.interrupted();
         }
+    }
+
+    /** An installed font removed since the fonts were listed: the next font of the class stands in. */
+    @Test
+    @DisabledOnOs(OS.WINDOWS)
+    void aMissingInstalledFontIsPassedOver(@TempDir Path home) throws IOException {
+        var arimo = fonts().faces("Arimo").getFirst();
+        FontFace gone;
+        var before = System.getProperty("user.home");
+        System.setProperty("user.home", home.toString());
+        try {
+            for (var directory : List.of(home.resolve("Library/Fonts"), home.resolve(".fonts"))) {
+                Files.createDirectories(directory);
+                Files.write(directory.resolve("gone.ttf"), arimo.data());
+            }
+
+            gone = FontCollection.fromSystem().faces(arimo.familyName()).getFirst();
+            Files.delete(home.resolve("Library/Fonts/gone.ttf"));
+            Files.delete(home.resolve(".fonts/gone.ttf"));
+        } finally {
+            System.setProperty("user.home", before);
+        }
+
+        assertThrows(FontException.class, gone::data);
+        var expected = PdfRasterizer.renderPage(pdf(DOCUMENT), 1, new PdfRasterOptions().withFontCollection(fonts()));
+        var page = PdfRasterizer.renderPage(pdf(DOCUMENT), 1, new PdfRasterOptions().withFontCollection(fonts().add("Helvetica", gone)));
+        assertArrayEquals(expected.png(), page.png());
     }
 
     @Test
