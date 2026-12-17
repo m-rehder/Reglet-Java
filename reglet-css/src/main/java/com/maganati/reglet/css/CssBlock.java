@@ -42,7 +42,7 @@ final class CssBlock {
     }
 
     /**
-     * In a flex container, a box that is no flex item: an anonymous box holding only out-of-flow boxes, anchors and
+     * In a flex or grid container, a box that is no item: an anonymous box holding only out-of-flow boxes, anchors and
      * collapsible white space (css-flexbox-1, 4: absolutely positioned children are not items).
      */
     boolean outsideFlex() {

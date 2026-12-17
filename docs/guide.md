@@ -307,7 +307,7 @@ What each format keeps is in the [feature matrix](feature-matrix.md).
 ## HTML as PDF with CSS
 
 `DocumentReader` maps HTML to the document model, which suits editing. `HtmlPdfWriter` (module `reglet-css`) lays the HTML out as a browser
-prints it: the box model, tables, floats, positioned boxes, flex containers and `@page` with its headers, footers and page numbers:
+prints it: the box model, tables, floats, positioned boxes, flex containers, grids and `@page` with its headers, footers and page numbers:
 
 ```java
 Path html = dir.resolve("invoice.html");
@@ -320,8 +320,8 @@ try (OutputStream pdf = Files.newOutputStream(dir.resolve("invoice.pdf"))) {
 
 - The options hold the paper and margins when `@page` gives none (A4 and 10 mm by default) and the `PdfWriteOptions`, for example the fonts
   to embed or PDF/UA.
-- Nothing is fetched: pictures come from `data:` URIs, style sheets from `<style>`. Grid containers are laid out as blocks; form controls, inline
-  SVG and background images are not drawn. All of it is reported as a warning.
+- Nothing is fetched: pictures come from `data:` URIs, style sheets from `<style>`. Form controls, inline SVG and background images are
+  not drawn, `subgrid` is not applied. All of it is reported as a warning.
 
 ## Pages as images and XPS
 

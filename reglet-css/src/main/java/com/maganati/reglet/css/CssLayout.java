@@ -42,7 +42,7 @@ import java.util.function.IntSupplier;
  * with {@code z-index: auto}), painted by {@code z-index} and tree order; {@code overflow} other than visible clips its content.
  * Offsets and clips are kept per stacking context and clip and applied to each drawing once, when the page is painted.
  *
- * <p>Tables and flex containers are laid out by {@link CssTableLayout} and {@link CssFlexLayout}.
+ * <p>Tables, flex containers and grids are laid out by {@link CssTableLayout}, {@link CssFlexLayout} and {@link CssGridLayout}.
  */
 final class CssLayout {
     static final double EPSILON = 1e-6;
@@ -776,7 +776,7 @@ final class CssLayout {
         }
 
         paint(slot, style, borderBoxLeft, frame.top, borderBoxWidth, bottom);
-        if (forcedBreaks() && (style.flexContainer ? flex.breaks(box).after() : style.breakAfter == CssBreak.PAGE)) {
+        if (forcedBreaks() && (style.itemContainer() ? flex.breaks(box).after() : style.breakAfter == CssBreak.PAGE)) {
             breakPending = true;
         }
     }
@@ -850,8 +850,8 @@ final class CssLayout {
             y += imageHeight;
         } else if (box.inlines != null) {
             lines(box, contentLeft, contentWidth);
-        } else if (box.style.flexContainer) {
-            flex.flex(box, contentLeft, contentWidth);
+        } else if (box.style.itemContainer()) {
+            flex.items(box, contentLeft, contentWidth);
         } else {
             for (var child : box.children) {
                 block(child, contentLeft, contentWidth);
@@ -1424,7 +1424,7 @@ final class CssLayout {
         var width = shrinkWidth(box, lineWidth, edges);
         var height = contentHeight(box, width, lineWidth, edges) + edges.vertical() + edges.marginTop() + edges.marginBottom();
         var ascent = height;
-        if ((!box.style.ownContext() || box.style.flexContainer) && box.image == null) {
+        if ((!box.style.ownContext() || box.style.itemContainer()) && box.image == null) {
             var content = measureContent(box, width);
             var baseline = box.children.size() == 1 && box.children.get(0).table != null ? content.first : content.last;
             if (baseline != null) {
@@ -1477,8 +1477,8 @@ final class CssLayout {
                 container.clip = clip;
             }
 
-            // A flex container stretched or flexed to a height lays its items out in it (css-flexbox-1, 9.8).
-            flex.give(style.flexContainer ? fixedHeight : null, style.flexContainer ? growth : 0);
+            // A flex or grid container stretched or flexed to a height lays its items out in it (css-flexbox-1, 9.8).
+            flex.give(style.itemContainer() ? fixedHeight : null, style.itemContainer() ? growth : 0);
             height = contained(box, contentLeft, contentWidth, contentTop, breaks);
             flex.give(null, 0);
             var adjust = style.borderBox ? edges.vertical() : 0;

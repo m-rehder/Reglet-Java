@@ -12,7 +12,7 @@ import java.util.function.IntPredicate;
  * the fixed table layout. Results are kept per box, so nested tables are measured once.
  */
 final class CssTableSizing {
-    // The slots of all tables whose borders collapse, together: one table of many rows and columns, or many of them.
+    // The slots of all tables whose borders collapse and the cells of all grids, together: one table of many rows and columns, or many of them.
     private static final long MAX_SLOTS = 4_000_000;
 
     private final CssInlineLayout inline;
@@ -20,6 +20,9 @@ final class CssTableSizing {
     private final Map<CssBlock, CssWidths> intrinsic = new HashMap<>();
     private final Map<CssTable, CssTableGrid> grids = new HashMap<>();
     private final Map<CssBlock, Boolean> containsTable = new HashMap<>();
+    private final Map<PlacementKey, CssGrid> placements = new HashMap<>();
+
+    private record PlacementKey(CssBlock box, int columnRepetitions, int rowRepetitions) {}
 
     /** The grid of a table with the widest border on each of its outer edges. */
     record Grid(CssTableGrid cells, CssTableGrid.Outer outer) {}
@@ -117,6 +120,14 @@ final class CssTableSizing {
             return new CssWidths(min + (wraps ? 0 : gaps), max + gaps);
         }
 
+        if (style.gridContainer) {
+            // Its columns at their smallest and at their largest content; an automatic repeat stands once.
+            var placed = placement(box, 1, 1);
+            var gap = fixed(style.columnGap);
+            var gaps = gap * Math.max(0, placed.columns().size() - 1);
+            return new CssWidths(sum(gridColumns(placed, null, gap, false, false)) + gaps, sum(gridColumns(placed, null, gap, true, false)) + gaps);
+        }
+
         for (var child : box.children) {
             var outer = outer(child);
             min = Math.max(min, outer.min());
@@ -124,6 +135,52 @@ final class CssTableSizing {
         }
 
         return new CssWidths(min, max);
+    }
+
+    /** The items of a grid container in their places, found once for each number of automatic repeats. */
+    CssGrid placement(CssBlock box, int columnRepetitions, int rowRepetitions) {
+        var key = new PlacementKey(box, columnRepetitions, rowRepetitions);
+        var grid = placements.get(key);
+        if (grid == null) {
+            grid = CssGrid.build(box, columnRepetitions, rowRepetitions, cells -> {
+                if ((slots += cells) > MAX_SLOTS) {
+                    throw new DocumentValidationException("The HTML grids have too many rows and columns.", "html");
+                }
+            });
+            placements.put(key, grid);
+        }
+
+        return grid;
+    }
+
+    /** The widths of a grid's columns: in a width, or (null) at the smallest or largest content. */
+    double[] gridColumns(CssGrid grid, Double available, double gap, boolean maxContent, boolean stretch) {
+        return CssTrackSizing.size(grid.columns(), grid.items().stream().map(this::demand).toList(), available, gap, maxContent, stretch);
+    }
+
+    private CssTrackSizing.Demand demand(CssGrid.Item item) {
+        var style = item.box().style;
+        var outer = outer(item.box());
+        var min = outer.min();
+        var max = outer.max();
+        var margins = Math.max(0, fixed(style.margin[1])) + Math.max(0, fixed(style.margin[3]));
+        var floor = fixed(style.padding[1]) + fixed(style.padding[3]) + style.border[1].used() + style.border[3].used() + Math.max(0, fixed(style.margin[1]))
+            + Math.max(0, fixed(style.margin[3]));
+        if (style.width.isPoints()) {
+            return new CssTrackSizing.Demand(item.column(), item.columnSpan(), min, min, max, null);
+        }
+
+        if (item.box().image != null && style.maxWidth.isPercent()) {
+            // A picture held to a share of its area may become as narrow as the area does.
+            return new CssTrackSizing.Demand(item.column(), item.columnSpan(), floor, floor, max, null);
+        }
+
+        if (style.minWidth.isPoints()) {
+            var least = Math.max(floor, style.minWidth.value() + (style.borderBox ? margins : floor));
+            return new CssTrackSizing.Demand(item.column(), item.columnSpan(), least, Math.max(min, least), Math.max(max, least), null);
+        }
+
+        return new CssTrackSizing.Demand(item.column(), item.columnSpan(), style.overflow.equals("visible") ? min : floor, min, max, floor);
     }
 
     /** The widths a child takes in its parent: its content's, or its own width, with its margins, borders and padding. */

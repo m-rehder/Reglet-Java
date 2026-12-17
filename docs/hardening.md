@@ -44,6 +44,11 @@ The readers treat every file as untrusted:
   linear time without a deep recursion; a missing or cyclic parent ends the chain.
 - **PDF object streams:** all object streams of a file may decode to at most 512 MiB in total.
 - **Infinite loops:** the PDF lexer advances by at least one byte per token.
+- **HTML to PDF (CSS layout):** the HTML parser's limits (elements, nesting 256) apply; boxes count against `maxBlocks`, pages against
+  `maxPages`, table cells against `maxTableCells`; lengths are cut at about a kilometre. At most 1,000 floats per document (the others stand
+  in the flow, reported). Grids: at most 10,000 explicit tracks an axis, line numbers and spans cut there, the cells the items take count with
+  the slots of tables (4,000,000 a document, then refused), placing the items looks at no more than 50,000,000 cells a grid, and an automatic
+  repeat takes tracks of at least a pixel. Nothing is fetched.
 - **Error types:** damaged files lead to a `DocumentValidationException` (or
   `UnsupportedFeatureException` for deliberately unsupported features), not to arbitrary
   runtime exceptions such as `IndexOutOfBoundsException` or `XmlException`.

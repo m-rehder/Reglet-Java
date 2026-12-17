@@ -28,7 +28,7 @@ import java.util.function.Consumer;
 /**
  * Writes HTML as PDF with a CSS layout: the boxes of CSS 2.1 laid out on pages, not mapped to the document model as
  * {@link com.maganati.reglet.html.HtmlDocumentReader} does: blocks and inline text with the box model (margins that collapse,
- * padding, borders, backgrounds), lists, tables, floats, positioned boxes, flex containers, images from {@code data:} URIs and
+ * padding, borders, backgrounds), lists, tables, floats, positioned boxes, flex containers, grids, images from {@code data:} URIs and
  * pages from {@code @page} with their margin boxes and named pages. Nothing is fetched: external style sheets and images are
  * left out.
  */

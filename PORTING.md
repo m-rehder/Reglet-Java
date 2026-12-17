@@ -204,6 +204,10 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   of them (the 887 and 1,500 of the copies also with embedded fonts) and 3,746 HTML files of the corpus: the same PDF (streams inflated) and the same
   warnings but for one `mailto:` link with several recipients (as in XPS), one file of random bytes read as UTF-8 and the
   wording of three XML errors
+- [x] CSS grid (.NET `eaecc87`, ADR-0053 phase 15): `CssGrid` (placement), `CssTrackList`, `CssTrack`, `CssGridLine`, `CssTrackSizing`,
+  `CssGridProperties` (the cascade) and `CssGridLayout`. Against .NET: 726 grid pages, 3,000 nested grids, 3,000 random and partly
+  invalid ones (the first and last group also with embedded fonts), the 936 documents of its checks (`css.zip` renewed) and 1,500
+  changed copies of the earlier ones: the same PDF and the same warnings
 - [x] Guide, feature matrix, README and `llms.txt` for the new formats and options (the matrix sections from .NET, identifiers converted)
 
 In Java: `ImageConversion.ForReading`/`Decode` → `internal.ImageReading`, `ReaderGuard.Warn` → `internal.WarningList.addOnce` (the

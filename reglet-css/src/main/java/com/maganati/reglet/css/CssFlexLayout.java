@@ -53,20 +53,23 @@ final class CssFlexLayout {
     private record ProbeKey(CssBlock box, double y, double width, CssEdges edges, Double fixedHeight) {}
 
     /** A container's height: definite (else null), or a range its content's height is held in. */
-    private record Range(Double definite, double min, double max) {
+    record Range(Double definite, double min, double max) {
         double clamp(double size) {
             return Math.clamp(size, min, Math.max(min, max));
         }
     }
 
-    /** Where an item goes: its margin box's left and top, its content width, its margins and borders, and a height it is held to (or null). */
-    private record Placement(CssFlexItem item, double x, double y, double contentWidth, CssEdges edges, Double fixedHeight) {}
+    /**
+     * Where an item goes: its margin box's left and top, its content width, the width its percentages are of, its margins and
+     * borders, and a height it is held to (or null).
+     */
+    record Placement(CssFlexItem item, double x, double y, double contentWidth, double containingWidth, CssEdges edges, Double fixedHeight) {}
 
     /** The space before the first item, between items and in each auto margin along the main axis. */
     private record Justified(double lead, double between, double share) {}
 
     /** The margins of an item at the start and the end of the cross axis. */
-    private record CrossMargins(double start, double end) {}
+    record CrossMargins(double start, double end) {}
 
     CssFlexLayout(CssLayout layout) {
         this.layout = layout;
@@ -78,8 +81,8 @@ final class CssFlexLayout {
         growth = part;
     }
 
-    /** The content of a flex container: its items on one line; out-of-flow children stand where the container starts. */
-    void flex(CssBlock box, double contentLeft, double contentWidth) {
+    /** The content of a flex or grid container: its items in their places; out-of-flow children stand where the container starts. */
+    void items(CssBlock box, double contentLeft, double contentWidth) {
         // Taken before anything else is laid out, so that only this container gets it.
         var stretchedTo = definite;
         var part = growth;
@@ -110,10 +113,11 @@ final class CssFlexLayout {
         var range = given != null ? new Range(given, given, given) : new Range(null, min == null ? 0 : min, max == null ? Double.POSITIVE_INFINITY : max);
         var outerFirst = layout.firstBaseline;
 
-        // A flex container inside an item records its own baseline and gives the outer one back.
+        // A container inside an item records its own baseline and gives the outer one back.
         var outerBaseline = containerBaseline;
         containerBaseline = null;
-        layout.y = top + (style.flexDirection.startsWith("row")
+        layout.y = top + (style.gridContainer ? new CssGridLayout(layout, this, box, contentLeft, contentWidth, top, range).layOut(range, part)
+            : style.flexDirection.startsWith("row")
             ? new Row(items, style, contentLeft, contentWidth, top, range, part).layOut()
             : column(items, style, contentLeft, contentWidth, top, range, part));
 
@@ -139,7 +143,7 @@ final class CssFlexLayout {
         return sum;
     }
 
-    private static double sum(double[] values) {
+    static double sum(double[] values) {
         var sum = 0.0;
         for (var value : values) {
             sum += value;
@@ -153,7 +157,7 @@ final class CssFlexLayout {
     }
 
     /** Lays an item out at its place to see how high it grows across page breaks, and undoes the layout; null past the limit of trials. */
-    private Double probe(CssBlock box, double x, double y, double contentWidth, double containingWidth, CssEdges edges, Double fixedHeight) {
+    Double probe(CssBlock box, double x, double y, double contentWidth, double containingWidth, CssEdges edges, Double fixedHeight) {
         var key = new ProbeKey(box, NetMath.round(y, 3), NetMath.round(contentWidth, 3), edges, fixedHeight);
         var known = probed.get(key);
         if (known != null) {
@@ -189,7 +193,7 @@ final class CssFlexLayout {
      * Records the first item's baseline: its first line's, or for an item without a line (a picture, an empty box) its bottom
      * border edge (css-flexbox-1, 8.5, css-align-3, 9.1).
      */
-    private void baseline(CssFlexItem item, double marginBoxTop, double marginTop, double contentWidth, double contentHeight) {
+    void baseline(CssFlexItem item, double marginBoxTop, double marginTop, double contentWidth, double contentHeight) {
         if (containerBaseline == null) {
             containerBaseline = marginBoxTop + marginTop + item.edges.top() + firstBaseline(item, contentWidth, contentHeight);
         }
@@ -286,23 +290,8 @@ final class CssFlexLayout {
                 resolveFlexible(members, width - gaps(gap, members));
                 var highest = 0.0;
                 for (var item : members) {
-                    var edges = item.edges;
-                    item.cross = layout.contentHeight(item.box, item.target, width, edges);
-                    item.clamped = false;
-                    if (item.style.maxHeight.isPoints()) {
-                        var most = item.style.maxHeight.value() - (item.style.borderBox ? edges.vertical() : 0);
-                        if (item.cross > most) {
-                            // max-height holds the item, and with it the line (the content overflows or is clipped).
-                            item.cross = Math.max(0, most);
-                            item.clamped = true;
-                        }
-                    }
-
-                    item.ascent = null;
-                    item.natural = item.cross + edges.vertical() + edges.marginTop() + edges.marginBottom();
-                    if (item.align.equals("baseline") && !item.style.margin[0].isAuto() && !item.style.margin[2].isAuto()) {
-                        // Its first line's baseline, or its bottom border edge without a line (css-align-3, 9.1).
-                        item.ascent = edges.marginTop() + edges.top() + firstBaseline(item, item.target, item.cross);
+                    measure(item, width);
+                    if (item.ascent != null) {
                         ascents[index] = Math.max(ascents[index], item.ascent);
                         descents[index] = Math.max(descents[index], item.natural - item.ascent);
                     } else {
@@ -394,7 +383,7 @@ final class CssFlexLayout {
             }
 
             layout.use(layout.endPage(top + total + shift));
-            layOutItems(placements, width, true);
+            layOutItems(placements, true);
             return total + shift;
         }
 
@@ -439,13 +428,38 @@ final class CssFlexLayout {
                     baseline(item, lineTop, margins.start, item.target, item.cross);
                 }
 
-                placed.add(new Placement(item, reverse ? left + width - offset - outer : left + offset, lineTop, item.target,
+                placed.add(new Placement(item, reverse ? left + width - offset - outer : left + offset, lineTop, item.target, width,
                     edges.withMargins(margins.start, marginRight, margins.end, marginLeft), stretched || item.clamped ? (Double) item.cross : null));
                 offset += outer + gap + justified.between;
             }
 
             return placed;
         }
+    }
+
+    /**
+     * The height of an item at its width: its content's within its limits, its margin box's, and for an item aligned by its baseline
+     * where that lies.
+     */
+    void measure(CssFlexItem item, double containingWidth) {
+        var style = item.style;
+        var edges = item.edges;
+        item.cross = layout.contentHeight(item.box, item.target, containingWidth, edges);
+        item.clamped = false;
+        if (style.maxHeight.isPoints()) {
+            var most = style.maxHeight.value() - (style.borderBox ? edges.vertical() : 0);
+            if (item.cross > most) {
+                // max-height holds the item, and with it the line (the content overflows or is clipped).
+                item.cross = Math.max(0, most);
+                item.clamped = true;
+            }
+        }
+
+        item.natural = item.cross + edges.vertical() + edges.marginTop() + edges.marginBottom();
+
+        // Its first line's baseline, or its bottom border edge without a line (css-align-3, 9.1).
+        item.ascent = item.align.equals("baseline") && !style.margin[0].isAuto() && !style.margin[2].isAuto()
+            ? (Double) (edges.marginTop() + edges.top() + firstBaseline(item, item.target, item.cross)) : null;
     }
 
     /** A length along a column in points: a percentage only of a definite height; else null. */
@@ -516,7 +530,7 @@ final class CssFlexLayout {
                 var outer = item.target + edges.vertical() + marginTop + marginBottom;
                 var across = crossMargins(crossAlign(item.align, wrapReverse), margin[3].isAuto(), margin[1].isAuto(), edges.marginLeft(), edges.marginRight(),
                     sizes[index] - item.cross - edges.horizontal() - edges.margins());
-                placements.add(new Placement(item, lineLeft, reverse ? top + main - pushed - offset - outer : top + offset, item.cross,
+                placements.add(new Placement(item, lineLeft, reverse ? top + main - pushed - offset - outer : top + offset, item.cross, width,
                     edges.withMargins(marginTop, across.end, marginBottom, across.start), item.target));
                 offset += outer + gap + justified.between;
             }
@@ -529,7 +543,7 @@ final class CssFlexLayout {
                 shift = layout.nextPageStart(top) - top;
                 for (var index = 0; index < placements.size(); index++) {
                     var place = placements.get(index);
-                    placements.set(index, new Placement(place.item, place.x, place.y + shift, place.contentWidth, place.edges, place.fixedHeight));
+                    placements.set(index, new Placement(place.item, place.x, place.y + shift, place.contentWidth, width, place.edges, place.fixedHeight));
                 }
             }
         } else {
@@ -543,7 +557,7 @@ final class CssFlexLayout {
         }
 
         layout.use(layout.endPage(top + main + shift));
-        layOutItems(placements, width, !wrap);
+        layOutItems(placements, !wrap);
         return main + shift;
     }
 
@@ -631,7 +645,7 @@ final class CssFlexLayout {
                 }
             }
 
-            placements.set(index, new Placement(item, place.x, y, place.contentWidth, edges, fixedHeight));
+            placements.set(index, new Placement(item, place.x, y, place.contentWidth, width, edges, fixedHeight));
         }
 
         // What is still pushed past the column's end makes it longer.
@@ -639,14 +653,14 @@ final class CssFlexLayout {
     }
 
     /** Lays the placed items out in the order of the document (tagged PDF and text order follow it, not {@code order}). */
-    private void layOutItems(List<Placement> placements, double containingWidth, boolean breaks) {
+    void layOutItems(List<Placement> placements, boolean breaks) {
         if (layout.measuring > 0) {
             return;
         }
 
         placements.sort(Comparator.comparingInt(place -> place.item.index));
         for (var place : placements) {
-            layout.layoutOwnBox(place.item.box, place.x, place.y, place.contentWidth, containingWidth, place.edges, 1, place.fixedHeight, breaks && !place.item.unbroken,
+            layout.layoutOwnBox(place.item.box, place.x, place.y, place.contentWidth, place.containingWidth, place.edges, 1, place.fixedHeight, breaks && !place.item.unbroken,
                 place.item.growth);
         }
     }
@@ -674,19 +688,19 @@ final class CssFlexLayout {
             var children = new ArrayList<>(box.children);
             children.removeIf(CssBlock::outsideFlex);
             var row = style.flexDirection.startsWith("row");
-            if (style.flexContainer) {
+            if (style.itemContainer()) {
                 children.sort(Comparator.comparingInt(child -> child.style.order));
-                if (style.flexDirection.equals("column-reverse") || (style.flexWrap.equals("wrap-reverse") && row)) {
+                if (style.flexContainer && (style.flexDirection.equals("column-reverse") || (style.flexWrap.equals("wrap-reverse") && row))) {
                     Collections.reverse(children);
                 }
             }
 
-            // The items of one line break together. Shortcut: which items share the first and last line of a wrapping row is not
-            // known before its layout, so only its first and last item count for the container.
+            // The items of one line break together. Shortcut: which items share the first and last line of a wrapping row or of
+            // a grid is not known before its layout, so only its first and last item count for the container.
             var oneLine = style.flexContainer && style.flexWrap.equals("nowrap") && row;
             for (var index = 0; index < children.size(); index++) {
                 var child = breaks(children.get(index));
-                var takesBefore = style.flexContainer && (oneLine || index == 0);
+                var takesBefore = style.itemContainer() && (oneLine || index == 0);
                 var last = oneLine || index == children.size() - 1;
                 before |= takesBefore && child.before;
                 after |= last && child.after;
@@ -738,7 +752,7 @@ final class CssFlexLayout {
      * Where the lines of a wrapping container start along its cross axis (css-flexbox-1, 9.4, step 15, {@code align-content});
      * stretch grows {@code sizes}. With {@code wrap-reverse} the first line is at the cross end.
      */
-    private static double[] placeLines(double[] sizes, double total, double gap, String alignContent, boolean wrapReverse) {
+    static double[] placeLines(double[] sizes, double total, double gap, String alignContent, boolean wrapReverse) {
         var count = sizes.length;
         var free = total - sum(sizes) - gap * Math.max(0, count - 1);
 
@@ -769,7 +783,7 @@ final class CssFlexLayout {
      * The cross alignment of an item: with wrap-reverse the cross start is the far side, so flex-start and flex-end swap; start and
      * end are the container's own sides and do not.
      */
-    private static String crossAlign(String align, boolean wrapReverse) {
+    static String crossAlign(String align, boolean wrapReverse) {
         return switch (align) {
             case "start" -> "flex-start";
             case "end" -> "flex-end";
@@ -780,7 +794,7 @@ final class CssFlexLayout {
     }
 
     /** A percentage gap between rows is of the container's height, 0 while that is indefinite (css-align-3, 8.1). */
-    private static double rowGap(CssStyle style, Range height, double width) {
+    static double rowGap(CssStyle style, Range height, double width) {
         return !style.rowGap.isPercent() ? style.rowGap.resolve(width) : height.definite != null ? style.rowGap.resolve(height.definite) : 0;
     }
 
@@ -790,7 +804,7 @@ final class CssFlexLayout {
     }
 
     /** The content width of an item stretched across a line of the given width, within its min-width and max-width. */
-    private static double stretchWidth(CssFlexItem item, double lineWidth, double containingWidth) {
+    static double stretchWidth(CssFlexItem item, double lineWidth, double containingWidth) {
         var style = item.style;
         var edges = item.edges;
         var adjust = style.borderBox ? edges.horizontal() : 0;
@@ -799,7 +813,7 @@ final class CssFlexLayout {
     }
 
     /** Stretches an item of auto height to the line (css-flexbox-1, 9.4, step 11), within its min-height and max-height. */
-    private static void stretch(CssFlexItem item, double room) {
+    static void stretch(CssFlexItem item, double room) {
         var style = item.style;
         var adjust = style.borderBox ? item.edges.vertical() : 0;
         var max = style.maxHeight.isPoints() ? style.maxHeight.value() - adjust : Double.POSITIVE_INFINITY;
@@ -867,7 +881,7 @@ final class CssFlexLayout {
     }
 
     /** The margins on the cross axis: auto margins take the free space, else the item is aligned in the line (css-flexbox-1, 8.3). */
-    private static CrossMargins crossMargins(String align, boolean startAuto, boolean endAuto, double start, double end, double free) {
+    static CrossMargins crossMargins(String align, boolean startAuto, boolean endAuto, double start, double end, double free) {
         if (free > 0 && startAuto) {
             return endAuto ? new CrossMargins(start + free / 2, end + free / 2) : new CrossMargins(start + free, end);
         }

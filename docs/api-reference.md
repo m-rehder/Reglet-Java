@@ -3399,7 +3399,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 
 #### HtmlPdfWriter
 
-`final class HtmlPdfWriter` — Writes HTML as PDF with a CSS layout: the boxes of CSS 2.1 laid out on pages, not mapped to the document model as `com.maganati.reglet.html.HtmlDocumentReader` does: blocks and inline text with the box model (margins that collapse, padding, borders, backgrounds), lists, tables, floats, positioned boxes, flex containers, images from `data:` URIs and pages from `@page` with their margin boxes and named pages. Nothing is fetched: external style sheets and images are left out.
+`final class HtmlPdfWriter` — Writes HTML as PDF with a CSS layout: the boxes of CSS 2.1 laid out on pages, not mapped to the document model as `com.maganati.reglet.html.HtmlDocumentReader` does: blocks and inline text with the box model (margins that collapse, padding, borders, backgrounds), lists, tables, floats, positioned boxes, flex containers, grids, images from `data:` URIs and pages from `@page` with their margin boxes and named pages. Nothing is fetched: external style sheets and images are left out.
 
 - `new HtmlPdfWriter()` — Creates the writer.
 - `WriteResult write(String html, OutputStream output) throws IOException` — Writes an HTML document or fragment as PDF with the default options.

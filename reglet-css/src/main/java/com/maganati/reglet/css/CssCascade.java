@@ -517,9 +517,9 @@ final class CssCascade {
                 }
             }
             case "justify-content" -> style.justifyContent = switch (keyword) {
-                case "flex-start", "normal", "stretch" -> "flex-start";
+                case "normal", "stretch" -> "normal";
                 // start, end, left and right are physical: the layout turns them for a reversed direction.
-                case "flex-end", "start", "end", "left", "right", "center", "space-between", "space-around", "space-evenly" -> keyword;
+                case "flex-start", "flex-end", "start", "end", "left", "right", "center", "space-between", "space-around", "space-evenly" -> keyword;
                 default -> style.justifyContent;
             };
             case "align-items" -> style.alignItems = Objects.requireNonNullElse(alignment(keyword), style.alignItems);
@@ -532,6 +532,16 @@ final class CssCascade {
                 default -> style.alignContent;
             };
             case "align-self" -> style.alignSelf = keyword.equals("auto") ? "auto" : Objects.requireNonNullElse(alignment(keyword), style.alignSelf);
+            case "justify-items" -> style.justifyItems = Objects.requireNonNullElse(justification(keyword), style.justifyItems);
+            case "justify-self" -> style.justifySelf = keyword.equals("auto") ? "auto" : Objects.requireNonNullElse(justification(keyword), style.justifySelf);
+            case "place-content", "place-items", "place-self" -> {
+                // <align> <justify>?, the first for both when it stands alone.
+                var places = CssValues.words(keyword);
+                if (places.size() == 1 || places.size() == 2) {
+                    apply(style, parent, "align" + property.substring(5), places.get(0), rootFontSize, warn, sizeOnly);
+                    apply(style, parent, "justify" + property.substring(5), places.get(places.size() - 1), rootFontSize, warn, sizeOnly);
+                }
+            }
             case "flex-grow", "flex-shrink" -> {
                 var factor = factor(keyword);
                 if (factor != null) {
@@ -593,7 +603,11 @@ final class CssCascade {
                     style.zIndex = Math.clamp(level, -1_000_000, 1_000_000);
                 }
             }
-            default -> {}
+            default -> {
+                if (property.startsWith("grid") && !property.endsWith("gap")) {
+                    CssGridProperties.apply(style, property, keyword, lengths, warn);
+                }
+            }
         }
     }
 
@@ -648,6 +662,7 @@ final class CssCascade {
                 style.flowRoot = source.flowRoot;
                 style.inlineTable = source.inlineTable;
                 style.flexContainer = source.flexContainer;
+                style.gridContainer = source.gridContainer;
             }
             case "float" -> style.floating = source.floating;
             case "position" -> style.position = source.position;
@@ -702,7 +717,13 @@ final class CssCascade {
             }
             case "row-gap" -> style.rowGap = source.rowGap;
             case "column-gap" -> style.columnGap = source.columnGap;
-            default -> {}
+            case "justify-items" -> style.justifyItems = source.justifyItems;
+            case "justify-self" -> style.justifySelf = source.justifySelf;
+            default -> {
+                if (property.startsWith("grid")) {
+                    CssGridProperties.copy(style, source, property);
+                }
+            }
         }
     }
 
@@ -711,13 +732,13 @@ final class CssCascade {
     }
 
     private static void display(CssStyle style, String keyword, Consumer<String> warn) {
-        style.displayAsBlock = null;
         style.flowRoot = keyword.equals("flow-root");
         style.inlineTable = keyword.equals("inline-table");
         style.flexContainer = keyword.equals("flex") || keyword.equals("inline-flex");
+        style.gridContainer = keyword.equals("grid") || keyword.equals("inline-grid");
         style.display = switch (keyword) {
             case "none" -> CssDisplay.NONE;
-            case "block", "flow-root", "flex" -> CssDisplay.BLOCK;
+            case "block", "flow-root", "flex", "grid" -> CssDisplay.BLOCK;
             case "inline", "contents" -> CssDisplay.INLINE;
             case "list-item" -> CssDisplay.LIST_ITEM;
             case "table", "inline-table" -> CssDisplay.TABLE;
@@ -729,12 +750,7 @@ final class CssCascade {
             case "table-caption" -> CssDisplay.TABLE_CAPTION;
             case "table-column" -> CssDisplay.TABLE_COLUMN;
             case "table-column-group" -> CssDisplay.TABLE_COLUMN_GROUP;
-            case "inline-block", "inline-flex" -> CssDisplay.INLINE_BLOCK;
-            case "grid", "inline-grid" -> {
-                // shortcut: grid containers are laid out as blocks.
-                style.displayAsBlock = keyword;
-                yield CssDisplay.BLOCK;
-            }
+            case "inline-block", "inline-flex", "inline-grid" -> CssDisplay.INLINE_BLOCK;
             default -> {
                 warn.accept("HTML to PDF: display '" + keyword + "' is not known; the box keeps its display.");
                 yield style.display;
@@ -956,6 +972,11 @@ final class CssCascade {
             case "baseline", "first baseline", "last baseline" -> "baseline";
             default -> null;
         };
+    }
+
+    /** A keyword of {@code justify-items} or {@code justify-self}: those of {@link #alignment}, left and right. */
+    private static String justification(String keyword) {
+        return alignment(keyword.equals("left") ? "start" : keyword.equals("right") ? "end" : keyword);
     }
 
     /** A flex factor: a number not below 0, cut at 10^6 so a hostile factor gives a big box, not an overflow. */

@@ -1,6 +1,8 @@
 package com.maganati.reglet.css;
 
 import com.maganati.reglet.Color;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * The computed style of a box (CSS 2.1): lengths in points except percentages and {@code auto}, which layout resolves against
@@ -113,8 +115,11 @@ final class CssStyle implements Cloneable {
     /** nowrap, wrap or wrap-reverse. */
     String flexWrap = "nowrap";
 
-    /** flex-start (normal), flex-end, start, end, left, right, center, space-between, space-around or space-evenly. */
-    String justifyContent = "flex-start";
+    /**
+     * flex-start, flex-end, start, end, left, right, center, space-between, space-around, space-evenly or normal (flex-start; the
+     * columns of a grid stretch).
+     */
+    String justifyContent = "normal";
 
     /** stretch (normal), flex-start, flex-end, start, end, center or baseline. */
     String alignItems = "stretch";
@@ -137,12 +142,36 @@ final class CssStyle implements Cloneable {
     boolean flexBasisContent;
     int order;
 
-    /** The gaps between rows and between columns of a flex container (normal is 0). */
+    /** The gaps between rows and between columns of a flex or grid container (normal is 0). */
     CssLength rowGap = CssLength.ZERO;
     CssLength columnGap = CssLength.ZERO;
 
-    /** The original display when it is one that is laid out as a block (grid). */
-    String displayAsBlock;
+    /** {@code display: grid}, or {@code inline-grid} (with {@code INLINE_BLOCK}): its children are grid items. */
+    boolean gridContainer;
+
+    /** {@code grid-template-columns} and {@code grid-template-rows}; null for none. */
+    CssTrackList gridColumns;
+    CssTrackList gridRows;
+
+    /** The names of {@code grid-template-areas}, row by row; null for none. */
+    List<List<String>> gridAreas;
+
+    /** The sizes of implicit tracks, taken in turn. */
+    List<CssTrack> gridAutoColumns = List.of(CssTrack.AUTO);
+    List<CssTrack> gridAutoRows = List.of(CssTrack.AUTO);
+
+    /** {@code grid-auto-flow: column} and {@code dense}. */
+    boolean gridFlowColumn;
+    boolean gridDense;
+
+    /** The lines of a grid item: row start, column start, row end, column end (the order of {@code grid-area}); replaced, not changed. */
+    List<CssGridLine> gridLines = Collections.nCopies(4, CssGridLine.AUTO);
+
+    /** How a grid's items stand in the width of their areas, with the values of {@code alignItems}. */
+    String justifyItems = "stretch";
+
+    /** auto (the container's {@code justifyItems}) or one of its values. */
+    String justifySelf = "auto";
 
     boolean bold() {
         return fontWeight >= 600;
@@ -165,7 +194,12 @@ final class CssStyle implements Cloneable {
 
     /** Lays out its content in a block formatting context of its own, which holds the floats inside it. */
     boolean ownContext() {
-        return !overflow.equals("visible") || flowRoot || flexContainer;
+        return !overflow.equals("visible") || flowRoot || itemContainer();
+    }
+
+    /** A flex or grid container: its children are items, blocks whatever their display. */
+    boolean itemContainer() {
+        return flexContainer || gridContainer;
     }
 
     /** The style a child starts from: the inherited properties of this one, the others at their initial values. */

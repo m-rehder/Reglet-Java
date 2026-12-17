@@ -125,13 +125,13 @@ final class CssBoxBuilder {
                 ordinal = value - 1;
             }
 
-            walk(child, style, span, block, inlines, depth + 1, style.flexContainer);
+            walk(child, style, span, block, inlines, depth + 1, style.itemContainer());
         }
 
         ordinal = outer;
 
-        // Text directly in a flex container is an anonymous item of its own (css-flexbox-1, 4).
-        flush(block, inlines, !style.flexContainer);
+        // Text directly in a flex or grid container is an anonymous item of its own (css-flexbox-1, 4, css-grid-1, 6).
+        flush(block, inlines, !style.itemContainer());
         return block;
     }
 
@@ -162,14 +162,13 @@ final class CssBoxBuilder {
         }
 
         if (blockify && !style.outOfFlow() && !name.equals("br")) {
-            // A flex item is a block whatever its display, and does not float (css-flexbox-1, 4). A line break is no item: it
+            // A flex or grid item is a block whatever its display, and does not float (css-flexbox-1, 4). A line break is no item: it
             // belongs to the text around it, as in browsers.
             style.display = style.display == CssDisplay.INLINE || style.display == CssDisplay.INLINE_BLOCK ? CssDisplay.BLOCK : style.display;
             style.inlineTable = false;
             style.floating = "none";
         }
 
-        report(style);
         if (NOT_DRAWN.contains(name)) {
             warn.accept("HTML to PDF: <" + name + "> is not drawn in this step.");
             return;
@@ -236,7 +235,7 @@ final class CssBoxBuilder {
                     return;
                 }
 
-                // A table as a flex item: laid out as a box holding it, which takes the item's flex properties.
+                // A table as an item: laid out as a box holding it, which takes the properties of the item.
                 var item = tableBox(node, style, depth);
                 item.style.flexGrow = style.flexGrow;
                 item.style.flexShrink = style.flexShrink;
@@ -244,6 +243,8 @@ final class CssBoxBuilder {
                 item.style.flexBasisContent = style.flexBasisContent;
                 item.style.alignSelf = style.alignSelf;
                 item.style.order = style.order;
+                item.style.gridLines = style.gridLines;
+                item.style.justifySelf = style.justifySelf;
                 block.children.add(item);
                 return;
             }
@@ -349,7 +350,6 @@ final class CssBoxBuilder {
                 continue;
             }
 
-            report(childStyle);
             switch (childStyle.display) {
                 case TABLE_CELL, INLINE, BLOCK, LIST_ITEM, TABLE -> {}
                 default -> open.row = null;
@@ -482,7 +482,6 @@ final class CssBoxBuilder {
                 continue;
             }
 
-            report(childStyle);
             if (childStyle.display == CssDisplay.TABLE_ROW) {
                 run.close();
                 open.row = null;
@@ -520,7 +519,6 @@ final class CssBoxBuilder {
 
             if (childStyle.display == CssDisplay.TABLE_CELL) {
                 run.close();
-                report(childStyle);
                 row.cells.add(buildCell(child, childStyle, depth + 1));
             } else {
                 run.add(child, row, style);
@@ -591,8 +589,8 @@ final class CssBoxBuilder {
             return;
         }
 
-        // In a flex container white space alone is no item, also where it is preserved (css-flexbox-1, 4).
-        var collapsible = inlines.stream().allMatch(inline -> inline instanceof CssInline.Text text && (block.style.flexContainer
+        // In a flex or grid container white space alone is no item, also where it is preserved (css-flexbox-1, 4).
+        var collapsible = inlines.stream().allMatch(inline -> inline instanceof CssInline.Text text && (block.style.itemContainer()
             ? CssBlock.documentWhiteSpace(text.text)
             : !text.style.preservesSpaces() && NetChar.isNullOrWhiteSpace(text.text)));
         if (!collapsible) {
@@ -660,12 +658,5 @@ final class CssBoxBuilder {
     private static boolean isAbsolute(String target) {
         var web = CssValues.lower(target).matches("(?s)(https?|ftp):.*+");
         return !web || target.matches("(?s)[^:]*+:[/\\\\]{2}[^/\\\\?#:\\s][^/\\\\?#\\s]*+([/?#\\\\].*+)?");
-    }
-
-    /** What is laid out otherwise than CSS says, reported once per kind. */
-    private void report(CssStyle style) {
-        if (style.displayAsBlock != null) {
-            warn.accept("HTML to PDF: display '" + style.displayAsBlock + "' is laid out as a block in this step.");
-        }
     }
 }
