@@ -10,7 +10,7 @@
   </parent>
   <artifactId>reglet</artifactId>
   <name>Reglet</name>
-  <description>Reglet: create, read and convert DOCX, ODT, PDF and HTML documents. The facade with the builder, DocumentWriter and DocumentReader.</description>
+  <description>Reglet: create, read and convert DOCX, ODT, PDF, HTML, Markdown and text documents. The facade with the builder, DocumentWriter and DocumentReader.</description>
 
   <dependencies>
     <dependency>
@@ -31,6 +31,11 @@
     <dependency>
       <groupId>com.maganati</groupId>
       <artifactId>reglet-html</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.maganati</groupId>
+      <artifactId>reglet-markdown</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>

@@ -1,6 +1,6 @@
 # Reglet for Java
 
-**Create, read, convert and validate Word, Excel, LibreOffice, PDF and HTML files in Java — with no dependencies.**
+**Create, read, convert and validate Word, Excel, LibreOffice, PDF, HTML and Markdown files in Java — with no dependencies.**
 
 Reglet builds documents from one format-neutral model and writes them as **DOCX** (Word), **ODT** (LibreOffice),
 **PDF** and **HTML**. It reads the same formats back, so it also converts between them. Beside documents it writes
@@ -24,7 +24,7 @@ Reglet needs Java 21 or later and runs on Windows, macOS and Linux. It is on Mav
 </dependency>
 ```
 
-`reglet` is the facade (`DocumentWriter`, `DocumentReader`, mail merge) and brings the DOCX, ODT, PDF, HTML and font
+`reglet` is the facade (`DocumentWriter`, `DocumentReader`, mail merge) and brings the DOCX, ODT, PDF, HTML, Markdown and font
 modules with it; workbooks (`reglet-xlsx`, `reglet-ods`), the validator (`reglet-validation`) and the hyphenation patterns
 (`reglet-hyphenation`) are dependencies of their own. Every module is a JPMS module and can be used on its own:
 
@@ -32,6 +32,7 @@ modules with it; workbooks (`reglet-xlsx`, `reglet-ods`), the validator (`reglet
 | --- | --- |
 | `reglet-core` | the document model, the workbook model, templates, search, fields |
 | `reglet-docx`, `reglet-odt`, `reglet-pdf`, `reglet-html` | the writers and readers per format |
+| `reglet-markdown` | Markdown (CommonMark with GitHub tables, strikethrough, task lists) and plain text, read and written |
 | `reglet-fonts` | TrueType and OpenType fonts for the PDF |
 | `reglet-xlsx` | Excel workbooks |
 | `reglet-ods` | the same workbooks as ODS for LibreOffice Calc |

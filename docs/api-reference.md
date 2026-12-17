@@ -24,11 +24,13 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `ODT` — OpenDocument Text according to ODF 1.3 (`.odt`).
 - `PDF` — Portable Document Format according to ISO 32000-1 (`.pdf`).
 - `HTML` — HTML (a subset, ADR-0032).
+- `MARKDOWN` — Markdown, CommonMark with GitHub tables (`.md`, `.markdown`; ADR-0053).
+- `TEXT` — Plain text (`.txt`; ADR-0053).
 - `FLAT_OPC` — Flat OPC: a DOCX package as one XML file, Word's "Word XML Document" (`.xml`, ADR-0053).
 
 #### DocumentReader
 
-`final class DocumentReader` — Entry point of the library: reads a DOCX, ODT, PDF or HTML file into an immutable `PortableDocument` content model. The format is recognized from the extension of a path, or specified explicitly for a stream. Layout is not preserved. Interrupting the thread cancels the read.
+`final class DocumentReader` — Entry point of the library: reads a DOCX, ODT, PDF, HTML, Markdown or text file into an immutable `PortableDocument` content model. The format is recognized from the extension of a path, or specified explicitly for a stream. Layout is not preserved. Interrupting the thread cancels the read.
 
 - `static DocumentFormat formatFromPath(String path)` — Determines the source format from a file extension (normalized).
 - `static ReadResult read(InputStream input, DocumentFormat format) throws IOException` — Reads a stream in the specified format into the content model; the stream is not closed.
@@ -39,7 +41,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 
 #### DocumentWriter
 
-`final class DocumentWriter` — Entry point of the library: writes an immutable `PortableDocument` to DOCX, ODT, PDF or HTML. For a path the format is recognized from the extension, or specified explicitly for a stream. Interrupting the thread cancels the write.
+`final class DocumentWriter` — Entry point of the library: writes an immutable `PortableDocument` to DOCX, ODT, PDF, HTML, Markdown or text. For a path the format is recognized from the extension, or specified explicitly for a stream. Interrupting the thread cancels the write.
 
 - `static DocumentFormat formatFromPath(String path)` — Determines the output format from a file extension (normalized).
 - `static WriteResult write(PortableDocument document, OutputStream output, DocumentFormat format) throws IOException` — Writes the document in the specified format to a stream, which is not closed.
@@ -2705,6 +2707,56 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `OdtWriteOptions withEncryption(OdtEncryptionOptions value)` — Returns a copy with `encryption()` set.
 - `OdtWriteOptions withSignature(OdtSignatureOptions value)` — Returns a copy with `signature()` set.
 - `OdtWriteOptions withTemplate(DocumentTemplate value)` — Returns a copy with `template()` set.
+
+## reglet-markdown
+
+### com.maganati.reglet.markdown
+
+#### MarkdownDocumentReader
+
+`final class MarkdownDocumentReader implements DocumentFormatReader` — Reads Markdown into the content model (ADR-0053): CommonMark 0.31.2 with the GFM tables, strikethrough, task list and autolink extensions. The Markdown is turned into HTML and read by the HTML reader, so both map alike: a thematic break is a page break, a task list item starts with ☐ or ☑, images are read from `data:` URIs only (nothing is fetched), raw HTML is read as the HTML reader reads it.
+
+- `new MarkdownDocumentReader()` — Creates the reader.
+- `ReadResult read(InputStream input) throws IOException`
+
+#### MarkdownDocumentWriter
+
+`final class MarkdownDocumentWriter implements DocumentFormatWriter` — Writes a `PortableDocument` as Markdown (CommonMark with GFM tables and strikethrough, ADR-0053): headings, paragraphs with bold, italic, strikethrough, code and links, lists, tables, code blocks (paragraphs set in a monospaced font), images as `data:` URIs, footnotes in GFM syntax and page breaks as thematic breaks.
+
+- `new MarkdownDocumentWriter()` — Creates the writer.
+- `WriteResult write(PortableDocument document, OutputStream output) throws IOException`
+- `WriteResult write(PortableDocument document, OutputStream output, MarkdownWriteOptions options) throws IOException` — Writes the document as UTF-8 Markdown to the stream; null options use `MarkdownWriteOptions.DEFAULT`.
+
+#### MarkdownWriteOptions
+
+`final class MarkdownWriteOptions extends WriteOptions<MarkdownWriteOptions>` — Options for the Markdown writer (ADR-0053).
+
+- `new MarkdownWriteOptions()` — Creates options with default values.
+- `static final MarkdownWriteOptions DEFAULT` — The default options.
+- `boolean embedImages()` — Whether images are written as `data:` URIs (default); false drops them with a report.
+- `MarkdownWriteOptions withEmbedImages(boolean value)` — Returns a copy with `embedImages()` set.
+
+#### TextDocumentReader
+
+`final class TextDocumentReader implements DocumentFormatReader` — Reads plain text into the content model (ADR-0053): each line is a paragraph (an empty line an empty paragraph), a form feed a page break. The character set comes from a byte order mark, else UTF-8, else Windows-1252.
+
+- `new TextDocumentReader()` — Creates the reader.
+- `ReadResult read(InputStream input) throws IOException`
+
+#### TextDocumentWriter
+
+`final class TextDocumentWriter implements DocumentFormatWriter` — Writes a `PortableDocument` as UTF-8 plain text (ADR-0053), as Word saves plain text: a line per paragraph and heading, list items with their bullet (•) or number, table cells separated by tabs, a form feed for a page break. Images and other content without text are reported.
+
+- `new TextDocumentWriter()` — Creates the writer.
+- `WriteResult write(PortableDocument document, OutputStream output) throws IOException`
+- `WriteResult write(PortableDocument document, OutputStream output, TextWriteOptions options) throws IOException` — Writes the document as plain text to the stream; null options use `TextWriteOptions.DEFAULT`.
+
+#### TextWriteOptions
+
+`final class TextWriteOptions extends WriteOptions<TextWriteOptions>` — Options for the plain text writer (ADR-0053).
+
+- `new TextWriteOptions()` — Creates options with default values.
+- `static final TextWriteOptions DEFAULT` — The default options.
 
 ## reglet-pdf
 

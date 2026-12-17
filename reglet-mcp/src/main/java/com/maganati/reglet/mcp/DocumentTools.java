@@ -21,8 +21,10 @@ import com.maganati.reglet.docx.DocxWriteOptions;
 import com.maganati.reglet.facade.DocumentFormat;
 import com.maganati.reglet.facade.DocumentReader;
 import com.maganati.reglet.facade.DocumentWriter;
+import com.maganati.reglet.internal.NetChar;
 import com.maganati.reglet.internal.ReaderGuard;
 import com.maganati.reglet.internal.WriterOutput;
+import com.maganati.reglet.markdown.MarkdownDocumentReader;
 import com.maganati.reglet.odt.OdtWriteOptions;
 import com.maganati.reglet.pdf.PdfPageOperations;
 import com.maganati.reglet.validation.DocumentValidator;
@@ -31,10 +33,12 @@ import com.maganati.reglet.ods.OdsWorkbookReader;
 import com.maganati.reglet.ods.OdsWorkbookWriter;
 import com.maganati.reglet.xlsx.XlsxWorkbookReader;
 import com.maganati.reglet.xlsx.XlsxWorkbookWriter;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -70,7 +74,9 @@ public final class DocumentTools {
     /** {@code create_document}. */
     public String createDocument(String outputPath, String markdown, String title, boolean overwrite) {
         Path path = paths.writable(outputPath, overwrite);
-        PortableDocument document = MarkdownDocument.parse(markdown != null ? markdown : "", title);
+        byte[] source = (markdown != null ? markdown : "").getBytes(StandardCharsets.UTF_8);
+        PortableDocument read = guard(() -> new MarkdownDocumentReader().read(new ByteArrayInputStream(source))).document();
+        PortableDocument document = NetChar.isNullOrWhiteSpace(title) ? read : read.withMetadata(read.metadata().withTitle(title));
         DocumentFormat format = guard(() -> DocumentWriter.formatFromPath(path.toString()));
         WriteResult result = writeFile(path, stream -> DocumentWriter.write(document, stream, format));
         return written(path, result);

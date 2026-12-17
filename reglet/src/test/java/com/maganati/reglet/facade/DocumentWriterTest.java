@@ -63,12 +63,14 @@ class DocumentWriterTest {
         assertEquals(DocumentFormat.ODT, DocumentWriter.formatFromPath("a.odt"));
         assertEquals(DocumentFormat.PDF, DocumentWriter.formatFromPath("a.pdf"));
         assertEquals(DocumentFormat.HTML, DocumentWriter.formatFromPath("dir.x/a.htm"));
+        assertEquals(DocumentFormat.MARKDOWN, DocumentWriter.formatFromPath("b.MARKDOWN"));
+        assertEquals(DocumentFormat.TEXT, DocumentWriter.formatFromPath("c.txt"));
         assertEquals(DocumentFormat.FLAT_OPC, DocumentWriter.formatFromPath("a.xml"));
-        assertThrows(UnsupportedOperationException.class, () -> DocumentWriter.formatFromPath("a.txt"));
+        assertThrows(UnsupportedOperationException.class, () -> DocumentWriter.formatFromPath("a.wpd"));
         assertThrows(UnsupportedFeatureException.class, () -> DocumentWriter.formatFromPath("report"));
         assertThrows(UnsupportedFeatureException.class, () -> DocumentWriter.formatFromPath("dir.docx/report"));
-        UnsupportedFeatureException unknown = assertThrows(UnsupportedFeatureException.class, () -> DocumentWriter.formatFromPath("report.TXT"));
-        assertEquals("Unknown file extension '.txt'. Allowed are .docx, .odt, .pdf, .html and .xml.", unknown.getMessage());
+        UnsupportedFeatureException unknown = assertThrows(UnsupportedFeatureException.class, () -> DocumentWriter.formatFromPath("report.WPD"));
+        assertEquals("Unknown file extension '.wpd'. Allowed are .docx, .odt, .pdf, .html, .md, .txt and .xml.", unknown.getMessage());
 
         Path existing = directory.resolve("existing.docx");
         Files.writeString(existing, "Original");

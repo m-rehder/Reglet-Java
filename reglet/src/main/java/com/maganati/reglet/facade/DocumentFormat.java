@@ -14,6 +14,10 @@ public enum DocumentFormat {
     PDF,
     /** HTML (a subset, ADR-0032). */
     HTML,
+    /** Markdown, CommonMark with GitHub tables ({@code .md}, {@code .markdown}; ADR-0053). */
+    MARKDOWN,
+    /** Plain text ({@code .txt}; ADR-0053). */
+    TEXT,
     /** Flat OPC: a DOCX package as one XML file, Word's "Word XML Document" ({@code .xml}, ADR-0053). */
     FLAT_OPC;
 
@@ -28,15 +32,17 @@ public enum DocumentFormat {
         int dot = path.lastIndexOf('.');
         String extension = dot > slash && dot < path.length() - 1 ? path.substring(dot).toLowerCase(Locale.ROOT) : "";
         if (extension.isEmpty()) {
-            throw new UnsupportedFeatureException("The file has no extension. Allowed are .docx, .odt, .pdf, .html and .xml.");
+            throw new UnsupportedFeatureException("The file has no extension. Allowed are .docx, .odt, .pdf, .html, .md, .txt and .xml.");
         }
         return switch (extension) {
             case ".docx" -> DOCX;
             case ".odt" -> ODT;
             case ".pdf" -> PDF;
             case ".html", ".htm" -> HTML;
+            case ".md", ".markdown" -> MARKDOWN;
+            case ".txt" -> TEXT;
             case ".xml" -> FLAT_OPC;
-            default -> throw new UnsupportedFeatureException("Unknown file extension '" + extension + "'. Allowed are .docx, .odt, .pdf, .html and .xml.");
+            default -> throw new UnsupportedFeatureException("Unknown file extension '" + extension + "'. Allowed are .docx, .odt, .pdf, .html, .md, .txt and .xml.");
         };
     }
 }

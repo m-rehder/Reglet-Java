@@ -11,6 +11,10 @@ import com.maganati.reglet.html.HtmlDocumentWriter;
 import com.maganati.reglet.html.HtmlWriteOptions;
 import com.maganati.reglet.internal.Cancellation;
 import com.maganati.reglet.internal.WriterOutput;
+import com.maganati.reglet.markdown.MarkdownDocumentWriter;
+import com.maganati.reglet.markdown.MarkdownWriteOptions;
+import com.maganati.reglet.markdown.TextDocumentWriter;
+import com.maganati.reglet.markdown.TextWriteOptions;
 import com.maganati.reglet.odt.OdtDocumentWriter;
 import com.maganati.reglet.odt.OdtWriteOptions;
 import com.maganati.reglet.pdf.PdfDocumentWriter;
@@ -24,7 +28,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Entry point of the library: writes an immutable {@link PortableDocument} to DOCX, ODT, PDF or HTML. For a path the
+ * Entry point of the library: writes an immutable {@link PortableDocument} to DOCX, ODT, PDF, HTML, Markdown or text. For a path the
  * format is recognized from the extension, or specified explicitly for a stream. Interrupting the thread cancels the write.
  */
 public final class DocumentWriter {
@@ -107,6 +111,8 @@ public final class DocumentWriter {
             case PDF -> new PdfDocumentWriter().write(document, output, (PdfWriteOptions) options);
             case FLAT_OPC -> new DocxDocumentWriter().write(document, output, (options != null ? (DocxWriteOptions) options : DocxWriteOptions.DEFAULT).withFlatOpc(true));
             case HTML -> new HtmlDocumentWriter().write(document, output, (HtmlWriteOptions) options);
+            case MARKDOWN -> new MarkdownDocumentWriter().write(document, output, (MarkdownWriteOptions) options);
+            case TEXT -> new TextDocumentWriter().write(document, output, (TextWriteOptions) options);
         };
     }
 
@@ -119,6 +125,8 @@ public final class DocumentWriter {
             case ODT -> !(options instanceof OdtWriteOptions);
             case PDF -> !(options instanceof PdfWriteOptions);
             case HTML -> !(options instanceof HtmlWriteOptions);
+            case MARKDOWN -> !(options instanceof MarkdownWriteOptions);
+            case TEXT -> !(options instanceof TextWriteOptions);
         };
         if (mismatch) {
             throw new DocumentValidationException("The options do not match the format " + NAMES[format.ordinal()] + ".", "options");
@@ -126,5 +134,5 @@ public final class DocumentWriter {
     }
 
     /** The .NET names of the formats, for messages. */
-    static final String[] NAMES = {"Docx", "Odt", "Pdf", "Html", "FlatOpc"};
+    static final String[] NAMES = {"Docx", "Odt", "Pdf", "Html", "Markdown", "Text", "FlatOpc"};
 }

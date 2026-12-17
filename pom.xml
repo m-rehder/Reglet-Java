@@ -38,6 +38,7 @@
     <module>reglet-fonts</module>
     <module>reglet-xlsx</module>
     <module>reglet-html</module>
+    <module>reglet-markdown</module>
     <module>reglet-docx</module>
     <module>reglet-odt</module>
     <module>reglet-hyphenation</module>

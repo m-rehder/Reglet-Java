@@ -87,6 +87,10 @@ Deliberate differences from C#: an undefined enum value (`(Kind)99`) becomes `nu
 | WorkbookChecks | reglet-xlsx: XlsxTest (number formats: reglet-core CellFormatterTest) |
 | OdsChecks | reglet-ods: OdsTest (with validator and XLSX as test dependencies; the LibreOffice cases via `REGLET_SOFFICE`) |
 | FontChecks, EastAsianFontChecks | reglet-fonts: FontsTest; the PDF, DOCX and ODT cases: FontsInPdfTest |
+| MarkdownChecks | reglet-markdown: MarkdownTest |
+| CorpusFindingChecks | CorpusFindingTest |
+| FlatOpcChecks | FlatOpcTest; reglet-docx: DocxFlatOpcTest |
+| ImageConversionChecks, MetafileChecks | ImageImportTest; reglet-core: ImageReadingTest |
 | MalformedInputChecks | MalformedInputTest; internal types: reglet-pdf PdfMalformedInputTest, reglet-docx DocxMalformedInputTest, reglet-odt OdtMalformedInputTest; HTML: reglet-html HtmlTest. Without NonSeekableOutputIsWrittenAsynchronously (Java writers have no asynchronous path); cancellation via thread interrupt instead of CancellationToken |
 | ReviewFindingChecks | ReviewFindingTest; JsonRejectsInvalidLiteral: reglet MergeDataSourceTest; PngChunkLengthIsValidated: reglet-pdf PdfMalformedInputTest |
 | DocxTemplateChecks | DocxTemplateTest (the ODT twin: OdtTemplateTest) |

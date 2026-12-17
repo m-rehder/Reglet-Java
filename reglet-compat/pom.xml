@@ -50,6 +50,12 @@
     </dependency>
     <dependency>
       <groupId>com.maganati</groupId>
+      <artifactId>reglet-markdown</artifactId>
+      <version>${project.version}</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.maganati</groupId>
       <artifactId>reglet-docx</artifactId>
       <version>${project.version}</version>
       <scope>test</scope>

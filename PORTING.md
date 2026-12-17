@@ -175,7 +175,12 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
 - [x] Checks in `reglet-compat`: `CorpusFindingChecks` (but for plain text and RTF), the changed ones of PDF/A and PDF/UA, forms,
   diagrams, bookmarks, diagnostics and the regressions, `FlatOpcChecks`, and of `ImageConversionChecks` and `MetafileChecks` what readers and writers do
   (`ImageImportTest`; decoding and translation are compared with .NET through `parity/images`)
-- [ ] New packages one by one: Markdown and plain text, RTF, DOC, Imaging (PNG, XPS), CSS. With RTF the checks that write it:
+- [x] Markdown and plain text: `reglet-markdown` (the CommonMark examples as in .NET: 651 of 652), `DocumentFormat.MARKDOWN` and
+  `TEXT`, the MCP server reads Markdown with it. It hands its HTML to the public HTML reader, so no internals are opened. Against
+  .NET: 3,771 Markdown files (119 real ones, the spec examples and mutations of them) read and written as Markdown, text, HTML and
+  DOCX, and the 3,723 DOCX and ODT files of the corpus as Markdown and text: the same but for the PNG compression inside SVG
+  pictures. Found in .NET on the way: a line starting with a digit of another script refused the whole file (fixed there)
+- [ ] New packages one by one: RTF, DOC, Imaging (PNG, XPS), CSS. With RTF the checks that write it:
   `ContentsTemplateChecks`, `ListIndentChecks`, `ListLabelChecks`, `TocCopyChecks`, `OdtImportChecks`, `ImportFixChecks`
 - [ ] At the end: guide, feature matrix and `llms.txt` for the new formats and options
 
