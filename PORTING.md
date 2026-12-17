@@ -159,7 +159,11 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   whose small numbers Java wrote as `0.0000909` instead of `9.09E-05` (`NetFormat.roundTrip` changed to the exponent too late
   below and too early above; fixed, measured limits: below 1E-04 and from 1E+17). The comparison found a bug in .NET: the record
   equality of `ParagraphStyle` compared the tab stops by reference, so the ODT writer missed automatic styles (fixed in .NET)
-- [ ] HTML, PDF, facade, MCP; then the changed and new C# checks of these modules in `reglet-compat`
+- [x] HTML: page breaks from CSS, the pictures `ImageReading` converts, heading style names, the fixes of the .NET audit. The DOCX
+  and ODT files of the corpus as HTML and 3,746 HTML files (the corpus and those outputs) read and written as HTML and DOCX: the
+  same as .NET but for the compression of pictures inside SVG and two damaged files, in which the JDK decodes a broken UTF-8
+  sequence into another number of replacement characters
+- [ ] PDF, facade, MCP; then the changed and new C# checks of these modules in `reglet-compat`
 
 In Java: `ImageConversion.ForReading`/`Decode` → `internal.ImageReading`, `ReaderGuard.Warn` → `internal.WarningList.addOnce` (the
 readers create a `WarningList`), `TextBoxContent.Flatten(…, out simplified)` → record `Flat`.

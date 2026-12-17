@@ -25,6 +25,7 @@ import com.maganati.reglet.FormFieldKind;
 import com.maganati.reglet.Heading;
 import com.maganati.reglet.Hyperlink;
 import com.maganati.reglet.ImageBlock;
+import com.maganati.reglet.ImageWrap;
 import com.maganati.reglet.Inline;
 import com.maganati.reglet.InlineImage;
 import com.maganati.reglet.Length;
@@ -435,6 +436,10 @@ final class HtmlBuilder {
      * rectangles and ellipses with outline and fill, straight horizontal and vertical lines as borders.
      */
     private void writeArea(PositionedArea area) {
+        if (area.wrap() != ImageWrap.NONE) {
+            report("The floating of a positioned area (it stands in the text flow)");
+        }
+
         out.append("<div class=\"area\" style=\"position:relative;width:").append(pt(area.width())).append(";height:").append(pt(area.height())).append("\">\n");
         for (DrawingShape item : area.items()) {
             StringBuilder css = new StringBuilder("position:absolute;box-sizing:border-box;overflow:hidden;left:")

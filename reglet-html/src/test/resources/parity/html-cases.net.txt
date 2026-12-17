@@ -185,7 +185,8 @@ read: HTML: <iframe> is not mapped when reading.
 </body>
 </html>
 ### case 12
-read: HTML: an image that is not a data: URI is not read (nothing is fetched).
+read: HTML: the image 'data: URI' is not in a format that can be read.
+read: HTML: an image data: URI cannot be decoded.
 <!DOCTYPE html>
 <html>
 <head>

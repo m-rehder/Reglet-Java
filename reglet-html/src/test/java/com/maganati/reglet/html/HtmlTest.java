@@ -547,4 +547,32 @@ class HtmlTest {
             assertTrue(blocks(read(source)).size() >= 2, source);
         }
     }
+
+    private static boolean isBold(String html) throws IOException {
+        return Boolean.TRUE.equals(((TextRun) ((Paragraph) blocks(read(html)).get(0)).inlines().get(0)).bold());
+    }
+
+    /** What the audit of the whole .NET repository found (KeepsAuditCases). */
+    @Test
+    void keepsAuditCases() throws IOException {
+        assertTrue(org.junit.jupiter.api.Assertions.assertTimeout(java.time.Duration.ofSeconds(5),
+                () -> isBold("<style>" + "@a;".repeat(200_000) + "p{font-weight:bold}</style><p>x")), "the rule after at-rules without a block applies");
+        assertTrue(isBold("<style>;@import url(x); ; @charset \"a\";p{font-weight:bold}</style><p>x"), "stray semicolons are skipped");
+
+        String classes = "<style>" + (".a".repeat(2_500) + ".zz{color:red}\n").repeat(100) + "</style>" + "<p class=a>x".repeat(100);
+        assertTrue(read(classes).warnings().stream().anyMatch(warning -> warning.message().contains("stylesheet is too large")), "long class compounds count");
+
+        assertEquals("x", text(blocks(read("<p><a href=' '>x</a></p>")).get(0)), "a link to a space stays text");
+        assertTrue(read("<div style='position:relative;height:100pt'><div style='position:absolute;left:1e308pt;width:1e308pt;height:10pt;border:1pt solid red'>x</div></div>")
+                .warnings().stream().anyMatch(warning -> warning.message().contains("positioned area")), "an area of no finite width is left out");
+
+        List<String> fields = read("<input type=t1><input type=t2><img src='data:image/x-a,x'><img src='data:image/x-b,x'><meta charset=x-c>")
+                .warnings().stream().map(ReadWarning::message).toList();
+        assertEquals(1, fields.stream().filter(message -> message.contains("form field")).count(), fields.toString());
+        assertEquals(1, fields.stream().filter(message -> message.contains("an image of a type")).count(), fields.toString());
+        assertTrue(fields.stream().noneMatch(message -> message.contains("t1") || message.contains("x-")), "warnings name no values of the file: " + fields);
+
+        List<Block> broken = blocks(read("<p>a</p><p style='page-break-before:always'>b</p>"));
+        assertTrue(broken.size() == 3 && broken.get(1) instanceof PageBreak, "a page break before a block is read");
+    }
 }

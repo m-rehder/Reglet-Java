@@ -45,7 +45,6 @@ import com.maganati.reglet.ParagraphStyle;
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.PositionedArea;
 import com.maganati.reglet.ReadResult;
-import com.maganati.reglet.ReadWarning;
 import com.maganati.reglet.ResourceLimits;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.ShapeKind;
@@ -60,6 +59,9 @@ import com.maganati.reglet.internal.Cancellation;
 import com.maganati.reglet.internal.NetChar;
 import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.ReaderGuard;
+import com.maganati.reglet.PageBreak;
+import com.maganati.reglet.internal.ImageReading;
+import com.maganati.reglet.internal.WarningList;
 
 /**
  * Reads HTML into the content model (ADR-0032): a tolerant subset reader. It maps text, headings, lists, tables,
@@ -74,11 +76,13 @@ public final class HtmlDocumentReader implements DocumentFormatReader {
         Objects.requireNonNull(input, "input");
         Cancellation.check();
         byte[] bytes = ReaderGuard.readAllBounded(input, "HTML");
-        List<ReadWarning> warnings = new ArrayList<>();
-        String html = HtmlEncoding.decode(bytes, message -> HtmlConverter.warn(warnings, message));
-        HtmlNode root = HtmlParser.parse(html);
-        HtmlStylesheet.apply(root, message -> HtmlConverter.warn(warnings, message));
-        return new HtmlConverter(warnings).convert(root);
+        return ReaderGuard.run("HTML", () -> {
+            WarningList warnings = new WarningList();
+            String html = HtmlEncoding.decode(bytes, warnings::addOnce);
+            HtmlNode root = HtmlParser.parse(html);
+            HtmlStylesheet.apply(root, warnings::addOnce);
+            return new HtmlConverter(warnings).convert(root);
+        });
     }
 
     /**
@@ -154,7 +158,7 @@ final class HtmlEncoding {
                 case "utf-16be" -> {
                     return new String(bytes, StandardCharsets.UTF_16BE);
                 }
-                default -> warn.accept("HTML: the character set '" + name + "' is not known; the file is read as UTF-8.");
+                default -> warn.accept("HTML: the character set the file names is not known; the file is read as UTF-8.");
             }
         }
 
@@ -166,7 +170,7 @@ final class HtmlEncoding {
         '\u0090', '‘', '’', '“', '”', '•', '–', '—', '˜', '™', 'š', '›', 'œ', '\u009D', 'ž', 'Ÿ',
     };
 
-    private static String decodeWindows1252(byte[] bytes) {
+    static String decodeWindows1252(byte[] bytes) {
         char[] chars = new char[bytes.length];
         for (int i = 0; i < bytes.length; i++) {
             int value = bytes[i] & 0xFF;
@@ -193,23 +197,22 @@ final class HtmlConverter {
 
     private static final Set<String> FORM_CONTROLS = Set.of("input", "select", "textarea", "button", "datalist");
 
-    private final List<ReadWarning> warnings;
+    /** The input types of HTML that are not form fields here. */
+    private static final Set<String> INPUT_TYPES = Set.of(
+        "button", "color", "date", "datetime-local", "file", "hidden", "image", "month", "range", "reset", "submit", "time", "week");
+
+    private final ReaderGuard.MediaBudget media = new ReaderGuard.MediaBudget();
+    private final WarningList warnings;
     private int blocks;
     private boolean usesBullet;
     private boolean usesNumber;
 
-    HtmlConverter(List<ReadWarning> warnings) {
+    HtmlConverter(WarningList warnings) {
         this.warnings = warnings;
     }
 
-    static void warn(List<ReadWarning> list, String message) {
-        if (list.stream().noneMatch(warning -> warning.message().equals(message))) {
-            list.add(new ReadWarning(message));
-        }
-    }
-
     private void warn(String message) {
-        warn(warnings, message);
+        warnings.addOnce(message);
     }
 
     ReadResult convert(HtmlNode root) {
@@ -251,6 +254,10 @@ final class HtmlConverter {
             if ("title".equals(node.name)) {
                 String title = HtmlStyles.trim(collapse(node.textContent()));
                 return title.isEmpty() ? null : title;
+            }
+
+            if (node.name != null && Set.of("svg", "math", "template").contains(node.name)) {
+                continue;
             }
 
             for (int i = node.children.size() - 1; i >= 0; i--) {
@@ -510,7 +517,7 @@ final class HtmlConverter {
             }
 
             String href = child.attribute("href");
-            if (name.equals("a") && href != null && !href.isEmpty()) {
+            if (name.equals("a") && !NetChar.isNullOrWhiteSpace(href)) {
                 closeRun(builder);
                 int start = builder.inlines.size();
                 int flushes = builder.flushes;
@@ -545,7 +552,26 @@ final class HtmlConverter {
         };
     }
 
+    private static boolean breaks(Map<String, String> css, String side) {
+        return "always".equalsIgnoreCase(css.get("page-break-" + side)) || "page".equalsIgnoreCase(css.get("break-" + side));
+    }
+
     private void block(HtmlNode element, HtmlFormat format, List<Block> output, int depth, int listDepth, ParagraphStyle outerStyle) {
+        // A page break before or after a block (CSS page-break-* or break-*), as the HTML writer writes one.
+        Map<String, String> css = HtmlStyles.declarations(element.attribute("style"));
+        if (breaks(css, "before")) {
+            count();
+            output.add(new PageBreak());
+        }
+
+        blockContent(element, format, output, depth, listDepth, outerStyle);
+        if (breaks(css, "after")) {
+            count();
+            output.add(new PageBreak());
+        }
+    }
+
+    private void blockContent(HtmlNode element, HtmlFormat format, List<Block> output, int depth, int listDepth, ParagraphStyle outerStyle) {
         String name = element.name;
         HtmlFormat inner = HtmlStyles.apply(format, element, BASE_SIZE);
         if (isArea(element)) {
@@ -575,8 +601,11 @@ final class HtmlConverter {
 
                 if (!builder.inlines.isEmpty()) {
                     count();
-                    output.add(new Heading(HeadingLevel.of(name.charAt(1) - '0'), List.copyOf(builder.inlines))
-                            .withStyle(style != null ? style : ParagraphStyle.DEFAULT));
+                    // The heading keeps its style name (Heading1…), which DOCX and ODT write the heading as.
+                    HeadingLevel level = HeadingLevel.of(name.charAt(1) - '0');
+                    ParagraphStyle own = style != null ? style : ParagraphStyle.DEFAULT;
+                    output.add(new Heading(level, List.copyOf(builder.inlines))
+                            .withStyle(own.styleName() != null ? own : own.withStyleName(Heading.styleNameFor(level))));
                 }
 
                 output.addAll(builder.images);
@@ -645,7 +674,8 @@ final class HtmlConverter {
             default -> null;
         };
         if (kind == null) {
-            warn("HTML: a <" + name + (name.equals("input") ? " type=\"" + type + "\"" : "") + "> is not a form field Reglet writes; it is left out.");
+            // Only a type HTML knows is named: the warnings carry no values of the file, and each other one would be its own.
+            warn("HTML: a <" + name + (name.equals("input") && INPUT_TYPES.contains(type) ? " type=\"" + type + "\"" : "") + "> is not a form field Reglet writes; it is left out.");
             return null;
         }
 
@@ -706,7 +736,7 @@ final class HtmlConverter {
 
             return field;
         } catch (IllegalArgumentException exception) {
-            warn("HTML: the form field \"" + fieldName + "\" is left out: " + exception.getMessage());
+            warn("HTML: a form field is left out: " + exception.getMessage());
             return null;
         }
     }
@@ -756,7 +786,7 @@ final class HtmlConverter {
         Double given = HtmlStyles.parseLength(style.get("width"), 0);
         double width = given != null && !style.get("width").trim().endsWith("%") ? given
                 : items.stream().mapToDouble(item -> (item.offsetX() != null ? item.offsetX().points() : 0) + item.width().points()).max().orElse(1);
-        if (height <= 0 || width <= 0 || items.size() > PositionedArea.MAX_ITEMS) {
+        if (height <= 0 || width <= 0 || !Double.isFinite(width) || !Double.isFinite(height) || items.size() > PositionedArea.MAX_ITEMS) {
             warn("HTML: a positioned area without a height or with too many items is not read.");
             return;
         }
@@ -1074,9 +1104,13 @@ final class HtmlConverter {
 
     private void readImage(HtmlNode element, HtmlFormat format, Builder builder) {
         String alt = element.attribute("alt") != null ? element.attribute("alt") : "";
-        DataImage image = dataUri(element.attribute("src"));
+        String source = element.attribute("src");
+        DataImage image = decodeDataUri(source, this::warn, media);
         if (image == null) {
-            warn("HTML: an image that is not a data: URI is not read (nothing is fetched).");
+            // A data: URI that cannot be read has been reported where it was decoded.
+            if (source == null || !source.regionMatches(true, 0, "data:", 0, 5)) {
+                warn("HTML: an image that is not a data: URI is not read (nothing is fetched).");
+            }
             if (!alt.isEmpty()) {
                 appendText(builder, alt, format);
             }
@@ -1115,15 +1149,17 @@ final class HtmlConverter {
         return pixels != null && pixels > 0 && pixels < 100_000 ? Length.fromPoints(pixels * 0.75) : null;
     }
 
-    private record DataImage(byte[] data, ImageMediaType type) {}
+    record DataImage(byte[] data, ImageMediaType type) {}
 
-    private DataImage dataUri(String source) {
+    /** The picture of a {@code data:} URI (PNG, JPEG, SVG; GIF, BMP and TIFF converted), charged against {@code media}. */
+    static DataImage decodeDataUri(String source, Consumer<String> warn, ReaderGuard.MediaBudget media) {
         if (source == null || !source.regionMatches(true, 0, "data:", 0, 5)) {
             return null;
         }
 
         int comma = source.indexOf(',');
         if (comma < 0) {
+            warn.accept("HTML: an image data: URI cannot be decoded.");
             return null;
         }
 
@@ -1132,23 +1168,30 @@ final class HtmlConverter {
             case "image/png" -> ImageMediaType.PNG;
             case "image/jpeg", "image/jpg" -> ImageMediaType.JPEG;
             case "image/svg+xml" -> ImageMediaType.SVG;
+            // Converted to PNG below (ADR-0053).
+            case "image/gif", "image/bmp", "image/x-ms-bmp", "image/tiff" -> ImageMediaType.PNG;
             default -> null;
         };
         if (type == null) {
+            warn.accept("HTML: an image of a type other than PNG, JPEG, SVG, GIF, BMP or TIFF is not read.");
             return null;
         }
 
         String payload = source.substring(comma + 1);
         if (payload.length() > ResourceLimits.DEFAULT.maxImageBytes() * 4 / 3 + 16) {
-            warn("HTML: an image exceeds the size limit and is not read.");
+            warn.accept("HTML: an image exceeds the size limit and is not read.");
             return null;
         }
 
-        if (header.contains(";base64")) {
-            byte[] decoded = fromBase64(payload.replace(" ", ""));
-            return decoded == null ? null : new DataImage(decoded, type);
+        byte[] bytes = header.contains(";base64") ? fromBase64(payload.replace(" ", "")) : unescape(payload);
+        if (bytes == null) {
+            warn.accept("HTML: an image data: URI cannot be decoded.");
+            return null;
         }
-        return new DataImage(unescape(payload), type);
+
+        // The bytes decide the type: BMP, GIF and TIFF become PNG, a picture under another MIME type is taken as it is.
+        ImageReading.Picture picture = ImageReading.forReading(bytes, type, "HTML", "data: URI", warn, media);
+        return picture == null ? null : new DataImage(picture.data(), picture.type());
     }
 
     /** {@code Convert.FromBase64String}: tab, CR and LF are ignored, the rest must be complete base64; null otherwise. */

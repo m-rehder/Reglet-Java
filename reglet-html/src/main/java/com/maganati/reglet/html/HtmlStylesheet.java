@@ -2,6 +2,7 @@ package com.maganati.reglet.html;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Comparator;
 import java.util.Deque;
@@ -69,7 +70,8 @@ final class HtmlStylesheet {
             }
         }
 
-        long parts = rules.stream().mapToLong(rule -> rule.selector().parts().length).sum();
+        // A compound costs one test and one more for each of its classes.
+        long parts = rules.stream().flatMap(rule -> Arrays.stream(rule.selector().parts())).mapToLong(part -> 1L + part.classes().size()).sum();
         if (parts * elements.size() > MAX_WORK) {
             warn.accept("HTML: the stylesheet is too large for a document of this size; it is left out.");
             return;
@@ -180,7 +182,7 @@ final class HtmlStylesheet {
         return false;
     }
 
-    private static String stripComments(String css) {
+    static String stripComments(String css) {
         StringBuilder builder = new StringBuilder(css.length());
         for (int i = 0; i < css.length(); i++) {
             if (css.charAt(i) == '/' && i + 1 < css.length() && css.charAt(i + 1) == '*') {
@@ -199,19 +201,30 @@ final class HtmlStylesheet {
     // Recursion only into @media blocks, at most MAX_NESTING deep.
     private static void parse(String css, List<Rule> rules, Consumer<String> warn, int nesting) {
         int i = 0;
+        int open = -1;
         while (i < css.length()) {
-            int open = css.indexOf('{', i);
-            int semicolon = css.indexOf(';', i, open < 0 ? css.length() : open); // only up to the block: a search to the end made many rules quadratic
+            // The brace found for an at-rule without a block is kept: searched and cut out again for each of them,
+            // a long run of "@a;" was quadratic.
+            if (open < i) {
+                open = css.indexOf('{', i);
+            }
             if (open < 0) {
                 return;
             }
 
-            String prelude = HtmlStyles.trim(trimStartSemicolons(HtmlStyles.trim(css.substring(i, open)))); // a stray ";" between rules is skipped, as browsers do
-            if (prelude.startsWith("@") && semicolon >= 0 && semicolon < open) {
+            // A stray ";" between rules is skipped, as browsers do.
+            while (i < open && (css.charAt(i) == ';' || NetChar.isWhiteSpace(css.charAt(i)))) {
+                i++;
+            }
+
+            // Only up to the brace: searching to the end for every rule made a long sheet without ";" quadratic.
+            int semicolon = css.charAt(i) == '@' ? css.indexOf(';', i, open) : -1;
+            if (semicolon >= 0) {
                 i = semicolon + 1; // @import, @charset: nothing to read
                 continue;
             }
 
+            String prelude = HtmlStyles.trim(css.substring(i, open));
             int close = blockEnd(css, open);
             String body = css.substring(open + 1, close);
             i = close + 1;
@@ -239,14 +252,6 @@ final class HtmlStylesheet {
                 }
             }
         }
-    }
-
-    private static String trimStartSemicolons(String text) {
-        int start = 0;
-        while (start < text.length() && text.charAt(start) == ';') {
-            start++;
-        }
-        return text.substring(start);
     }
 
     /** The index of the brace that closes the block opened at {@code open}, or the end of the text. */
