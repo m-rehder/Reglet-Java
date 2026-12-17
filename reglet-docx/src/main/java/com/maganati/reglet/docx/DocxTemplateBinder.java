@@ -1409,7 +1409,7 @@ final class DocxTemplateBinder {
     private void removeEmptyTablesAndCloseCells(XElement body) {
         Set<XElement> empty = Collections.newSetFromMap(new IdentityHashMap<>());
         for (XElement table : body.descendants(w("tbl"))) {
-            if (table.elements(w("tr")).isEmpty()) {
+            if (table.descendants(w("tr")).isEmpty()) {
                 empty.add(table);
             }
         }

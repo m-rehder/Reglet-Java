@@ -369,6 +369,9 @@ public final class XmlParser {
             return element ? XNamespace.get(scope.getOrDefault("", "")).name(qualifiedName) : XName.of(qualifiedName);
         }
         String prefix = qualifiedName.substring(0, colon);
+        if (prefix.isEmpty() || !isNcName(qualifiedName.substring(colon + 1))) {
+            throw new XmlException("The name '" + qualifiedName + "' is not a qualified name.", nameLine, nameColumn);
+        }
         String ns = scope.get(prefix);
         if (ns == null) {
             throw new XmlException("'" + prefix + "' is an undeclared prefix.", nameLine, nameColumn);

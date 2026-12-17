@@ -76,9 +76,10 @@ final class DocxTemplateWriter {
         return W.name(name);
     }
 
+    @SuppressWarnings("try") // the scope only restores the style names on close
     static void build(PortableDocument document, DocumentTemplate template, OutputStream output, DocxWriteOptions options, UnsupportedFeatureHandler handler)
             throws IOException {
-        try {
+        try (DocxStyleNames.Scope styleNames = DocxStyleNames.use(document)) {
             buildCore(document, template, output, options, handler);
         } catch (ZipException exception) {
             throw new DocumentValidationException("The DOCX template is not a valid OPC package.", exception);

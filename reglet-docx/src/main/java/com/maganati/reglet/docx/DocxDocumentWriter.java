@@ -1,5 +1,6 @@
 package com.maganati.reglet.docx;
 
+import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.DocumentFormatWriter;
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.WriteResult;
@@ -48,9 +49,15 @@ public final class DocxDocumentWriter implements DocumentFormatWriter {
         List<WriteWarning> warnings = new ArrayList<>();
         UnsupportedFeatureHandler handler = new UnsupportedFeatureHandler(effective.unsupportedContent(), warnings);
 
+        // Flat OPC holds the parts as XML that a reader serializes again: neither encryption nor a signature over the part
+        // bytes survives that.
+        if (effective.flatOpc() && (effective.encryption() != null || effective.signature() != null)) {
+            throw new DocumentValidationException("A Flat OPC file cannot be encrypted or signed; write a DOCX package for that.", "options");
+        }
+
         // OF-E01/OF-E02: a signature and an encrypted container both need the whole package in memory, so it is built
-        // there first (the signature is added before the encryption).
-        if (effective.encryption() != null || effective.signature() != null) {
+        // there first (the signature is added before the encryption). So does Flat OPC.
+        if (effective.encryption() != null || effective.signature() != null || effective.flatOpc()) {
             return WriterOutput.write(output, stream -> {
                 ByteArrayOutputStream plaintext = new ByteArrayOutputStream();
                 writePackage(document, plaintext, effective, handler);
@@ -61,6 +68,8 @@ public final class DocxDocumentWriter implements DocumentFormatWriter {
 
                 if (effective.encryption() != null) {
                     DocxAgileEncryption.encrypt(content, effective.encryption(), stream);
+                } else if (effective.flatOpc()) {
+                    stream.write(DocxFlatOpc.fromPackage(content));
                 } else {
                     stream.write(content);
                 }

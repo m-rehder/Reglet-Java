@@ -85,7 +85,7 @@ final class DocxPreservedPackageWriter {
                 XElement relationships = stripRelationships(entry, DocxConstants.VBA_PROJECT_RELATIONSHIP);
                 writeXml(target, relationships::writeTo);
             } else if (name.equals(DocxConstants.SETTINGS_PART)) {
-                writeSettings(entry, target, evenAndOddHeaders, options, document.metadata().variables());
+                writeSettings(entry, target, evenAndOddHeaders, options, document);
             } else {
                 try (InputStream content = ReaderGuard.openBounded(entry)) {
                     content.transferTo(target);
@@ -126,7 +126,7 @@ final class DocxPreservedPackageWriter {
     }
 
     private static void writeSettings(ZipReader.Entry entry, OutputStream destination, boolean evenAndOddHeaders, DocxWriteOptions options,
-            Map<String, String> variables) throws IOException {
+            PortableDocument document) throws IOException {
         XElement settings = ReaderGuard.loadXml(DocxPackageBuilder.readEntry(entry)).root();
         if (settings == null) {
             try (InputStream content = ReaderGuard.openBounded(entry)) {
@@ -135,8 +135,8 @@ final class DocxPreservedPackageWriter {
             return;
         }
 
-        DocxPackageBuilder.mergeSettings(settings, evenAndOddHeaders, options.protection(), options.protectionPassword(), variables,
-                options.invalidXmlCharacters(), options.autoHyphenation(), options.hyphenationZone());
+        DocxPackageBuilder.mergeSettings(settings, evenAndOddHeaders, options.protection(), options.protectionPassword(), document.metadata().variables(),
+                options.invalidXmlCharacters(), options.autoHyphenation(), options.hyphenationZone(), document.defaults().addParagraphSpacing());
         writeXml(destination, settings::writeTo);
     }
 

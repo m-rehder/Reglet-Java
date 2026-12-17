@@ -102,6 +102,13 @@ class XTreeTest {
 
     /** Audit 2026-11-28: names from parsed documents are interned weakly, so foreign names do not keep memory forever. */
     @Test
+    void refusesNamesWithAnEmptyPart() {
+        for (String xml : new String[] { "<a:r xmlns:a='u'><a: v='1'/></a:r>", "<a:r xmlns:a='u' a:='1'/>", "<:r/>", "<a:b:c xmlns:a='u'/>" }) {
+            assertThrows(XmlException.class, () -> XmlParser.parse(xml, true, true), xml);
+        }
+    }
+
+    @Test
     void namesNobodyUsesAreFreed() throws InterruptedException {
         XNamespace namespace = XNamespace.get("urn:reglet:test:weak");
         StringBuilder xml = new StringBuilder("<r xmlns='urn:reglet:test:weak'>");

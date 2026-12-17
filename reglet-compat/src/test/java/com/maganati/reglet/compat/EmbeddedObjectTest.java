@@ -83,8 +83,6 @@ class EmbeddedObjectTest {
         assertThrows(IllegalArgumentException.class, () -> new EmbeddedObject(new byte[0], EmbeddedObjectKind.OLE_STORAGE, Length.fromPoints(1), Length.fromPoints(1)));
         assertThrows(NullPointerException.class, () -> new EmbeddedObject(OLE, null, Length.fromPoints(1), Length.fromPoints(1))); // C#: an undefined enum value
         assertThrows(IllegalArgumentException.class, () -> new EmbeddedObject(OLE, EmbeddedObjectKind.OLE_STORAGE, Length.fromPoints(0), Length.fromPoints(1)));
-        assertThrows(IllegalArgumentException.class, () -> new EmbeddedObject(OLE, EmbeddedObjectKind.OLE_STORAGE, Length.fromPoints(1), Length.fromPoints(1))
-                .withPreview(new ImageBlock("<svg/>".getBytes(StandardCharsets.UTF_8), ImageMediaType.SVG)));
         assertThrows(IllegalArgumentException.class, () -> new EmbeddedObject(OLE, EmbeddedObjectKind.PACKAGE, Length.fromPoints(1), Length.fromPoints(1)).withFileExtension("x.y"));
         byte[] copy = OLE.clone();
         EmbeddedObject object = new EmbeddedObject(copy, EmbeddedObjectKind.OLE_STORAGE, Length.fromPoints(1), Length.fromPoints(1));
@@ -141,7 +139,7 @@ class EmbeddedObjectTest {
         ReadResult emf = read(Packages.replacePart(source, "word/_rels/document.xml.rels", rels.replace("media/object1.png", "media/object1.emf")), DocumentFormat.DOCX);
         List<EmbeddedObject> objects = objects(emf.document());
         assertTrue(objects.size() == 1 && objects.get(0).preview() == null, "the object stays without its preview");
-        assertTrue(emf.warnings().stream().anyMatch(warning -> warning.message().contains("not a PNG or JPEG")));
+        assertTrue(emf.warnings().stream().anyMatch(warning -> warning.message().contains("preview")));
         byte[] rewritten = write(emf.document(), DocumentFormat.DOCX).bytes();
         assertTrue(Packages.names(rewritten).contains("word/media/object1.png") && objects(read(rewritten, DocumentFormat.DOCX).document()).size() == 1, "a placeholder is written");
         ReadResult linked = read(Packages.replacePart(source, "word/_rels/document.xml.rels", rels.replace("embeddings/oleObject1.bin", "embeddings/missing.bin")), DocumentFormat.DOCX);

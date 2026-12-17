@@ -37,6 +37,7 @@ final class DocxPackageBuilder {
         return WNS.name(name);
     }
 
+    @SuppressWarnings("try") // the scope only restores the style names on close
     static void build(PortableDocument document, OutputStream output, DocxWriteOptions options, UnsupportedFeatureHandler handler) {
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(output, "output");
@@ -52,7 +53,8 @@ final class DocxPackageBuilder {
             handler.report("DOCX: " + reference.message());
         }
 
-        try (OpcPackageWriter opc = new OpcPackageWriter(output, options.invalidXmlCharacters(), "DOCX")) {
+        try (DocxStyleNames.Scope styleNames = DocxStyleNames.use(document);
+                OpcPackageWriter opc = new OpcPackageWriter(output, options.invalidXmlCharacters(), "DOCX")) {
             buildPackage(opc, document, options, handler);
         }
     }
@@ -74,7 +76,7 @@ final class DocxPackageBuilder {
         Map<BandKey, HeaderFooterResource> headerFooters = registerHeadersFooters(opc, document, media, next);
         InvalidXmlCharacterBehavior xmlBehavior = options.invalidXmlCharacters();
         Map<Chart, String> charts = registerCharts(opc, document, xmlBehavior, next);
-        Map<EmbeddedObject, DocxEmbeddedObjects.Parts> embeddedObjects = DocxEmbeddedObjects.register(opc, document, next);
+        Map<EmbeddedObject, DocxEmbeddedObjects.Parts> embeddedObjects = DocxEmbeddedObjects.register(opc, document, handler, next);
         boolean evenAndOddHeaders = document.sections().stream().anyMatch(section -> section.evenHeader() != null || section.evenFooter() != null);
 
         // AF08: keep the source numbering definitions. The generated lists are placed above the source maxima so
@@ -119,8 +121,8 @@ final class DocxPackageBuilder {
             opc.addRelationship(DocxConstants.DOCUMENT_PART, new OpcRelationship("rId" + next[0]++, DocxConstants.FOOTNOTES_RELATIONSHIP, "footnotes.xml"));
         }
 
-        Map<String, String> footnoteLinks = registerNoteHyperlinks(opc, DocxConstants.FOOTNOTES_PART, context.footnotes());
-        Map<String, String> endnoteLinks = registerNoteHyperlinks(opc, DocxConstants.ENDNOTES_PART, context.endnotes());
+        NoteTargets footnoteLinks = registerNoteTargets(opc, DocxConstants.FOOTNOTES_PART, context.footnotes(), media);
+        NoteTargets endnoteLinks = registerNoteTargets(opc, DocxConstants.ENDNOTES_PART, context.endnotes(), media);
 
         if (context.hasEndnotes()) {
             opc.addOverride(DocxConstants.ENDNOTES_PART, DocxConstants.ENDNOTES_CONTENT_TYPE);
@@ -204,7 +206,8 @@ final class DocxPackageBuilder {
         FontCollection embeddedFonts = options.embeddedFonts();
         boolean fontsEmbedded = embeddedFonts != null && DocxFontEmbedding.embed(opc, document, embeddedFonts, next, handler);
         opc.writeXmlPart(DocxConstants.SETTINGS_PART, writer -> writeSettings(writer, evenAndOddHeaders, options.protection(), options.protectionPassword(),
-                document.metadata().variables(), xmlBehavior, document.sourcePackage(), options.autoHyphenation(), options.hyphenationZone(), fontsEmbedded));
+                document.metadata().variables(), xmlBehavior, document.sourcePackage(), options.autoHyphenation(), options.hyphenationZone(), fontsEmbedded,
+                document.defaults().addParagraphSpacing()));
 
         // AF05: carry over source package parts the builder does not generate so they survive a read→write round trip.
         preserveSourceParts(opc, document, next, handler);
@@ -977,10 +980,10 @@ final class DocxPackageBuilder {
 
     private static void writeSettings(XmlWriter writer, boolean evenAndOddHeaders, DocxProtection protection, String password,
             Map<String, String> variables, InvalidXmlCharacterBehavior xmlBehavior, byte[] sourcePackage,
-            boolean autoHyphenation, Length hyphenationZone, boolean embedFonts) {
+            boolean autoHyphenation, Length hyphenationZone, boolean embedFonts, boolean addParagraphSpacing) {
         XElement settings = readSourceRoot(sourcePackage, DocxConstants.SETTINGS_PART);
         if (settings != null) {
-            mergeSettings(settings, evenAndOddHeaders, protection, password, variables, xmlBehavior, autoHyphenation, hyphenationZone);
+            mergeSettings(settings, evenAndOddHeaders, protection, password, variables, xmlBehavior, autoHyphenation, hyphenationZone, addParagraphSpacing);
             settings.writeTo(writer);
             return;
         }
@@ -1023,6 +1026,11 @@ final class DocxPackageBuilder {
         }
 
         writer.writeStartElement("w", "compat", W);
+        if (addParagraphSpacing) {
+            // The spaces between paragraphs add up; without this Word uses the larger of the two.
+            writeEmptyElement(writer, "doNotUseHTMLParagraphAutoSpacing");
+        }
+
         writer.writeStartElement("w", "compatSetting", W);
         writeWAttribute(writer, "name", "compatibilityMode");
         writeWAttribute(writer, "uri", DocxConstants.WORD_COMPATIBILITY_URI);
@@ -1094,7 +1102,8 @@ final class DocxPackageBuilder {
     }
 
     static void mergeSettings(XElement settings, boolean evenAndOddHeaders, DocxProtection protection, String password,
-            Map<String, String> variables, InvalidXmlCharacterBehavior xmlBehavior, boolean autoHyphenation, Length hyphenationZone) {
+            Map<String, String> variables, InvalidXmlCharacterBehavior xmlBehavior, boolean autoHyphenation, Length hyphenationZone,
+            Boolean addParagraphSpacing) {
         List<XElement> existingProtection = new ArrayList<>(settings.elements(w("documentProtection")));
         if (protection != DocxProtection.NONE) {
             for (XElement element : existingProtection) {
@@ -1142,6 +1151,10 @@ final class DocxPackageBuilder {
                             new XAttribute(w("val"), DocxConstants.COMPATIBILITY_MODE))));
         }
 
+        if (addParagraphSpacing != null) {
+            setParagraphSpacing(settings.element(w("compat")), addParagraphSpacing);
+        }
+
         // The model's variables replace the source's; without variables in the model the source's stay untouched.
         if (variables != null) {
             for (XElement element : new ArrayList<>(settings.elements(w("docVars")))) {
@@ -1157,6 +1170,43 @@ final class DocxPackageBuilder {
                     settings.add(docVars);
                 }
             }
+        }
+    }
+
+    /**
+     * The CT_Compat elements that come after {@code w:doNotUseHTMLParagraphAutoSpacing} (ISO/IEC 29500-1, 17.15.3): it goes
+     * before the first of them.
+     */
+    private static final Set<String> AFTER_PARAGRAPH_SPACING = Set.of(
+            "layoutRawTableWidth", "layoutTableRowsApart", "useWord97LineBreakRules", "doNotBreakWrappedTables",
+            "doNotSnapToGridInCell", "selectFldWithFirstOrLastChar", "applyBreakingRules", "doNotWrapTextWithPunct",
+            "doNotUseEastAsianBreakRules", "useWord2002TableStyleRules", "growAutofit", "useFELayout", "useNormalStyleForList",
+            "doNotUseIndentAsNumberingTabStop", "useAltKinsokuLineBreakRules", "allowSpaceOfSameStyleInTable",
+            "doNotSuppressIndentation", "doNotAutofitConstrainedTables", "autofitToFirstFixedWidthCell", "underlineTabInNumList",
+            "displayHangulFixedWidth", "splitPgBreakAndParaMark", "doNotVertAlignCellWithSp", "doNotBreakConstrainedForcedTable",
+            "doNotVertAlignInTxbx", "useAnsiKerningPairs", "cachedColBalance", "compatSetting");
+
+    /**
+     * States in {@code w:compat} whether the spaces between paragraphs add up ({@code w:doNotUseHTMLParagraphAutoSpacing}),
+     * leaving a setting that already says so as it is.
+     */
+    private static void setParagraphSpacing(XElement compat, boolean add) {
+        XName name = w("doNotUseHTMLParagraphAutoSpacing");
+        List<XElement> settings = List.copyOf(compat.elements(name));
+        String value = settings.isEmpty() ? "0" : settings.get(0).attributeValue(w("val"));
+        if ((value == null || value.equals("1") || value.equals("true") || value.equals("on")) == add) {
+            return;
+        }
+        settings.forEach(XElement::remove);
+        if (add) {
+            XElement element = new XElement(name);
+            for (XElement child : compat.elements()) {
+                if (AFTER_PARAGRAPH_SPACING.contains(child.name().localName())) {
+                    child.addBeforeSelf(element);
+                    return;
+                }
+            }
+            compat.add(element);
         }
     }
 
@@ -1271,7 +1321,7 @@ final class DocxPackageBuilder {
                 }
             }
             case ShapeGroup group -> {
-                if (context.bandName == null) {
+                if (context.bandName == null || group.wrap() != ImageWrap.NONE) {
                     writeShapeGroup(writer, group, availableWidth, context);
                 } else {
                     context.handler.report("DOCX: a " + (group.isFigure() ? "diagram" : "positioned area") + " in a header or footer is not written.");
@@ -1326,33 +1376,7 @@ final class DocxPackageBuilder {
         writer.writeStartElement("w", "r", W);
         writer.writeStartElement("w", "drawing", W);
 
-        boolean anchored = shape.wrap() != ImageWrap.NONE;
-        writer.writeStartElement("wp", anchored ? "anchor" : "inline", WP);
-        writeImageDistances(writer);
-        if (anchored) {
-            writer.writeAttributeString("simplePos", "0");
-            writer.writeAttributeString("relativeHeight", "251658240");
-            writer.writeAttributeString("behindDoc", shape.wrap() == ImageWrap.BEHIND ? "1" : "0");
-            writer.writeAttributeString("locked", "0");
-            writer.writeAttributeString("layoutInCell", "1");
-            writer.writeAttributeString("allowOverlap", "1");
-            writer.writeStartElement("wp", "simplePos", WP);
-            writer.writeAttributeString("x", "0");
-            writer.writeAttributeString("y", "0");
-            writer.writeEndElement();
-            writeImagePositions(writer, FloatPlacement.of(shape));
-        }
-
-        writeImageExtent(writer, shape.width(), shape.height());
-        if (anchored) {
-            writer.writeStartElement("wp", "effectExtent", WP);
-            for (String side : new String[] { "l", "t", "r", "b" }) {
-                writer.writeAttributeString(side, "0");
-            }
-            writer.writeEndElement();
-            writeImageWrap(writer, shape.wrap());
-        }
-
+        writeDrawingStart(writer, shape.wrap(), FloatPlacement.of(shape), shape.width(), shape.height());
         writer.writeStartElement("wp", "docPr", WP);
         writer.writeAttributeString("id", Integer.toString(drawingId));
         writer.writeAttributeString("name", "Shape " + drawingId);
@@ -1371,6 +1395,36 @@ final class DocxPackageBuilder {
         writer.writeEndElement();
         writer.writeEndElement();
         writer.writeEndElement();
+    }
+
+    /** The start of a {@code wp:inline}, or of a {@code wp:anchor} with its position and wrapping, up to its {@code wp:docPr}. */
+    private static void writeDrawingStart(XmlWriter writer, ImageWrap wrap, FloatPlacement placement, Length width, Length height) {
+        boolean anchored = wrap != ImageWrap.NONE;
+        writer.writeStartElement("wp", anchored ? "anchor" : "inline", WP);
+        writeImageDistances(writer);
+        if (anchored) {
+            writer.writeAttributeString("simplePos", "0");
+            writer.writeAttributeString("relativeHeight", "251658240");
+            writer.writeAttributeString("behindDoc", wrap == ImageWrap.BEHIND ? "1" : "0");
+            writer.writeAttributeString("locked", "0");
+            writer.writeAttributeString("layoutInCell", "1");
+            writer.writeAttributeString("allowOverlap", "1");
+            writer.writeStartElement("wp", "simplePos", WP);
+            writer.writeAttributeString("x", "0");
+            writer.writeAttributeString("y", "0");
+            writer.writeEndElement();
+            writeImagePositions(writer, placement);
+        }
+
+        writeImageExtent(writer, width, height);
+        if (anchored) {
+            writer.writeStartElement("wp", "effectExtent", WP);
+            for (String side : new String[] { "l", "t", "r", "b" }) {
+                writer.writeAttributeString(side, "0");
+            }
+            writer.writeEndElement();
+            writeImageWrap(writer, wrap);
+        }
     }
 
     /** The {@code wps:wsp} of a shape at an offset (EMU) in its parent: the drawing itself or a group. */
@@ -1452,11 +1506,11 @@ final class DocxPackageBuilder {
      */
     private static void writeShapeGroup(XmlWriter writer, ShapeGroup diagram, long availableWidth, DocxWriteContext context) {
         int drawingId = context.nextDrawingId();
-        double scale = Math.min(1.0, Math.max(1, availableWidth) / (double) twips(diagram.width()));
+        double scale = diagram.wrap() != ImageWrap.NONE ? 1 : Math.min(1.0, Math.max(1, availableWidth) / (double) twips(diagram.width()));
         long extentX = (long) NetMath.roundAwayFromZero(emu(diagram.width()) * scale);
         long extentY = (long) NetMath.roundAwayFromZero(emu(diagram.height()) * scale);
         writer.writeStartElement("w", "p", W);
-        if (!diagram.isFigure()) {
+        if (!diagram.isFigure() && diagram.wrap() == ImageWrap.NONE) {
             writer.writeStartElement("w", "pPr", W);
             writer.writeStartElement("w", "spacing", W);
             writer.writeAttributeString("w", "before", W, "0");
@@ -1468,13 +1522,7 @@ final class DocxPackageBuilder {
         }
         writer.writeStartElement("w", "r", W);
         writer.writeStartElement("w", "drawing", W);
-        writer.writeStartElement("wp", "inline", WP);
-        writeImageDistances(writer);
-        // wp:extent, not a:extent: Word rejects an inline drawing without its own extent.
-        writer.writeStartElement("wp", "extent", WP);
-        writer.writeAttributeString("cx", Long.toString(extentX));
-        writer.writeAttributeString("cy", Long.toString(extentY));
-        writer.writeEndElement();
+        writeDrawingStart(writer, diagram.wrap(), diagram.placement(), Length.fromPoints(extentX / 12700.0), Length.fromPoints(extentY / 12700.0));
         writer.writeStartElement("wp", "docPr", WP);
         writer.writeAttributeString("id", Integer.toString(drawingId));
         writer.writeAttributeString("name", (diagram.isFigure() ? "Diagram" : "Area") + " " + drawingId);
@@ -1621,8 +1669,14 @@ final class DocxPackageBuilder {
     record ListNumbering(int ilvl, int numId) {}
 
     private static void writeParagraph(XmlWriter writer, Paragraph paragraph, DocxWriteContext context, boolean compact) {
+        writeParagraph(writer, paragraph, context, compact, null, null);
+    }
+
+    /** A paragraph with runs outside its content, as the start of a field whose result runs over several paragraphs (both may be null). */
+    private static void writeParagraph(XmlWriter writer, Paragraph paragraph, DocxWriteContext context, boolean compact, Consumer<XmlWriter> before,
+            Consumer<XmlWriter> after) {
         ParagraphStyleResolver.Resolution resolution = resolve(paragraph.style(), paragraph.sourceStyleBase(), context.styles, context.sourceStyles);
-        writeParagraph(writer, resolution.effective(), paragraph.inlines(), context, null, compact, resolution.inheritedBase());
+        writeParagraph(writer, resolution.effective(), paragraph.inlines(), context, null, compact, resolution.inheritedBase(), before, after);
     }
 
     private static void writeParagraph(XmlWriter writer, ParagraphStyle style, List<Inline> inlines, DocxWriteContext context) {
@@ -1631,8 +1685,16 @@ final class DocxPackageBuilder {
 
     private static void writeParagraph(XmlWriter writer, ParagraphStyle style, List<Inline> inlines, DocxWriteContext context,
             ListNumbering numbering, boolean compact, ParagraphStyle inheritedBase) {
+        writeParagraph(writer, style, inlines, context, numbering, compact, inheritedBase, null, null);
+    }
+
+    private static void writeParagraph(XmlWriter writer, ParagraphStyle style, List<Inline> inlines, DocxWriteContext context,
+            ListNumbering numbering, boolean compact, ParagraphStyle inheritedBase, Consumer<XmlWriter> before, Consumer<XmlWriter> after) {
         writer.writeStartElement("w", "p", W);
         writeParagraphProperties(writer, style, numbering, compact, inheritedBase, context);
+        if (before != null) {
+            before.accept(writer);
+        }
 
         ParagraphStyle previousParagraph = context.paragraph;
         context.paragraph = style;
@@ -1643,6 +1705,9 @@ final class DocxPackageBuilder {
         }
 
         DocxRevisions.suspend(writer, context);
+        if (after != null) {
+            after.accept(writer);
+        }
         context.paragraph = previousParagraph;
         writer.writeEndElement();
     }
@@ -1668,21 +1733,24 @@ final class DocxPackageBuilder {
         int ilvl = Math.clamp(level - 1, 0, 8);
         int parentLevel = context.listLevel;
         context.listLevel = level;
+        NumberingLevel spec = context.numbering.definition(list).levels().get(ilvl);
         try (ParagraphSpacing.Scope spacing = context.spacing.enterList(list)) {
             for (ListItem item : list.items()) {
                 boolean wroteContent = false;
 
                 for (Block block : item.blocks()) {
                     if (!wroteContent && block instanceof Paragraph paragraph) {
-                        writeParagraph(writer, paragraph.style(), paragraph.inlines(), context, new ListNumbering(ilvl, numId),
+                        writeParagraph(writer, itemStyle(spec, ilvl, paragraph.style()), paragraph.inlines(), context, new ListNumbering(ilvl, numId),
                                 context.spacing.isCompact(paragraph), null);
+                        wroteContent = true;
+                    } else if (!wroteContent && block instanceof Heading heading) {
+                        writeParagraph(writer, itemStyle(spec, ilvl, heading.style()), heading.inlines(), context, new ListNumbering(ilvl, numId), false, null);
                         wroteContent = true;
                     } else if (block instanceof Paragraph continuation) {
                         // Further paragraphs of the item line up with its text.
                         ParagraphStyleResolver.Resolution resolution = resolve(continuation.style(), continuation.sourceStyleBase(), context.styles, context.sourceStyles);
                         ParagraphStyle effective = resolution.effective();
-                        ParagraphStyle indented = effective.withLeftIndent(Length.fromPoints(
-                                (effective.leftIndent() != null ? effective.leftIndent().points() : 0) + ((ilvl + 1) * 36.0)));
+                        ParagraphStyle indented = effective.withLeftIndent(Length.fromPoints(ListIndents.itemLeft(spec, ilvl, effective)));
                         writeParagraph(writer, indented, continuation.inlines(), context, null, context.spacing.isCompact(continuation),
                                 resolution.inheritedBase());
                     } else {
@@ -1690,13 +1758,20 @@ final class DocxPackageBuilder {
                     }
                 }
 
-                if (!wroteContent) {
+                // An item that only carries a nested list (ODT writes deeper levels so: a text:list-item holding a text:list) has
+                // no paragraph and no number of its own; an empty numbered paragraph after the nested list would be one more item.
+                if (!wroteContent && (item.blocks().isEmpty() || !item.blocks().stream().allMatch(block -> block instanceof ListBlock))) {
                     writeParagraph(writer, ParagraphStyle.DEFAULT, List.of(), context, new ListNumbering(ilvl, numId), true, null);
                 }
             }
         }
 
         context.listLevel = parentLevel;
+    }
+
+    /** The item's left indent adds to the level's ({@link ListIndents}); {@code w:ind} states the sum. */
+    private static ParagraphStyle itemStyle(NumberingLevel spec, int ilvl, ParagraphStyle style) {
+        return style.leftIndent() == null ? style : style.withLeftIndent(Length.fromPoints(ListIndents.itemLeft(spec, ilvl, style)));
     }
 
     private static void writeTableBlock(XmlWriter writer, TableBlock table, long availableWidth, DocxWriteContext context) {
@@ -1801,9 +1876,26 @@ final class DocxPackageBuilder {
         }
 
         // TOC field so that Word fills in the page numbers on update.
+        String instruction = " TOC \\o \"1-" + toc.maxLevel() + "\" \\h \\z \\u ";
+        List<Paragraph> entries = toc.entries();
+        if (entries != null && !entries.isEmpty()) {
+            // The entries the source showed are the field's result, as Word writes it: the field begins in the first entry
+            // and ends in the last.
+            Consumer<XmlWriter> begin = field -> {
+                writeFieldRun(field, "begin", null);
+                writeFieldRun(field, null, instruction);
+                writeFieldRun(field, "separate", null);
+            };
+            for (int index = 0; index < entries.size(); index++) {
+                writeParagraph(writer, entries.get(index), context, false, index == 0 ? begin : null,
+                        index == entries.size() - 1 ? field -> writeFieldRun(field, "end", null) : null);
+            }
+            return;
+        }
+
         writer.writeStartElement("w", "p", W);
         writeFieldRun(writer, "begin", null);
-        writeFieldRun(writer, null, " TOC \\o \"1-" + toc.maxLevel() + "\" \\h \\z \\u ");
+        writeFieldRun(writer, null, instruction);
         writeFieldRun(writer, "separate", null);
         writer.writeEndElement();
 
@@ -2236,7 +2328,7 @@ final class DocxPackageBuilder {
         writer.writeStartElement("w", "pPr", W);
 
         if (style.styleName() != null && !style.styleName().isEmpty()) {
-            writeValElement(writer, "pStyle", style.styleName());
+            writeValElement(writer, "pStyle", DocxStyleNames.id(style.styleName()));
         }
 
         // ADR-0011: a paragraph that references a named style states only its direct formatting.
@@ -2272,8 +2364,15 @@ final class DocxPackageBuilder {
             writeParagraphShading(writer, style.background());
         }
 
+        // w:tabs needs at least one w:tab: an explicit empty list clears the stops it would inherit (from the source base, else
+        // from its named style), and with none to clear nothing is written.
         List<TabStop> tabStops = style.tabStops();
-        if (tabStops != null && (inheritedBase == null || !ParagraphStyleResolver.sameTabStops(tabStops, inheritedBase.tabStops()))) {
+        List<TabStop> clearBasis = inheritedBase != null ? inheritedBase.tabStops() : null;
+        if (clearBasis == null && style.styleName() != null && !style.styleName().isEmpty() && markContext != null) {
+            clearBasis = markContext.styles.stream().filter(item -> style.styleName().equals(item.styleName())).findFirst().map(ParagraphStyle::tabStops).orElse(null);
+        }
+        if (tabStops != null && (inheritedBase == null || !ParagraphStyleResolver.sameTabStops(tabStops, inheritedBase.tabStops()))
+                && (!tabStops.isEmpty() || clearBasis != null && !clearBasis.isEmpty())) {
             writer.writeStartElement("w", "tabs", W);
             for (TabStop tab : tabStops) {
                 writer.writeStartElement("w", "tab", W);
@@ -2283,7 +2382,7 @@ final class DocxPackageBuilder {
                 writer.writeEndElement();
             }
 
-            clearInheritedTabStops(writer, tabStops, inheritedBase != null ? inheritedBase.tabStops() : null);
+            clearInheritedTabStops(writer, tabStops, clearBasis);
             writer.writeEndElement();
         }
 
@@ -2374,7 +2473,8 @@ final class DocxPackageBuilder {
                     .withFontFamily(style.markFontFamily() != null ? style.markFontFamily()
                             : (overrides(style.fontFamily(), inheritedBase != null ? inheritedBase.fontFamily() : null) ? style.fontFamily() : null))
                     .withFontSize(style.markFontSize() != null ? style.markFontSize()
-                            : (overrides(style.fontSize(), inheritedBase != null ? inheritedBase.fontSize() : null) ? style.fontSize() : null));
+                            : (overrides(style.fontSize(), inheritedBase != null ? inheritedBase.fontSize() : null) ? style.fontSize() : null))
+                    .withBold(style.markBold());
             if (!mark.isEmpty()) {
                 writer.writeStartElement("w", "rPr", W);
                 writeRunFormat(writer, mark, markContext.xmlBehavior, markContext.handler);
@@ -2496,7 +2596,6 @@ final class DocxPackageBuilder {
         };
     }
 
-    private static final java.time.format.DateTimeFormatter ISO_DATE = java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd", Locale.ROOT);
 
     static void writeInline(XmlWriter writer, Inline inline, DocxWriteContext context) {
         switch (inline) {
@@ -2512,7 +2611,8 @@ final class DocxPackageBuilder {
             case InlineImage inlineImage -> writeImageBlock(writer, inlineImage.image(), context, true);
             case PageNumberField ignored -> writeField(writer, " PAGE ", null, context);
             case PageCountField ignored -> writeField(writer, " NUMPAGES ", null, context);
-            case DateField dateField -> writeField(writer, " DATE ", dateField.value() != null ? dateField.value().format(ISO_DATE) : null, context);
+            case DateField dateField -> writeField(writer, " " + DatePicture.instruction(dateField) + " ",
+                    dateField.value() != null ? DatePicture.format(dateField.value(), dateField.format()) : null, context);
             case DocPropertyField docProperty -> writeField(writer, " DOCPROPERTY " + fieldArgument(docProperty.name()) + " ",
                     context.fields != null ? context.fields.properties().get(docProperty.name()) : null, context);
             case DocVariableField docVariable -> writeField(writer, " DOCVARIABLE " + fieldArgument(docVariable.name()) + " ",
@@ -2531,7 +2631,7 @@ final class DocxPackageBuilder {
                 writer.writeEndElement();
                 writer.writeEndElement();
             }
-            case PageRefField pageRef -> writeField(writer, " PAGEREF " + context.bookmarkName(pageRef.bookmarkName()) + " \\h ", null, context);
+            case PageRefField pageRef -> writeField(writer, " PAGEREF " + context.bookmarkName(pageRef.bookmarkName()) + " \\h ", pageRef.result(), context);
             case Field field -> {
                 // A general field code; a field without a cached result is calculated here (AJ02).
                 String result = field.result();
@@ -2651,9 +2751,11 @@ final class DocxPackageBuilder {
     }
 
     private static void writeNotes(XmlWriter writer, List<DocxWriteContext.NumberedNote> notes, boolean isEndnote, DocxWriteContext context,
-            Map<String, String> hyperlinks) {
+            NoteTargets targets) {
         Map<String, String> bodyHyperlinks = context.hyperlinkRelationships;
-        context.hyperlinkRelationships = hyperlinks;
+        Map<ImageBlock, String> bodyImages = context.imageRelationships;
+        context.hyperlinkRelationships = targets.hyperlinks();
+        context.imageRelationships = targets.images();
         String root = isEndnote ? "endnotes" : "footnotes";
         String element = isEndnote ? "endnote" : "footnote";
         writer.writeStartElement("w", root, W);
@@ -2671,6 +2773,7 @@ final class DocxPackageBuilder {
 
         writer.writeEndElement();
         context.hyperlinkRelationships = bodyHyperlinks;
+        context.imageRelationships = bodyImages;
     }
 
     private static void writeNoteSeparator(XmlWriter writer, String element, String type, int id) {
@@ -2807,7 +2910,7 @@ final class DocxPackageBuilder {
 
         writer.writeStartElement("w", "rPr", W);
         if (!noStyle) {
-            writeValElement(writer, "rStyle", run.characterStyleName());
+            writeValElement(writer, "rStyle", DocxStyleNames.id(run.characterStyleName()));
         }
 
         writeRunFormat(writer, format, context.xmlBehavior, context.handler);
@@ -3207,9 +3310,14 @@ final class DocxPackageBuilder {
             writer.writeEndElement();
         }
 
-        if (section.pageNumberStart() != null) {
+        if (section.pageNumberStart() != null || section.pageNumberFormat() != null) {
             writer.writeStartElement("w", "pgNumType", W);
-            writeWAttribute(writer, "start", Integer.toString(section.pageNumberStart()));
+            if (section.pageNumberFormat() != null) {
+                writeWAttribute(writer, "fmt", numberFormatName(section.pageNumberFormat()));
+            }
+            if (section.pageNumberStart() != null) {
+                writeWAttribute(writer, "start", Integer.toString(section.pageNumberStart()));
+            }
             writer.writeEndElement();
         }
 
@@ -3350,18 +3458,24 @@ final class DocxPackageBuilder {
             writeWAttribute(writer, "ilvl", Integer.toString(level));
             writeValElement(writer, "start", isBullet ? "1" : Integer.toString(spec.start()));
             writeValElement(writer, "numFmt", isBullet ? "bullet" : numberFormatName(spec.format()));
+            if (spec.legalNumbering() && !isBullet) {
+                // CT_Lvl: w:isLgl comes before w:suff and w:lvlText.
+                writeEmptyElement(writer, "isLgl");
+            }
+
             if (spec.suffix() != ListSuffix.TAB) {
                 // CT_Lvl: w:suff comes before w:lvlText.
                 writeValElement(writer, "suff", spec.suffix() == ListSuffix.SPACE ? "space" : "nothing");
             }
 
-            writeValElement(writer, "lvlText", isBullet ? bulletText(level) : "%" + (level + 1) + ".");
+            writeValElement(writer, "lvlText", spec.label() != null ? spec.label() : isBullet ? ListNumbers.defaultBullet(level) : ListNumbers.defaultPattern(level));
             writeValElement(writer, "lvlJc", "left");
 
             writer.writeStartElement("w", "pPr", W);
             writer.writeStartElement("w", "ind", W);
-            writeWAttribute(writer, "left", (long) ((level + 1) * 720));
-            writeWAttribute(writer, "hanging", 360L);
+            writeWAttribute(writer, "left", (long) NetMath.round(ListIndents.left(spec, level) * 20));
+            long firstLine = (long) NetMath.round(ListIndents.firstLine(spec) * 20);
+            writeWAttribute(writer, firstLine < 0 ? "hanging" : "firstLine", Math.abs(firstLine));
             writer.writeEndElement();
             writer.writeEndElement();
 
@@ -3390,6 +3504,7 @@ final class DocxPackageBuilder {
             case UPPER_ROMAN -> "upperRoman";
             case LOWER_LETTER -> "lowerLetter";
             case UPPER_LETTER -> "upperLetter";
+            case DECIMAL_ZERO -> "decimalZero";
             default -> "decimal";
         };
     }
@@ -3401,14 +3516,6 @@ final class DocxPackageBuilder {
         writeWAttribute(writer, "val", Integer.toString(abstractNumId));
         writer.writeEndElement();
         writer.writeEndElement();
-    }
-
-    private static String bulletText(int level) {
-        return switch (level % 3) {
-            case 0 -> "•";
-            case 1 -> "◦";
-            default -> "▪";
-        };
     }
 
     /** An image under {@code word/media}; {@code target} is relative to {@code word/}. */
@@ -3634,14 +3741,19 @@ final class DocxPackageBuilder {
         return registerHyperlinkRelationships(opc, DocxConstants.DOCUMENT_PART, targets, next);
     }
 
-    /** The links of the notes; the notes part has relationships of its own. */
-    private static Map<String, String> registerNoteHyperlinks(OpcPackageWriter opc, String partName, List<DocxWriteContext.NumberedNote> notes) {
+    private record NoteTargets(Map<String, String> hyperlinks, Map<ImageBlock, String> images) {}
+
+    /** The links and images of the notes; the notes part has relationships of its own. */
+    private static NoteTargets registerNoteTargets(OpcPackageWriter opc, String partName, List<DocxWriteContext.NumberedNote> notes, MediaRegistry media) {
         int[] next = { 1 };
-        List<String> targets = new ArrayList<>();
+        List<Block> blocks = new ArrayList<>();
         for (DocxWriteContext.NumberedNote note : notes) {
-            targets.addAll(enumerateHyperlinks(note.note().blocks()));
+            blocks.addAll(note.note().blocks());
         }
-        return registerHyperlinkRelationships(opc, partName, targets, next);
+        Map<String, String> links = registerHyperlinkRelationships(opc, partName, enumerateHyperlinks(blocks), next);
+        // Only the images in the text: an image block in a note is not written (writeNoteBlocks reports it).
+        blocks.removeIf(block -> !(block instanceof Paragraph || block instanceof Heading));
+        return new NoteTargets(links, registerImageRelationships(opc, partName, enumerateImages(blocks), media, next));
     }
 
     private static Map<String, String> registerHyperlinkRelationships(OpcPackageWriter opc, String partName, List<String> targets, int[] next) {
@@ -3659,7 +3771,7 @@ final class DocxPackageBuilder {
         return relationships;
     }
 
-    static List<String> enumerateHyperlinks(List<Block> blocks) {
+    static List<String> enumerateHyperlinks(List<? extends Block> blocks) {
         List<String> result = new ArrayList<>();
         for (Block block : blocks) {
             switch (block) {
@@ -3677,6 +3789,7 @@ final class DocxPackageBuilder {
                         }
                     }
                 }
+                case TableOfContents toc when toc.entries() != null -> result.addAll(enumerateHyperlinks(toc.entries()));
                 default -> { }
             }
         }
@@ -3694,7 +3807,7 @@ final class DocxPackageBuilder {
         return result;
     }
 
-    static List<ImageBlock> enumerateImages(List<Block> blocks) {
+    static List<ImageBlock> enumerateImages(List<? extends Block> blocks) {
         List<ImageBlock> result = new ArrayList<>();
         for (Block block : blocks) {
             switch (block) {
@@ -3713,6 +3826,8 @@ final class DocxPackageBuilder {
                         }
                     }
                 }
+                case DrawingShape shape when shape.content() != null -> result.addAll(enumerateImages(shape.content()));
+                case ShapeGroup group -> result.addAll(enumerateImages(group.shapes().stream().map(PlacedShape::shape).toList()));
                 default -> { }
             }
         }
@@ -4011,10 +4126,12 @@ final class DocxPackageBuilder {
         // A style of the model replaces the built-in one of the same id: an id can exist only once.
         Set<String> ownIds = new HashSet<>();
         for (ParagraphStyle style : namedStyles) {
-            ownIds.add(style.styleName() != null ? style.styleName() : "");
+            if (style.styleName() != null && !style.styleName().isEmpty()) {
+                ownIds.add(DocxStyleNames.id(style.styleName()));
+            }
         }
         for (CharacterStyle style : characterStyles) {
-            ownIds.add(style.name());
+            ownIds.add(DocxStyleNames.id(style.name()));
         }
 
         if (!ownIds.contains("Normal")) {
@@ -4038,13 +4155,18 @@ final class DocxPackageBuilder {
             writeTableStyle(writer, tableStyle);
         }
 
+        // (two model names can give one Word id, as LibreOffice's "Text body" and a Word "BodyText": the first is written)
+        Set<String> writtenIds = new HashSet<>();
         for (CharacterStyle characterStyle : characterStyles) {
-            writeCharacterStyle(writer, characterStyle, xmlBehavior);
+            if (writtenIds.add(DocxStyleNames.id(characterStyle.name()))) {
+                writeCharacterStyle(writer, characterStyle, xmlBehavior);
+            }
         }
 
         for (ParagraphStyle namedStyle : namedStyles) {
-            String id = namedStyle.styleName();
-            if (id == null || id.isEmpty()) {
+            String styleName = namedStyle.styleName();
+            String id = styleName == null || styleName.isEmpty() ? null : DocxStyleNames.id(styleName);
+            if (id == null || !writtenIds.add(id)) {
                 continue;
             }
 
@@ -4058,7 +4180,7 @@ final class DocxPackageBuilder {
 
             // Word recognizes a heading style by this name, which carries its outline level.
             char last = id.charAt(id.length() - 1);
-            writeStyleName(writer, id.length() == 8 && id.startsWith("Heading") && last >= '1' && last <= '6' ? "heading " + last : id);
+            writeStyleName(writer, id.length() == 8 && id.startsWith("Heading") && last >= '1' && last <= '6' ? "heading " + last : DocxStyleNames.name(styleName));
             writeStyleLink(writer, namedStyle.linkedStyleName());
             writeParagraphProperties(writer, namedStyle.withStyleName(null), null, false, null, null);
             RunFormat format = RunFormat.of(namedStyle);
@@ -4077,8 +4199,8 @@ final class DocxPackageBuilder {
     private static void writeCharacterStyle(XmlWriter writer, CharacterStyle style, InvalidXmlCharacterBehavior xmlBehavior) {
         writer.writeStartElement("w", "style", W);
         writeWAttribute(writer, "type", "character");
-        writeWAttribute(writer, "styleId", style.name());
-        writeStyleName(writer, style.name());
+        writeWAttribute(writer, "styleId", DocxStyleNames.id(style.name()));
+        writeStyleName(writer, DocxStyleNames.name(style.name()));
         writeStyleLink(writer, style.linkedStyleName());
 
         RunFormat format = RunFormat.of(style);
@@ -4304,7 +4426,7 @@ final class DocxPackageBuilder {
 
     private static void writeStyleLink(XmlWriter writer, String name) {
         if (name != null && !name.isEmpty()) {
-            writeValElement(writer, "link", name);
+            writeValElement(writer, "link", DocxStyleNames.id(name));
         }
     }
 

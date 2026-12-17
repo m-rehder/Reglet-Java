@@ -145,7 +145,14 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   `ImageConversion` (BMP, GIF, TIFF to PNG; EMF, WMF to SVG). The conversion of 8,268 pictures (fixtures, hand-built records,
   damaged copies) is the same as in .NET, error messages included; 103 of them are in `parity/images/cases.tsv`
   (reference program `tools/port/dotnet-ref/images/Rec.cs`)
-- [ ] DOCX, ODT, HTML, PDF, facade, MCP
+- [x] DOCX: Flat OPC (`DocxFlatOpc`, `DocxWriteOptions.flatOpc`), Strict Open XML (`DocxStrict`), style names of ODT
+  (`DocxStyleNames`), list labels and indents, tables of contents with entries, groups, canvases and VML text boxes, converted
+  pictures. 2,688 files of the corpus read (warnings), written anew, written after an edit and converted to Flat OPC and back
+  (10,644 outputs, PNG data compared unpacked): the same as .NET but for two files, one with the declared prefix of an attribute
+  chosen differently (same XML), one with tracked changes in a header, where .NET starts their ids at 0 again and Java counts
+  on (the id is in a warning). Found on the way: `XmlParser` accepted names such as `<a: …>`, custom XML parts in UTF-16 were
+  dropped, and core dates without an offset were taken as UTC instead of local time (all fixed)
+- [ ] ODT, HTML, PDF, facade, MCP; then the changed and new C# checks of these modules in `reglet-compat`
 
 In Java: `ImageConversion.ForReading`/`Decode` → `internal.ImageReading`, `ReaderGuard.Warn` → `internal.WarningList.addOnce` (the
 readers create a `WarningList`), `TextBoxContent.Flatten(…, out simplified)` → record `Flat`.

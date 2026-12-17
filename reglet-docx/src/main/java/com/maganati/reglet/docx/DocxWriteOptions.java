@@ -21,6 +21,7 @@ public final class DocxWriteOptions extends WriteOptions<DocxWriteOptions> {
     private DocxSignatureOptions signature;
     private FontCollection embeddedFonts;
     private Collection<String> editableRanges;
+    private boolean flatOpc;
 
     /** Creates options with default values. */
     public DocxWriteOptions() {}
@@ -130,6 +131,18 @@ public final class DocxWriteOptions extends WriteOptions<DocxWriteOptions> {
     public DocxWriteOptions withEditableRanges(Collection<String> value) {
         DocxWriteOptions copy = copy();
         copy.editableRanges = value == null ? null : java.util.List.copyOf(value);
+        return copy;
+    }
+
+    /** Writes the package as one XML file (Flat OPC, Word's "Word XML Document", {@code .xml}; ADR-0053) instead of a ZIP package. Cannot be combined with {@link #encryption()} or {@link #signature()}. */
+    public boolean flatOpc() {
+        return flatOpc;
+    }
+
+    /** Returns a copy with {@link #flatOpc()} set. */
+    public DocxWriteOptions withFlatOpc(boolean value) {
+        DocxWriteOptions copy = copy();
+        copy.flatOpc = value;
         return copy;
     }
 }

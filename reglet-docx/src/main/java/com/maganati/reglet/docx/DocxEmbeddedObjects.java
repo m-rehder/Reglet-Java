@@ -1,5 +1,6 @@
 package com.maganati.reglet.docx;
 
+import com.maganati.reglet.internal.UnsupportedFeatureHandler;
 import com.maganati.reglet.EmbeddedObject;
 import com.maganati.reglet.EmbeddedObjectKind;
 import com.maganati.reglet.ImageBlock;
@@ -39,7 +40,7 @@ final class DocxEmbeddedObjects {
     record Parts(int number, String dataRelationship, String previewRelationship) {}
 
     /** Writes the data and preview part of every embedded object of the body and registers them. */
-    static Map<EmbeddedObject, Parts> register(OpcPackageWriter opc, PortableDocument document, int[] next) {
+    static Map<EmbeddedObject, Parts> register(OpcPackageWriter opc, PortableDocument document, UnsupportedFeatureHandler handler, int[] next) {
         Map<EmbeddedObject, Parts> result = new IdentityHashMap<>();
         int number = 0;
         for (Section section : document.sections()) {
@@ -55,6 +56,11 @@ final class DocxEmbeddedObjects {
                         new OpcRelationship(dataId, isOle ? OLE_OBJECT_RELATIONSHIP : PACKAGE_RELATIONSHIP, dataPart.substring("word/".length())));
 
                 ImageBlock preview = obj.preview();
+                if (preview != null && preview.mediaType() == ImageMediaType.SVG) {
+                    // Word shows no SVG in the VML picture of an object.
+                    handler.report("DOCX: the SVG preview of an embedded object (from an EMF or WMF) is written as a placeholder.");
+                    preview = null;
+                }
                 boolean jpeg = preview != null && preview.mediaType() == ImageMediaType.JPEG;
                 String previewExtension = jpeg ? "jpeg" : "png";
                 String previewPart = "word/media/object" + number + "." + previewExtension;

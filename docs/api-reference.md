@@ -2521,6 +2521,13 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `int spinCount()` — The number of hash iterations of the key derivation. Default is 100000, the value Word writes.
 - `DocxEncryptionOptions withSpinCount(int value)` — Returns a copy with `spinCount()` set.
 
+#### DocxFlatOpc
+
+`final class DocxFlatOpc` — Flat OPC (ADR-0053 phase 2): a DOCX package as one XML file, as Word saves a "Word XML Document" (`.xml`). Each part is a `pkg:part` with its name and content type, XML parts inline (`pkg:xmlData`), the others in Base64 (`pkg:binaryData`). The conversion keeps every part as it is, without going through the model.
+
+- `static void fromDocx(InputStream docx, OutputStream flat) throws IOException` — Converts a DOCX package into a Flat OPC file.
+- `static void toDocx(InputStream flat, OutputStream docx) throws IOException` — Converts a Flat OPC file into a DOCX package.
+
 #### DocxProtection
 
 `enum DocxProtection` — Editing protection of a DOCX document (phase AD, AD03), stored in `settings.xml` as `w:documentProtection`. This is protection without encryption; the user can remove it.
@@ -2598,6 +2605,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `Collection<String> editableRanges()` — Names of bookmark ranges that stay editable for everyone while `protection()` is on (`w:permStart`/`w:permEnd`). A name without a bookmark range is reported and ignored.
 - `FontCollection embeddedFonts()` — Fonts to embed in the file (`.odttf` with `w:embedTrueTypeFonts`). Fonts whose licence forbids embedding are skipped and reported. Not applied to a document that adopts a source package.
 - `DocxEncryptionOptions encryption()` — Optional encryption of the package (OF-E01): the DOCX is wrapped in an ECMA-376 agile encrypted container and opens with the password only.
+- `boolean flatOpc()` — Writes the package as one XML file (Flat OPC, Word's "Word XML Document", `.xml`; ADR-0053) instead of a ZIP package. Cannot be combined with `encryption()` or `signature()`.
 - `Length hyphenationZone()` — The distance between the word and the hyphen (phase AJ, BJ01); the default is the Word default of 0.25 inch. Only used with `autoHyphenation()`.
 - `DocxProtection protection()` — Editing protection written as `w:documentProtection` (phase AD, AD03). This is protection without encryption. `DocxProtection.NONE` leaves an existing protection from a read source unchanged; `DocxProtection.REMOVE` removes it.
 - `String protectionPassword()` — Optional password of the editing protection (phase AD, AD03). The password is stored as a salted hash, never in clear text.
@@ -2607,6 +2615,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `DocxWriteOptions withEditableRanges(Collection<String> value)` — Returns a copy with `editableRanges()` set.
 - `DocxWriteOptions withEmbeddedFonts(FontCollection value)` — Returns a copy with `embeddedFonts()` set.
 - `DocxWriteOptions withEncryption(DocxEncryptionOptions value)` — Returns a copy with `encryption()` set.
+- `DocxWriteOptions withFlatOpc(boolean value)` — Returns a copy with `flatOpc()` set.
 - `DocxWriteOptions withHyphenationZone(Length value)` — Returns a copy with `hyphenationZone()` set.
 - `DocxWriteOptions withProtection(DocxProtection value)` — Returns a copy with `protection()` set.
 - `DocxWriteOptions withProtectionPassword(String value)` — Returns a copy with `protectionPassword()` set.

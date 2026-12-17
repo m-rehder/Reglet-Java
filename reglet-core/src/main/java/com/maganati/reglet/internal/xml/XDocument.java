@@ -81,6 +81,15 @@ public final class XDocument extends XContainer {
         }
     }
 
+    /** Saves like {@link #save}, with carriage returns kept as {@code &#xD;}. */
+    public byte[] toBytes() {
+        java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();
+        try (XmlWriter writer = new XmlWriter(output, false).entitizeNewLines()) {
+            writeTo(writer);
+        }
+        return output.toByteArray();
+    }
+
     /** The XML of the nodes without declaration, as .NET {@code ToString} does. */
     @Override
     public String toString() {

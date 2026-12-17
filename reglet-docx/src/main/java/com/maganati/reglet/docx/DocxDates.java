@@ -3,6 +3,7 @@ package com.maganati.reglet.docx;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -25,6 +26,11 @@ final class DocxDates {
      */
     // shortcut: .NET also parses culture forms such as "11/27/2026 10:00"; only ISO 8601 is read, which Word and LibreOffice write.
     static OffsetDateTime tryParse(String text) {
+        return tryParse(text, ZoneOffset.UTC);
+    }
+
+    /** A date without an offset is taken in {@code zone} ({@code DateTimeStyles.RoundtripKind}: the system's). */
+    static OffsetDateTime tryParse(String text, ZoneId zone) {
         if (text == null) {
             return null;
         }
@@ -35,12 +41,12 @@ final class DocxDates {
             // try the forms without an offset
         }
         try {
-            return LocalDateTime.parse(value).atOffset(ZoneOffset.UTC);
+            return LocalDateTime.parse(value).atZone(zone).toOffsetDateTime();
         } catch (DateTimeParseException ignored) {
             // try a date alone
         }
         try {
-            return LocalDate.parse(value).atStartOfDay().atOffset(ZoneOffset.UTC);
+            return LocalDate.parse(value).atStartOfDay(zone).toOffsetDateTime();
         } catch (DateTimeParseException ignored) {
             return null;
         }

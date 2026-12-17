@@ -17,6 +17,7 @@ final class DocxConstants {
     static final String DRAWING_PICTURE_NAMESPACE = "http://schemas.openxmlformats.org/drawingml/2006/picture";
     static final String MARKUP_COMPATIBILITY_NAMESPACE = "http://schemas.openxmlformats.org/markup-compatibility/2006";
     static final String WORD2010_NAMESPACE = "http://schemas.microsoft.com/office/word/2010/wordml";
+    static final String WORDPROCESSING_CANVAS_NAMESPACE = "http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas";
     static final String WORDPROCESSING_GROUP_NAMESPACE = "http://schemas.microsoft.com/office/word/2010/wordprocessingGroup";
     static final String SVG_DRAWING_NAMESPACE = "http://schemas.microsoft.com/office/drawing/2016/SVG/main";
     static final String SVG_DRAWING_EXTENSION_URI = "{96DAC541-7B7A-43D3-8B79-37D633B846F1}";

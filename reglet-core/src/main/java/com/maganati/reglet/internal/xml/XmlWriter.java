@@ -47,6 +47,7 @@ public class XmlWriter implements AutoCloseable {
     private int nsTop = 2;
     private boolean declarationDone;
     private boolean startTagOpen;
+    private boolean entitizeNewLines;
 
     /** Writes UTF-8 to the stream; the stream is not closed by {@link #close()}. */
     public XmlWriter(OutputStream output, boolean omitXmlDeclaration) {
@@ -60,6 +61,12 @@ public class XmlWriter implements AutoCloseable {
         bindings.add(new Binding("xmlns", XMLNS_NS, Kind.IMPLIED));
         bindings.add(new Binding("xml", XML_NS, Kind.IMPLIED));
         bindings.add(new Binding("", "", Kind.IMPLIED));
+    }
+
+    /** Keeps a carriage return in text as {@code &#xD;} ({@code NewLineHandling.Entitize}) instead of a line feed. */
+    public XmlWriter entitizeNewLines() {
+        entitizeNewLines = true;
+        return this;
     }
 
     /** {@code WriteStartDocument()}. */
@@ -418,7 +425,7 @@ public class XmlWriter implements AutoCloseable {
                 case '\t' -> raw(attribute ? "&#x9;" : "\t");
                 case '\n' -> raw(attribute ? "&#xA;" : "\n");
                 case '\r' -> {
-                    if (attribute) {
+                    if (attribute || entitizeNewLines) {
                         raw("&#xD;");
                     } else {
                         raw("\n");

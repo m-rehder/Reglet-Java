@@ -1,7 +1,6 @@
 package com.maganati.reglet.docx;
 
 import com.maganati.reglet.*;
-import com.maganati.reglet.internal.BlockCollector;
 import com.maganati.reglet.internal.*;
 import com.maganati.reglet.internal.xml.*;
 import java.io.IOException;
@@ -11,6 +10,8 @@ import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Reads a DOCX package (subset) into the content model: paragraphs, headings, text with formatting, lists, tables,
@@ -110,6 +111,11 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             // The bytes are kept as the preserved source so that unmodelled package parts survive a rewrite (AF05).
             byte[] sourcePackage = ReaderGuard.readAllBounded(input, "DOCX");
 
+            // A Flat OPC file (one XML file, ADR-0053) is read as the package it describes, which is also the source.
+            if (DocxFlatOpc.isXml(sourcePackage)) {
+                sourcePackage = DocxFlatOpc.toPackage(sourcePackage);
+            }
+
             // OF-E01: an encrypted DOCX is a compound file; the package inside it is the source.
             if (DocxAgileEncryption.isEncrypted(sourcePackage)) {
                 if (options.password() == null || options.password().isEmpty()) {
@@ -119,14 +125,18 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             }
 
             ZipReader zip = new ZipReader(sourcePackage);
-            List<ReadWarning> warnings = new ArrayList<>();
+            if (DocxStrict.isStrict(zip)) {
+                sourcePackage = DocxStrict.toTransitional(sourcePackage);
+                zip = new ZipReader(sourcePackage);
+            }
+            WarningList warnings = new WarningList();
             PortableDocument document = parse(zip, warnings, sourcePackage, options.keepMacros());
             SourcePreservation.markPristine(document);
             return ReadResult.of(document, warnings);
         });
     }
 
-    private static PortableDocument parse(ZipReader zip, List<ReadWarning> warnings, byte[] sourcePackage, boolean keepMacros) throws IOException {
+    private static PortableDocument parse(ZipReader zip, WarningList warnings, byte[] sourcePackage, boolean keepMacros) throws IOException {
         DocumentMetadata metadata = readMetadata(zip).withMacroProject(readMacroProject(zip, keepMacros, warnings));
         XElement documentXml = readXml(zip, DocxConstants.DOCUMENT_PART);
         if (documentXml == null) {
@@ -145,7 +155,9 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         List<ParagraphStyle> namedStyles = readNamedStyles(stylesPart, paragraphStyles, paragraphRunFormats);
         DocxResources resources = new DocxResources(zip, readRelationships(zip, DocxConstants.DOCUMENT_PART), readExternalRelationships(zip, DocxConstants.DOCUMENT_PART));
         resources.headingStyles = readHeadingStyles(stylesPart);
+        resources.defaultFontSize = readDocumentDefaults(stylesPart).fontSize();
         resources.tableStyles = readTableStyles(stylesPart);
+        resources.defaultParagraphStyleId = defaultStyleId(stylesPart, "paragraph", paragraphLinks);
         resources.paragraphDefaults = paragraphDefaults;
         resources.paragraphStyleFormats = paragraphStyles;
         resources.paragraphStyleFormatsWithDefaults = withParagraphDefaults(paragraphDefaults, paragraphStyles);
@@ -179,8 +191,10 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             messages.add(warning.message());
         }
         return new PortableDocument(metadata, sections)
-                .withDefaults(readDocumentDefaults(stylesPart))
-                .withNumbering(new ArrayList<>(numbering.values()))
+                .withDefaults(readDocumentDefaults(stylesPart).withAddParagraphSpacing(addsParagraphSpacing(readXml(zip, DocxConstants.SETTINGS_PART))))
+                // Level indents that are both the defaults are left unset in the model (null means the default; our writer
+                // always states them). The items were read against the levels as written (itemStyle).
+                .withNumbering(numbering.values().stream().map(DocxDocumentReader::withoutDefaultIndents).toList())
                 .withStyles(namedStyles)
                 .withSourceStyles(namedStyles)
                 .withCharacterStyles(namedCharacterStyles)
@@ -207,6 +221,9 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         Map<String, TableStyle> tableStyles = Map.of();
         /** The paragraph defaults ({@code w:docDefaults/w:pPrDefault}), the root of the inheritance. */
         XElement paragraphDefaults;
+        Length defaultFontSize = DocumentDefaults.DEFAULT.fontSize();
+        /** The id of the default paragraph style ({@code w:default="1"}, usually Normal): a paragraph without {@code w:pStyle} has its formatting. */
+        String defaultParagraphStyleId;
         /** The effective paragraph formatting per style id. */
         Map<String, XElement> paragraphStyleFormats = Map.of();
         /** The style formatting with the paragraph defaults merged under it. */
@@ -248,6 +265,8 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             this.charts = other.charts;
             this.tableStyles = other.tableStyles;
             this.paragraphDefaults = other.paragraphDefaults;
+            this.defaultFontSize = other.defaultFontSize;
+            this.defaultParagraphStyleId = other.defaultParagraphStyleId;
             this.paragraphStyleFormats = other.paragraphStyleFormats;
             this.paragraphStyleFormatsWithDefaults = other.paragraphStyleFormatsWithDefaults;
             this.paragraphRunFormats = other.paragraphRunFormats;
@@ -275,6 +294,20 @@ public final class DocxDocumentReader implements DocumentFormatReader {
 
     /** A note of the notes parts: endnote or footnote, and its id. */
     private record NoteKey(boolean endnote, String id) {}
+
+    /** An on/off value that is on: missing, or "1", "true" or "on". */
+    private static boolean isOnValue(String value) {
+        return value == null || value.equals("1") || value.equals("true") || value.equals("on");
+    }
+
+    /**
+     * Whether the document's settings say the spaces between paragraphs add up ({@code w:doNotUseHTMLParagraphAutoSpacing}
+     * in {@code w:compat}); without it Word uses the larger of the two.
+     */
+    private static boolean addsParagraphSpacing(XElement settings) {
+        XElement setting = child(child(settings, "compat"), "doNotUseHTMLParagraphAutoSpacing");
+        return setting != null && isOnValue(setting.attributeValue(w("val")));
+    }
 
     /** The document-wide run defaults ({@code w:docDefaults/w:rPrDefault}). */
     private static DocumentDefaults readDocumentDefaults(XElement styles) {
@@ -451,6 +484,24 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                     override(merged, own);
                     return merged;
                 });
+    }
+
+    /**
+     * The id of the default style of one kind ({@code w:default="1"}, ISO/IEC 29500-1 17.7.4.17), or null when the document
+     * marks none or the marked style is not among {@code links}. Several marked: the first one.
+     */
+    private static String defaultStyleId(XElement styles, String type, Map<String, StyleLink> links) {
+        if (styles == null) {
+            return null;
+        }
+        for (XElement style : styles.elements(w("style"))) {
+            String marked = wattr(style, "default");
+            String id = wattr(style, "styleId");
+            if (type.equals(wattr(style, "type")) && marked != null && isOnValue(marked) && id != null && !id.isEmpty() && links.containsKey(id)) {
+                return id;
+            }
+        }
+        return null;
     }
 
     /** Linkage of a style: the parent style and its direct formatting. */
@@ -676,7 +727,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             return new DocumentMetadata().withLanguage(language).withVariables(variables).withCustomXmlParts(customXmlParts);
         }
 
-        OffsetDateTime created = DocxDates.tryParse(readFirst(core, DCTERMS.name("created")));
+        OffsetDateTime created = DocxDates.tryParse(readFirst(core, DCTERMS.name("created")), java.time.ZoneId.systemDefault());
 
         List<String> keywords = null;
         String keywordText = readFirst(core, CP.name("keywords"));
@@ -707,7 +758,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
     }
 
     /** The VBA project the document part points to (ADR-0028): kept only on request, otherwise reported and dropped. */
-    private static MacroProject readMacroProject(ZipReader zip, boolean keep, List<ReadWarning> warnings) throws IOException {
+    private static MacroProject readMacroProject(ZipReader zip, boolean keep, WarningList warnings) throws IOException {
         XElement relationships = readXml(zip, OpcPackageWriter.relsPartName(DocxConstants.DOCUMENT_PART));
         if (relationships == null) {
             return null;
@@ -762,7 +813,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
 
             String xml;
             try (InputStream stream = entry.open()) {
-                xml = stripBom(new String(stream.readAllBytes(), StandardCharsets.UTF_8));
+                xml = decode(stream.readAllBytes());
             }
 
             String itemId = null;
@@ -807,9 +858,11 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         return result;
     }
 
-    /** {@code StreamReader} drops a UTF-8 byte order mark. */
-    private static String stripBom(String text) {
-        return text.startsWith("﻿") ? text.substring(1) : text;
+    /** The text as {@code StreamReader} reads it: UTF-16 with a byte order mark, else UTF-8; the mark is dropped. */
+    private static String decode(byte[] bytes) {
+        boolean utf16 = bytes.length >= 2 && (bytes[0] == (byte) 0xFF && bytes[1] == (byte) 0xFE || bytes[0] == (byte) 0xFE && bytes[1] == (byte) 0xFF);
+        String text = new String(bytes, utf16 ? StandardCharsets.UTF_16 : StandardCharsets.UTF_8);
+        return text.startsWith("\uFEFF") ? text.substring(1) : text;
     }
 
     /** Reads a part's external relationships (hyperlink targets). */
@@ -835,7 +888,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
 
     /** Reads footnotes and endnotes into the model (AF18). */
     private static Map<NoteKey, Footnote> readNotes(ZipReader zip, Map<String, NumberingDefinition> numbering, DocxResources resources,
-            List<ReadWarning> warnings) throws IOException {
+            WarningList warnings) throws IOException {
         Map<NoteKey, Footnote> notes = new HashMap<>();
         // As in .NET, the notes are read with resources that do not know the notes yet.
         readNoteFile(zip, "word/footnotes.xml", w("footnote"), false, numbering, resources, warnings, notes);
@@ -844,7 +897,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
     }
 
     private static void readNoteFile(ZipReader zip, String path, XName elementName, boolean endnote, Map<String, NumberingDefinition> numbering,
-            DocxResources resources, List<ReadWarning> warnings, Map<NoteKey, Footnote> notes) throws IOException {
+            DocxResources resources, WarningList warnings, Map<NoteKey, Footnote> notes) throws IOException {
         XElement root = readXml(zip, path);
         if (root == null) {
             return;
@@ -873,7 +926,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
     }
 
     private static List<Section> readSections(XElement documentXml, Map<String, NumberingDefinition> numbering, DocxResources resources,
-            List<ReadWarning> warnings) throws IOException {
+            WarningList warnings) throws IOException {
         XElement body = documentXml.element(w("body"));
         if (body == null) {
             throw new DocumentValidationException("word/document.xml contains no w:body.");
@@ -893,7 +946,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         }
         XElement closing = last != null && isBodyClosingParagraph(last) ? last : null;
 
-        for (XElement child : elements) {
+        for (XElement child : withTablesOfContents(elements)) {
             Cancellation.check();
 
             if (child.name().equals(w("sectPr"))) {
@@ -920,7 +973,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
     }
 
     private static Section buildSection(List<Block> blocks, SectionProps props, Map<String, NumberingDefinition> numbering, DocxResources resources,
-            List<ReadWarning> warnings) throws IOException {
+            WarningList warnings) throws IOException {
         Section section = new Section(blocks);
         if (props != null) {
             section = section
@@ -937,14 +990,16 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                     .withStartType(props.startType())
                     .withPageBorders(props.pageBorders())
                     .withHeaderDistance(props.headerDistance())
-                    .withFooterDistance(props.footerDistance());
+                    .withFooterDistance(props.footerDistance())
+                    .withPageNumberStart(props.pageNumberStart())
+                    .withPageNumberFormat(props.pageNumberFormat());
         }
         return section;
     }
 
     /** Reads a header/footer part referenced by a sectPr relationship (phase AC). */
     private static HeaderFooter readBand(String relationshipId, Map<String, NumberingDefinition> numbering, DocxResources resources,
-            List<ReadWarning> warnings, boolean keepEmpty) throws IOException {
+            WarningList warnings, boolean keepEmpty) throws IOException {
         String path = relationshipId != null ? resources.relationships.get(relationshipId) : null;
         if (path == null) {
             return null;
@@ -1027,16 +1082,18 @@ public final class DocxDocumentReader implements DocumentFormatReader {
 
     /** Reads an element of the body (or a cell): paragraph, table or content control. */
     private static void parseBodyElement(XElement element, BlockCollector blocks, Map<String, NumberingDefinition> numbering, DocxResources resources,
-            List<ReadWarning> warnings) throws IOException {
+            WarningList warnings) throws IOException {
         ReaderGuard.ensureStack();
         if (element.name().equals(w("p"))) {
             parseParagraph(element, blocks, numbering, resources, warnings);
         } else if (element.name().equals(w("tbl"))) {
             blocks.add(readTable(element, numbering, resources, warnings));
         } else if (element.name().equals(w("sdt")) && element.element(w("sdtContent")) != null) {
-            for (XElement child : element.element(w("sdtContent")).elements()) {
+            for (XElement child : withTablesOfContents(element.element(w("sdtContent")).elements())) {
                 parseBodyElement(child, blocks, numbering, resources, warnings);
             }
+        } else if (element.name().equals(TOC_GROUP)) {
+            readTableOfContents(element, blocks, numbering, resources, warnings);
         } else if (element.name().equals(w("customXml"))) {
             for (XElement child : element.elements()) {
                 parseBodyElement(child, blocks, numbering, resources, warnings);
@@ -1044,14 +1101,162 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         }
     }
 
+    /** The element that holds the paragraphs of a table of contents field ({@link #withTablesOfContents}). */
+    private static final XName TOC_GROUP = XName.of("urn:reglet:docx-reader", "table-of-contents");
+
+    /**
+     * The elements with the paragraphs of a {@code TOC} field that runs over several paragraphs (as Word writes one: it
+     * begins in the first entry and ends in the last) held together in one {@link #TOC_GROUP} element, so they become one
+     * {@link TableOfContents} with its entries. A field that ends in its own paragraph, or one with a section break or
+     * something other than paragraphs inside, stays as it is.
+     */
+    private static List<XElement> withTablesOfContents(List<XElement> list) {
+        int[] closes = tocCloses(list);
+        List<XElement> result = new ArrayList<>(list.size());
+        for (int index = 0; index < list.size(); index++) {
+            int end = closes[index];
+            if (end > 0) {
+                result.add(new XElement(TOC_GROUP, list.subList(index, end + 1).toArray()));
+                index = end;
+            } else {
+                result.add(list.get(index));
+            }
+        }
+        return result;
+    }
+
+    /**
+     * For each paragraph that opens a {@code TOC} field, the index of the paragraph that closes it (the first after it where
+     * the fields begun since are all ended and one more), when that comes before a section break or anything other than a
+     * paragraph; otherwise -1. One pass: each paragraph's field count is taken once, and the open TOC fields wait in a heap
+     * by the depth that closes them (a file can hold many that never close).
+     */
+    private static int[] tocCloses(List<XElement> list) {
+        int[] closes = new int[list.size()];
+        Arrays.fill(closes, -1);
+        PriorityQueue<long[]> open = new PriorityQueue<>(Comparator.comparingLong(entry -> -entry[1])); // index, the depth that closes it (deepest first)
+        long depth = 0; // fields begun less ended, over the paragraphs so far
+        for (int index = 0; index < list.size(); index++) {
+            XElement element = list.get(index);
+            if (!element.name().equals(w("p")) || child(child(element, "pPr"), "sectPr") != null) {
+                open.clear();
+                depth = 0;
+                continue;
+            }
+
+            for (XElement node : element.descendants(w("fldChar"))) {
+                String type = node.attributeValue(w("fldCharType"));
+                depth += "begin".equals(type) ? 1 : "end".equals(type) ? -1 : 0;
+            }
+            while (!open.isEmpty() && depth <= open.peek()[1]) {
+                closes[(int) open.poll()[0]] = index;
+            }
+
+            if (openTocBegin(element) != null) {
+                // Closed where the depth after this paragraph falls by one.
+                open.add(new long[] { index, depth - 1 });
+            }
+        }
+        return closes;
+    }
+
+    /**
+     * The run (a child of the paragraph) that begins a {@code TOC} field the paragraph leaves open, when that is the only
+     * field it leaves open; otherwise null.
+     */
+    private static XElement openTocBegin(XElement paragraph) {
+        record Open(XElement run, StringBuilder code) {}
+        List<Open> open = new ArrayList<>();
+        for (XElement node : paragraph.descendants()) {
+            if (node.name().equals(w("fldChar"))) {
+                String type = node.attributeValue(w("fldCharType"));
+                if ("begin".equals(type)) {
+                    open.add(new Open(node.parent(), new StringBuilder()));
+                } else if ("end".equals(type) && !open.isEmpty()) {
+                    open.remove(open.size() - 1);
+                }
+            } else if (node.name().equals(w("instrText")) && !open.isEmpty()) {
+                open.get(open.size() - 1).code().append(node.value());
+            }
+        }
+        if (open.size() != 1) {
+            return null;
+        }
+        XElement run = open.get(0).run();
+        return run.parent() == paragraph && run.name().equals(w("r"))
+                && DocxPackageBuilder.startsWithIgnoreCase(NetText.trim(open.get(0).code().toString()), "TOC") ? run : null;
+    }
+
+    /**
+     * A {@code TOC} field over several paragraphs: its entries as the document shows them, without the field's begin, code
+     * and separator (first paragraph) and its end (last paragraph), each read as a paragraph.
+     */
+    private static void readTableOfContents(XElement group, BlockCollector blocks, Map<String, NumberingDefinition> numbering, DocxResources resources,
+            WarningList warnings) throws IOException {
+        List<XElement> paragraphs = group.elements().stream().map(XElement::new).toList();
+        XElement first = paragraphs.get(0);
+        List<XElement> runs = List.copyOf(first.elements(w("r")));
+        int begin = runs.indexOf(openTocBegin(first));
+        int separate = begin;
+        while (separate < runs.size() && !"separate".equals(wattr(child(runs.get(separate), "fldChar"), "fldCharType"))) {
+            separate++;
+        }
+        boolean hasResult = separate < runs.size();
+        StringBuilder code = new StringBuilder();
+        for (XElement run : runs.subList(begin, separate)) {
+            run.elements(w("instrText")).forEach(text -> code.append(text.value()));
+        }
+        for (XElement run : runs.subList(begin, hasResult ? separate + 1 : separate)) {
+            run.remove();
+        }
+
+        // The field's end: the last end in the last paragraph, with its run (an end straight in the paragraph alone).
+        XElement end = null;
+        for (XElement node : paragraphs.get(paragraphs.size() - 1).descendants(w("fldChar"))) {
+            if ("end".equals(node.attributeValue(w("fldCharType")))) {
+                end = node;
+            }
+        }
+        if (end != null) {
+            (end.parent() != null && end.parent().name().equals(w("r")) ? end.parent() : end).remove();
+        }
+
+        BlockCollector collected = new BlockCollector();
+        for (XElement paragraph : paragraphs) {
+            parseParagraph(paragraph, collected, numbering, resources, warnings);
+        }
+
+        List<Block> read = collected.toList();
+        if (!hasResult || read.stream().anyMatch(block -> !(block instanceof Paragraph))) {
+            // Not entries a table of contents can hold (no result, or a list or heading inside): the paragraphs as they
+            // are, without the field.
+            read.forEach(blocks::add);
+            return;
+        }
+
+        List<Paragraph> entries = read.stream().map(Paragraph.class::cast).filter(entry -> !entry.inlines().isEmpty()).toList();
+        blocks.add(new TableOfContents().withMaxLevel(tocLevels(code.toString())).withEntries(entries.isEmpty() ? null : entries));
+    }
+
+    private static final Pattern TOC_LEVELS = Pattern.compile("\\\\o\\s*\"?\\s*\\d+\\s*-\\s*(\\d+)", Pattern.UNICODE_CHARACTER_CLASS);
+
+    /** The deepest level of a TOC field code's {@code \o "1-3"} switch (1–6), or 3. */
+    private static int tocLevels(String code) {
+        Matcher match = TOC_LEVELS.matcher(code);
+        Integer level = match.find() ? digitsInt(match.group(1)) : null;
+        return level != null ? Math.clamp(level, 1, 6) : 3;
+    }
+
     /**
      * Parses a paragraph and appends it to {@code blocks}: list paragraphs become list items of the currently open
      * list (or a new one), all others paragraph/heading/page-break blocks. Hard page breaks split a normal paragraph.
      */
     private static void parseParagraph(XElement p, BlockCollector blocks, Map<String, NumberingDefinition> numbering, DocxResources resources,
-            List<ReadWarning> warnings) throws IOException {
+            WarningList warnings) throws IOException {
         XElement pPr = p.element(w("pPr"));
-        String styleName = wval(pPr, "pStyle");
+        // A paragraph without w:pStyle has the default paragraph style (usually Normal), as one that names it.
+        String ownStyle = wval(pPr, "pStyle");
+        String styleName = ownStyle != null ? ownStyle : resources.defaultParagraphStyleId;
         // The formatting of the referenced style counts for the paragraph; its own properties win.
         XElement effective = effectiveParagraphProperties(pPr, styleName, resources);
         // ADR-0010: the run formatting of the paragraph style stays on the style, the runs carry their own only.
@@ -1091,16 +1296,29 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         if (list != null) {
             List<Inline> inlines = merge(segments, warnings);
 
-            // A list item keeps the run formatting of its paragraph style; the list provides the indent.
-            ParagraphStyle itemStyle = runFormat != null ? runFormat.applyTo(ParagraphStyle.DEFAULT) : ParagraphStyle.DEFAULT;
+            // A list item keeps the formatting of its paragraph (style and own) with the run formatting of its style; its
+            // indent is the one Word lays it out with, stated against the level's (itemStyle).
+            int index = Math.min(list.level(), NumberingDefinition.MAX_LEVELS - 1);
+            ParagraphStyle itemStyle = itemStyle(pPr, styleName, effective, list.definition().levels().get(index), index, resources);
+            if (runFormat != null) {
+                itemStyle = runFormat.applyTo(itemStyle);
+            }
+            // Word numbers an empty list paragraph too.
             blocks.addListItem(list.definition(), list.level(),
-                    !inlines.isEmpty() ? new ListItem(new Paragraph(inlines).withStyle(itemStyle)) : new ListItem(List.of()));
+                    !inlines.isEmpty() || isEmptyParagraph(p) ? new ListItem(new Paragraph(inlines).withStyle(itemStyle)) : new ListItem(List.of()));
             return;
         }
 
         Integer level = headingLevel(styleName, pPr, resources);
         if (level != null) {
             ParagraphStyle style = runFormat != null ? runFormat.applyTo(readParagraphStyle(effective)) : readParagraphStyle(effective);
+            if (styleName != null && resources.headingStyles.containsKey(styleName)) {
+                // The document defines its heading style: what it leaves unset is off or zero, as in Word, not the writers'
+                // heading defaults (bold, space before, kept with the next paragraph).
+                style = style.withBold(style.bold() != null ? style.bold() : Boolean.FALSE)
+                        .withSpaceBefore(style.spaceBefore() != null ? style.spaceBefore() : Length.ZERO)
+                        .withKeepWithNext(style.keepWithNext() != null ? style.keepWithNext() : Boolean.FALSE);
+            }
             blocks.add(new Heading(HeadingLevel.values()[level - 1], merge(segments, warnings)).withStyle(style.withStyleName(styleName)));
             return;
         }
@@ -1216,6 +1434,38 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         return merged;
     }
 
+    /**
+     * The paragraph formatting of a list item. Its indent is the one Word lays the paragraph out with: the paragraph's own
+     * {@code w:ind} over the numbering level's over the paragraph style's, attribute by attribute (ISO/IEC 29500-1, 17.9.23).
+     * The model states it against the level's indent ({@link ListIndents}): the left indent as what the item adds to the
+     * level's, the first-line indent only when it differs from the level's. Spacing that the style's
+     * {@code w:contextualSpacing} takes away between list paragraphs is left to the writers' list spacing; a zero stays.
+     */
+    private static ParagraphStyle itemStyle(XElement pPr, String styleName, XElement effective, NumberingLevel level, int index, DocxResources resources) {
+        ParagraphStyle style = readParagraphStyle(effective);
+        XElement inherited = styleName == null ? null : resources.paragraphStyleFormatsWithDefaults.get(styleName);
+        Indent styleIndent = indentOf(child(inherited != null ? inherited : resources.paragraphDefaults, "ind"));
+        Indent own = indentOf(child(pPr, "ind"));
+        double left = own.left() != null ? own.left()
+                : level.leftIndent() != null ? level.leftIndent().points()
+                : styleIndent.left() != null ? styleIndent.left() : 0;
+        double first = own.firstLine() != null ? own.firstLine()
+                : level.firstLineIndent() != null ? level.firstLineIndent().points()
+                : styleIndent.firstLine() != null ? styleIndent.firstLine() : 0;
+        double added = left - ListIndents.left(level, index);
+        style = style.withLeftIndent(Math.abs(added) < 0.01 ? null : Length.fromPoints(added))
+                .withFirstLineIndent(Math.abs(first - ListIndents.firstLine(level)) < 0.01 ? null : Length.fromPoints(first));
+
+        XElement contextual = child(effective, "contextualSpacing");
+        if (contextual != null && isOn(contextual)) {
+            // A zero stays: there is nothing for the contextual spacing to take away, and unset would let a writer put its
+            // default spacing there.
+            style = style.withSpaceBefore(style.spaceBefore() != null && style.spaceBefore().points() == 0 ? style.spaceBefore() : null)
+                    .withSpaceAfter(style.spaceAfter() != null && style.spaceAfter().points() == 0 ? style.spaceAfter() : null);
+        }
+        return style;
+    }
+
     /** The style formatting with the paragraph defaults merged under it, resolved once per style. */
     private static Map<String, XElement> withParagraphDefaults(XElement defaults, Map<String, XElement> formats) {
         if (defaults == null) {
@@ -1257,7 +1507,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
     }
 
     /** Joins the pieces of a paragraph that cannot carry a page break. */
-    private static List<Inline> merge(List<List<Inline>> segments, List<ReadWarning> warnings) {
+    private static List<Inline> merge(List<List<Inline>> segments, WarningList warnings) {
         if (segments.size() > 1) {
             warn(warnings, "DOCX: page breaks in headings and list items are not mapped when reading.");
         }
@@ -1269,13 +1519,8 @@ public final class DocxDocumentReader implements DocumentFormatReader {
     }
 
     /** Adds a warning if the same message is not already present. */
-    private static void warn(List<ReadWarning> warnings, String message) {
-        for (ReadWarning warning : warnings) {
-            if (warning.message().equals(message)) {
-                return;
-            }
-        }
-        warnings.add(new ReadWarning(message));
+    private static void warn(WarningList warnings, String message) {
+        warnings.addOnce(message);
     }
 
     /**
@@ -1285,11 +1530,16 @@ public final class DocxDocumentReader implements DocumentFormatReader {
      */
     private static final class InlineReader {
         private static final XNamespace WPS = XNamespace.get(DocxConstants.WORDPROCESSING_SHAPE_NAMESPACE);
+        private static final XNamespace WPG = XNamespace.get(DocxConstants.WORDPROCESSING_GROUP_NAMESPACE);
+        private static final XNamespace WPC = XNamespace.get(DocxConstants.WORDPROCESSING_CANVAS_NAMESPACE);
+        private static final XNamespace VML = XNamespace.get("urn:schemas-microsoft-com:vml");
+        private static final XNamespace VML_WORD = XNamespace.get("urn:schemas-microsoft-com:office:word");
+        private static final int MAX_GROUP_DEPTH = 32;
         private static final XNamespace MC = XNamespace.get("http://schemas.openxmlformats.org/markup-compatibility/2006");
         private static final XNamespace MATH = XNamespace.get(DocxMath.MATH_NAMESPACE);
 
         private final DocxResources resources;
-        private final List<ReadWarning> warnings;
+        private final WarningList warnings;
         private final boolean inlineImages;
         private final List<List<Inline>> segments = new ArrayList<>(List.of(new ArrayList<>()));
 
@@ -1302,7 +1552,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         // Open complex fields (fldChar begin … separate … end).
         private final Deque<FieldState> fields = new ArrayDeque<>();
 
-        InlineReader(DocxResources resources, List<ReadWarning> warnings, boolean inlineImages) {
+        InlineReader(DocxResources resources, WarningList warnings, boolean inlineImages) {
             this.resources = resources;
             this.warnings = warnings;
             this.inlineImages = inlineImages;
@@ -1476,7 +1726,9 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                     if (inline != null) {
                         if (!inMappedFieldResult()) {
                             // A general field keeps its code and its cached result.
-                            last().add(inline instanceof Field field ? new Field(field.instruction(), limitedResult(child.value())) : inline);
+                            last().add(inline instanceof Field field ? new Field(field.instruction(), limitedResult(child.value()))
+                                    : inline instanceof PageRefField pageRef && !child.value().isEmpty() ? pageRef.withResult(limitedResult(child.value()))
+                                    : inline);
                         }
                     } else {
                         readContainer(child); // cached field result
@@ -1582,7 +1834,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                         }
                     }
                 } else if (name.equals(w("pict")) || name.equals(w("object"))) {
-                    if (!(name.equals(w("object")) && readEmbeddedObject(child))) {
+                    if (!(name.equals(w("object")) ? readEmbeddedObject(child) : readVmlTextBox(child))) {
                         warn(warnings, embeddedObjectMessage(child));
                     }
                 } else if (name.equals(w("commentReference"))
@@ -1637,8 +1889,11 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                 // A general field gets its collected cached result at the end.
                 if (field.general && field.locationSegment >= 0
                         && field.locationSegment < segments.size() && field.locationIndex < segments.get(field.locationSegment).size()) {
-                    segments.get(field.locationSegment).set(field.locationIndex,
-                            new Field(NetText.trim(field.instruction.toString()), field.inResult ? field.result.toString() : null));
+                    List<Inline> segment = segments.get(field.locationSegment);
+                    String result = field.inResult ? field.result.toString() : null;
+                    segment.set(field.locationIndex, segment.get(field.locationIndex) instanceof PageRefField pageRef
+                            ? pageRef.withResult(result == null || result.isEmpty() ? null : result)
+                            : new Field(NetText.trim(field.instruction.toString()), result));
                 }
             }
         }
@@ -1652,7 +1907,8 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             Inline inline = fieldFor(field.instruction.toString());
             if (inline != null) {
                 field.mapped = true;
-                field.general = inline instanceof Field;
+                // (a page reference keeps its cached page number as well)
+                field.general = inline instanceof Field || inline instanceof PageRefField;
                 // When called, the field itself is not yet in the result part; inMappedFieldResult only affects enclosing fields.
                 if (!inMappedFieldResult()) {
                     field.locationSegment = segments.size() - 1;
@@ -1743,12 +1999,15 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                 if ((previewType == ImageMediaType.PNG || previewType == ImageMediaType.JPEG) && previewEntry != null) {
                     try {
                         byte[] bytes = resources.media.read(previewEntry, ResourceLimits.DEFAULT.maxImageBytes());
-                        preview = bytes.length > 0 ? new ImageBlock(bytes, previewType) : null;
+                        // A GIF, BMP or TIFF preview becomes PNG, an EMF or WMF one SVG; the bytes decide the type.
+                        ImageReading.Picture picture = bytes.length > 0
+                                ? ImageReading.forReading(bytes, previewType, "DOCX", previewPath, message -> warn(warnings, message), resources.media) : null;
+                        preview = picture != null ? new ImageBlock(picture.data(), picture.type()) : null;
                     } catch (DocumentValidationException exception) {
                         warn(warnings, "DOCX: the preview of the embedded object '" + label + "' exceeds the size limit and is dropped.");
                     }
                 } else {
-                    warn(warnings, "DOCX: the preview of the embedded object '" + label + "' is not a PNG or JPEG and is dropped.");
+                    warn(warnings, "DOCX: the preview of the embedded object '" + label + "' is not a picture that can be read and is dropped.");
                 }
             }
 
@@ -1800,7 +2059,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                 case "NUMPAGES":
                     return new PageCountField();
                 case "DATE", "CREATEDATE", "SAVEDATE":
-                    return new DateField();
+                    return new DateField().withFormat(datePictureOf(instruction));
                 case "DOCPROPERTY": {
                     String property = firstArgument(instruction, parts);
                     if (property != null) {
@@ -1843,6 +2102,18 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             return builder.toString();
         }
 
+        private static final Pattern DATE_PICTURE_SWITCH = Pattern.compile("\\\\@\\s*(?:\"([^\"]*)\"|(\\S+))", Pattern.UNICODE_CHARACTER_CLASS);
+
+        /** The date picture of a date field code ({@code \@ "M/d/yy"}), or null. */
+        private static String datePictureOf(String instruction) {
+            Matcher match = DATE_PICTURE_SWITCH.matcher(instruction);
+            if (!match.find()) {
+                return null;
+            }
+            String picture = match.group(1) != null ? match.group(1) : match.group(2);
+            return !picture.isEmpty() && picture.length() <= DatePicture.MAX_LENGTH ? picture : null;
+        }
+
         private static String argument(List<String> parts, int index) {
             return parts.size() > index ? NetText.trim(parts.get(index), '"') : null;
         }
@@ -1853,6 +2124,8 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                 case "png" -> ImageMediaType.PNG;
                 case "jpg", "jpeg" -> ImageMediaType.JPEG;
                 case "svg" -> ImageMediaType.SVG;
+                // Converted when read (ADR-0053): rasters to PNG, metafiles to SVG; the bytes decide.
+                case "gif", "bmp", "dib", "tif", "tiff", "emf", "wmf" -> ImageMediaType.PNG;
                 default -> null;
             };
         }
@@ -1966,12 +2239,16 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         /** Reads a {@code w:drawing}: media part via the blip relationship, extent in EMU. */
         private void readDrawing(XElement drawing) throws IOException {
             XElement graphicData = firstOf(drawing, A.name("graphicData"));
+            for (XElement element : graphicData != null ? graphicData.elements() : List.<XElement>of()) {
+                if (element.name().equals(WPG.name("wgp")) || element.name().equals(WPC.name("wpc"))) {
+                    readGroup(drawing, element);
+                    return;
+                }
+            }
             if (graphicData != null && DocxConstants.WORDPROCESSING_SHAPE_NAMESPACE.equals(graphicData.attributeValue(XName.of("uri")))) {
                 XElement wsp = graphicData.element(WPS.name("wsp"));
                 if (wsp != null) {
                     readShape(drawing, wsp);
-                } else {
-                    warn(warnings, "DOCX: a shape group or canvas is not mapped when reading.");
                 }
                 return;
             }
@@ -2024,16 +2301,26 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                 return;
             }
 
+            // The bytes decide the type: BMP, GIF and TIFF become PNG, a picture under another name is taken as it is.
+            ImageReading.Picture picture = ImageReading.forReading(bytes, mediaType, "DOCX", path, message -> warn(warnings, message), resources.media);
+            if (picture == null) {
+                return;
+            }
+            bytes = picture.data();
+            mediaType = picture.type();
+
             ImageBlock fallback = null;
-            if (mediaType == ImageMediaType.SVG && rasterEmbed != null && !rasterEmbed.equals(svgEmbed)) {
+            if (mediaType == ImageMediaType.SVG && svgEmbed != null && rasterEmbed != null && !rasterEmbed.equals(svgEmbed)) {
                 String fallbackPath = resources.relationships.get(rasterEmbed);
                 ZipReader.Entry fallbackEntry = fallbackPath != null ? resources.zip.entry(fallbackPath) : null;
                 ImageMediaType fallbackType = fallbackPath != null ? mediaTypeOf(fallbackPath) : null;
                 if (fallbackEntry != null && (fallbackType == ImageMediaType.PNG || fallbackType == ImageMediaType.JPEG)) {
                     try {
                         byte[] fallbackBytes = resources.media.read(fallbackEntry, ResourceLimits.DEFAULT.maxImageBytes());
-                        if (fallbackBytes.length > 0) {
-                            fallback = new ImageBlock(fallbackBytes, fallbackType);
+                        ImageReading.Picture raster = fallbackBytes.length > 0
+                                ? ImageReading.forReading(fallbackBytes, fallbackType, "DOCX", fallbackPath, message -> warn(warnings, message), resources.media) : null;
+                        if (raster != null && raster.type() != ImageMediaType.SVG) {
+                            fallback = new ImageBlock(raster.data(), raster.type());
                         }
                     } catch (DocumentValidationException exception) {
                         warn(warnings, "DOCX: an SVG raster fallback exceeds the size limit and is not mapped.");
@@ -2101,7 +2388,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         /** The wrap mode of an anchored drawing; {@link ImageWrap#NONE} for an inline one. */
         private ImageWrap readWrap(XElement anchor) {
             ImageWrap wrap = ImageWrap.NONE;
-            if (anchor != null) {
+            if (anchor != null && !inGroup) {
                 XElement square = anchor.element(WP.name("wrapSquare"));
                 if (square != null) {
                     wrap = ImageWrap.SQUARE;
@@ -2148,7 +2435,9 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                 case "rect" -> ShapeKind.RECTANGLE;
                 case "roundRect" -> ShapeKind.ROUND_RECTANGLE;
                 case "ellipse" -> ShapeKind.ELLIPSE;
-                case "line", "straightConnector1" -> ShapeKind.LINE;
+                // A line of the model falls to the right; flipped in one direction it rises.
+                case "line", "straightConnector1" -> flipped(spPr, "flipH") != flipped(spPr, "flipV")
+                        && width != null && width.points() > 0 && height != null && height.points() > 0 ? ShapeKind.FREEFORM : ShapeKind.LINE;
                 default -> null;
             };
             if (kind == null || width == null || height == null) {
@@ -2156,28 +2445,12 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                 return;
             }
 
-            List<Block> blocks = null;
-            if (content != null) {
-                BlockCollector collector = new BlockCollector();
-                for (XElement child : content.elements()) {
-                    parseBodyElement(child, collector, new HashMap<>(), resources, warnings);
-                }
-
-                List<Block> all = collector.toList();
-                blocks = new ArrayList<>();
-                for (Block block : all) {
-                    if (block instanceof Paragraph || block instanceof Heading) {
-                        blocks.add(block);
-                    }
-                }
-                if (blocks.size() != all.size()) {
-                    warn(warnings, "DOCX: a text box holds only paragraphs when read; other content in it is not mapped.");
-                }
-            }
+            List<Block> blocks = content == null ? null : readTextBoxContent(content);
 
             List<ShapePathStep> steps = null;
             if (kind == ShapeKind.FREEFORM) {
-                steps = readPath(custom, width, height);
+                steps = custom != null ? readPath(custom, width, height) : List.of(
+                        new ShapePathStep(ShapePathCommand.MOVE_TO, Length.ZERO, height), new ShapePathStep(ShapePathCommand.LINE_TO, width, Length.ZERO));
                 if (steps == null) {
                     warn(warnings, "DOCX: a custom shape path is not mapped when reading.");
                     return;
@@ -2211,6 +2484,12 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             Long rot = integerLong(attr(a(spPr, "xfrm"), "rot"));
             double rotation = rot != null ? rot / 60000.0 : 0;
             FloatPlacement placement = imagePlacement(anchor);
+            if (blocks != null && fill.color() == null && outline.color() == null && rotation == 0 && placement.offsetX() != null
+                    && "none".equals(attr(wsp.element(WPS.name("bodyPr")), "wrap"))) {
+                Fitted fitted = fitUnwrapped(blocks, width, placement.offsetX().points(), placement);
+                width = fitted.width();
+                placement = fitted.placement();
+            }
             XElement docPr = firstOf(drawing, WP.name("docPr"));
             try {
                 images.add(new DrawingShape(kind, width, height, blocks, steps)
@@ -2230,6 +2509,436 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             } catch (IllegalArgumentException exception) {
                 warn(warnings, "DOCX: a shape with an invalid size or path is not mapped when reading.");
             }
+        }
+
+        private static boolean flipped(XElement spPr, String name) {
+            String value = attr(a(spPr, "xfrm"), name);
+            return "1".equals(value) || "true".equals(value);
+        }
+
+        /** The place of a group's coordinates in points, seen from the top left corner of the outermost group. */
+        private record GroupScale(double x, double y, double scaleX, double scaleY) {
+            double left(double value) {
+                return x + (value * scaleX);
+            }
+
+            double top(double value) {
+                return y + (value * scaleY);
+            }
+
+            /** The scale inside a group at this place whose own coordinates start at (x, y) and span (spanX, spanY). */
+            static GroupScale inside(double left, double top, double width, double height, double x, double y, double spanX, double spanY) {
+                double scaleX = spanX > 0 ? width / spanX : 1;
+                double scaleY = spanY > 0 ? height / spanY : 1;
+                return new GroupScale(left - (x * scaleX), top - (y * scaleY), scaleX, scaleY);
+            }
+        }
+
+        /**
+         * Reads a group ({@code wpg:wgp}) or canvas ({@code wpc:wpc}) as a {@link PositionedArea} that stands in the text
+         * flow or floats as the group does.
+         */
+        private void readGroup(XElement drawing, XElement group) throws IOException {
+            XElement extent = firstOf(drawing, WP.name("extent"));
+            Length width = readEmu(attr(extent, "cx"));
+            Length height = readEmu(attr(extent, "cy"));
+            if (width == null || width.points() <= 0 || height == null || height.points() <= 0) {
+                warn(warnings, "DOCX: a shape group without a size is not mapped when reading.");
+                return;
+            }
+
+            XElement anchor = drawing.element(WP.name("anchor"));
+            String altText = attr(firstOf(drawing, WP.name("docPr")), "descr");
+            ImageWrap wrap = readWrap(anchor);
+            FloatPlacement placement = imagePlacement(anchor);
+            int first = images.size();
+            inGroup = true;
+            readGroupMembers(group, GroupScale.inside(0, 0, width.points(), height.points(), 0, 0, width.points() * 12700, height.points() * 12700),
+                    width, height, 0);
+            inGroup = false;
+            finishGroup(first, width, height, wrap, placement, altText);
+        }
+
+        private void readGroupMembers(XElement parent, GroupScale outer, Length width, Length height, int depth) throws IOException {
+            GroupScale scale = outer;
+            XElement xfrm = a(parent.element(WPG.name("grpSpPr")), "xfrm");
+            if (xfrm != null) {
+                XElement off = a(xfrm, "off");
+                XElement ext = a(xfrm, "ext");
+                XElement chOff = a(xfrm, "chOff") != null ? a(xfrm, "chOff") : off;
+                XElement chExt = a(xfrm, "chExt") != null ? a(xfrm, "chExt") : ext;
+                // The outermost group fills the drawing, whatever its own offset says.
+                scale = depth == 0
+                        ? GroupScale.inside(0, 0, width.points(), height.points(), number(chOff, "x"), number(chOff, "y"), number(chExt, "cx"), number(chExt, "cy"))
+                        : GroupScale.inside(outer.left(number(off, "x")), outer.top(number(off, "y")), number(ext, "cx") * outer.scaleX(),
+                                number(ext, "cy") * outer.scaleY(), number(chOff, "x"), number(chOff, "y"), number(chExt, "cx"), number(chExt, "cy"));
+                String rotation = attr(xfrm, "rot");
+                if (rotation != null && !rotation.equals("0") || flipped(parent.element(WPG.name("grpSpPr")), "flipH") || flipped(parent.element(WPG.name("grpSpPr")), "flipV")) {
+                    warn(warnings, "DOCX: the rotation or flip of a shape group is not mapped when reading.");
+                }
+            }
+
+            for (XElement member : parent.elements()) {
+                String name = member.name().localName();
+                if (member.name().equals(WPG.name("grpSp")) || member.name().equals(WPG.name("wgp"))) {
+                    if (depth < MAX_GROUP_DEPTH) {
+                        readGroupMembers(member, scale, width, height, depth + 1);
+                    } else {
+                        warn(warnings, "DOCX: shape groups nested too deep are not mapped when reading.");
+                    }
+                } else if (member.name().equals(WPS.name("wsp")) || name.equals("pic")) {
+                    readGroupMember(member, scale);
+                } else if (name.equals("graphicFrame") || name.equals("contentPart")) {
+                    warn(warnings, "DOCX: a chart, ink or other object in a shape group is not mapped when reading.");
+                }
+            }
+        }
+
+        /** The member as a floating drawing of its own, read like any other. */
+        private void readGroupMember(XElement member, GroupScale scale) throws IOException {
+            XElement spPr = null;
+            for (XElement element : member.elements()) {
+                if (element.name().localName().equals("spPr")) {
+                    spPr = element;
+                    break;
+                }
+            }
+            XElement xfrm = a(spPr, "xfrm");
+            XElement off = a(xfrm, "off");
+            XElement ext = a(xfrm, "ext");
+            readDrawing(new XElement(w("drawing"), new XElement(WP.name("anchor"),
+                    groupPosition("positionH", scale.left(number(off, "x"))),
+                    groupPosition("positionV", scale.top(number(off, "y"))),
+                    new XElement(WP.name("extent"),
+                            new XAttribute(XName.of("cx"), toEmu(number(ext, "cx") * scale.scaleX())),
+                            new XAttribute(XName.of("cy"), toEmu(number(ext, "cy") * scale.scaleY()))),
+                    new XElement(A.name("graphic"), new XElement(A.name("graphicData"),
+                            new XAttribute(XName.of("uri"), member.name().namespaceName()), member)))));
+        }
+
+        private static XElement groupPosition(String name, double points) {
+            return new XElement(WP.name(name), new XElement(WP.name("posOffset"), toEmu(Math.max(0, points))));
+        }
+
+        private static double number(XElement element, String name) {
+            Long value = integerLong(attr(element, name));
+            return value != null ? value : 0;
+        }
+
+        private static long toEmu(double points) {
+            return (long) Math.clamp(NetMath.round(points * 12700), -1e12, 1e12);
+        }
+
+        /** Whether the drawing being read is the member of a group: its offsets count from the group, and it has no wrapping. */
+        private boolean inGroup;
+
+        /**
+         * Makes the shapes read for a group, from {@code first} on, one {@link PositionedArea}, in which a picture is the
+         * content of a text box.
+         */
+        private void finishGroup(int first, Length width, Length height, ImageWrap wrap, FloatPlacement placement, String altText) {
+            List<DrawingShape> items = new ArrayList<>();
+            List<Block> read = images.subList(first, images.size());
+            for (Block block : read) {
+                if (block instanceof ImageBlock image) {
+                    items.add(new DrawingShape(ShapeKind.TEXT_BOX, image.width() != null ? image.width() : width, image.height() != null ? image.height() : height,
+                            List.of(new Paragraph(List.of(new InlineImage(image)))), null)
+                            .withOffsetX(image.offsetX())
+                            .withOffsetY(image.offsetY()));
+                } else if (block instanceof DrawingShape shape) {
+                    items.add(shape);
+                }
+            }
+            read.clear();
+            if (items.isEmpty()) {
+                return;
+            }
+
+            if (items.size() > PositionedArea.MAX_ITEMS) {
+                warn(warnings, "DOCX: only the first " + PositionedArea.MAX_ITEMS + " shapes of a shape group are mapped when reading.");
+                items = items.subList(0, PositionedArea.MAX_ITEMS);
+            }
+
+            images.add(new PositionedArea(width, height, items)
+                    .withAltText(altText)
+                    .withWrap(wrap)
+                    .withOffsetX(placement.offsetX())
+                    .withOffsetY(placement.offsetY())
+                    .withHorizontalRelativeTo(placement.horizontalRelativeTo())
+                    .withVerticalRelativeTo(placement.verticalRelativeTo())
+                    .withHorizontalAlignment(placement.horizontalAlignment())
+                    .withVerticalAlignment(placement.verticalAlignment()));
+        }
+
+        private record Fitted(Length width, FloatPlacement placement) {}
+
+        /**
+         * Word does not break the lines of a text box with {@code wrap="none"}; they run over its edge. The model breaks and
+         * clips them, so an invisible box is made wide enough for its longest paragraph, to the side its alignment leaves.
+         */
+        // shortcut: the width is estimated (0.75 em a character, a full em for East Asian text); measure it when a wide font loses text.
+        private Fitted fitUnwrapped(List<Block> blocks, Length width, double left, FloatPlacement placement) {
+            double needed = 0;
+            TextAlignment alignment = TextAlignment.LEFT;
+            for (Block block : blocks) {
+                if (!(block instanceof Paragraph paragraph)) {
+                    continue;
+                }
+                double text = 0;
+                for (Inline inline : paragraph.inlines()) {
+                    if (inline instanceof TextRun run) {
+                        Length size = run.fontSize() != null ? run.fontSize()
+                                : paragraph.style().fontSize() != null ? paragraph.style().fontSize() : resources.defaultFontSize;
+                        text += size.points() * run.text().chars().mapToDouble(character -> character >= 0x1100 ? 1 : 0.75).sum();
+                    }
+                }
+                if (text > needed) {
+                    needed = text;
+                    alignment = paragraph.style().alignment() != null ? paragraph.style().alignment() : TextAlignment.LEFT;
+                }
+            }
+
+            double extra = Math.min(needed, 2000) - width.points();
+            if (extra <= 0) {
+                return new Fitted(width, placement);
+            }
+
+            double shift = alignment == TextAlignment.CENTER ? extra / 2 : alignment == TextAlignment.RIGHT ? extra : 0;
+            // A member of a group cannot start left of it.
+            shift = inGroup ? Math.min(shift, Math.max(0, left)) : shift;
+            double grown = alignment == TextAlignment.CENTER ? 2 * shift : alignment == TextAlignment.RIGHT ? shift : extra;
+            return new Fitted(Length.fromPoints(width.points() + grown), new FloatPlacement(placement.horizontalRelativeTo(), placement.verticalRelativeTo(),
+                    placement.horizontalAlignment(), placement.verticalAlignment(), Length.fromPoints(left - shift), placement.offsetY()));
+        }
+
+        private List<Block> readTextBoxContent(XElement content) throws IOException {
+            BlockCollector collector = new BlockCollector();
+            for (XElement child : content.elements()) {
+                parseBodyElement(child, collector, new HashMap<>(), resources, warnings);
+            }
+
+            TextBoxContent.Flat flat = TextBoxContent.flatten(collector.toList());
+            if (flat.simplified()) {
+                warn(warnings, "DOCX: a text box holds only paragraphs when read; lists, tables and boxes in it give their paragraphs, other content is not mapped.");
+            }
+            return flat.blocks();
+        }
+
+        private static XElement vmlText(XElement shape) {
+            return child(shape.element(VML.name("textbox")), "txbxContent");
+        }
+
+        /**
+         * Reads a text box as Word 2007 and older write it (VML: a shape in {@code w:pict} with {@code v:textbox}): its size,
+         * position, wrapping, fill and outline, and the text boxes of a group. False for any other picture.
+         */
+        private boolean readVmlTextBox(XElement pict) throws IOException {
+            XElement group = pict.element(VML.name("group"));
+            if (group != null) {
+                return readVmlGroup(pict, group);
+            }
+
+            List<XElement> shapes = pict.elements().stream().filter(element -> vmlText(element) != null).toList();
+            if (shapes.size() != 1) {
+                return false;
+            }
+
+            XElement shape = shapes.get(0);
+            Map<String, String> style = vmlStyle(shape);
+            Double width = vmlLength(style.get("width"));
+            Double height = vmlLength(style.get("height"));
+            if (width == null || width <= 0 || height == null || height <= 0) {
+                return false;
+            }
+
+            FloatPlacement placement = vmlPlacement(pict, shape, style);
+            ShapeColor fill = vmlOff(attr(shape, "filled")) ? new ShapeColor(null, true) : vmlColor(attr(shape, "fillcolor"), "white");
+            ShapeColor outline = vmlOff(attr(shape, "stroked")) ? new ShapeColor(null, true) : vmlColor(attr(shape, "strokecolor"), "black");
+            if (!fill.ok() || !outline.ok()) {
+                warn(warnings, "DOCX: a shape color that is not a plain RGB value is not mapped when reading.");
+            }
+
+            try {
+                List<Block> blocks = readTextBoxContent(vmlText(shape));
+                Double weight = vmlLength(attr(shape, "strokeweight"));
+                images.add(new DrawingShape(ShapeKind.TEXT_BOX, Length.fromPoints(width), Length.fromPoints(height), blocks, null)
+                        .withFill(fill.color())
+                        .withOutline(outline.color())
+                        .withOutlineWidth(Length.fromPoints(weight != null && weight > 0 ? weight : 0.75))
+                        .withWrap(inGroup ? ImageWrap.NONE : vmlWrap(shape, style))
+                        .withOffsetX(placement.offsetX())
+                        .withOffsetY(placement.offsetY())
+                        .withHorizontalRelativeTo(placement.horizontalRelativeTo())
+                        .withVerticalRelativeTo(placement.verticalRelativeTo())
+                        .withHorizontalAlignment(placement.horizontalAlignment())
+                        .withVerticalAlignment(placement.verticalAlignment())
+                        .withAltText(attr(shape, "alt")));
+                return true;
+            } catch (IllegalArgumentException exception) {
+                return false;
+            }
+        }
+
+        private static boolean vmlOff(String value) {
+            return "f".equals(value) || "false".equals(value) || "0".equals(value);
+        }
+
+        private static ImageWrap vmlWrap(XElement shape, Map<String, String> style) {
+            if (!"absolute".equals(style.get("position"))) {
+                return ImageWrap.NONE;
+            }
+            String type = attr(shape.element(VML_WORD.name("wrap")), "type");
+            return switch (type != null ? type : "") {
+                case "square" -> ImageWrap.SQUARE;
+                case "topAndBottom" -> ImageWrap.TOP_AND_BOTTOM;
+                case "tight", "through" -> ImageWrap.THROUGH;
+                default -> style.getOrDefault("z-index", "").startsWith("-") ? ImageWrap.BEHIND : ImageWrap.IN_FRONT;
+            };
+        }
+
+        private static FloatPlacement vmlPlacement(XElement pict, XElement shape, Map<String, String> style) {
+            boolean floating = "absolute".equals(style.get("position"));
+
+            // Word places a box in a table cell against the cell, whatever its position names, unless that is switched off.
+            boolean inCell = pict.ancestors().stream().anyMatch(ancestor -> ancestor.name().equals(w("tc")))
+                    && !vmlOff(shape.attributeValue(XName.of("urn:schemas-microsoft-com:office:office", "allowincell")));
+            Double x = floating ? vmlLength(style.get("margin-left")) : null;
+            Double y = floating ? vmlLength(style.get("margin-top")) : null;
+            return new FloatPlacement(
+                    switch (inCell ? "" : style.getOrDefault("mso-position-horizontal-relative", "")) {
+                        case "page" -> HorizontalAnchor.PAGE;
+                        case "margin" -> HorizontalAnchor.MARGIN;
+                        case "char" -> HorizontalAnchor.CHARACTER;
+                        default -> HorizontalAnchor.COLUMN;
+                    },
+                    switch (inCell ? "" : style.getOrDefault("mso-position-vertical-relative", "")) {
+                        case "page" -> VerticalAnchor.PAGE;
+                        case "margin" -> VerticalAnchor.MARGIN;
+                        case "line" -> VerticalAnchor.LINE;
+                        default -> VerticalAnchor.PARAGRAPH;
+                    },
+                    switch (floating ? style.getOrDefault("mso-position-horizontal", "") : "") {
+                        case "left" -> HorizontalFloatAlignment.LEFT;
+                        case "center" -> HorizontalFloatAlignment.CENTER;
+                        case "right" -> HorizontalFloatAlignment.RIGHT;
+                        default -> null;
+                    },
+                    switch (floating ? style.getOrDefault("mso-position-vertical", "") : "") {
+                        case "top" -> VerticalFloatAlignment.TOP;
+                        case "center" -> VerticalFloatAlignment.CENTER;
+                        case "bottom" -> VerticalFloatAlignment.BOTTOM;
+                        default -> null;
+                    },
+                    x != null ? Length.fromPoints(x) : null,
+                    y != null ? Length.fromPoints(y) : null);
+        }
+
+        private static Map<String, String> vmlStyle(XElement shape) {
+            Map<String, String> style = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            String value = attr(shape, "style");
+            for (String declaration : (value != null ? value : "").split(";")) {
+                int colon = declaration.indexOf(':');
+                if (colon > 0) {
+                    style.put(NetText.trim(declaration.substring(0, colon)), NetText.trim(declaration.substring(colon + 1)));
+                }
+            }
+            return style;
+        }
+
+        /** Reads the text boxes of a VML group, placed as {@link #readGroup} does; other members are reported. False without any. */
+        private boolean readVmlGroup(XElement pict, XElement group) throws IOException {
+            Map<String, String> style = vmlStyle(group);
+            Double width = vmlLength(style.get("width"));
+            Double height = vmlLength(style.get("height"));
+            if (width == null || width <= 0 || height == null || height <= 0) {
+                return false;
+            }
+
+            int first = images.size();
+            inGroup = true;
+            readVmlMembers(group, vmlScale(group, 0, 0, width, height), 0);
+            inGroup = false;
+            if (images.size() == first) {
+                return false;
+            }
+
+            finishGroup(first, Length.fromPoints(width), Length.fromPoints(height), vmlWrap(group, style), vmlPlacement(pict, group, style), attr(group, "alt"));
+            return true;
+        }
+
+        private static GroupScale vmlScale(XElement element, double left, double top, double width, double height) {
+            double[] origin = vmlPair(attr(element, "coordorigin"), 0);
+            double[] span = vmlPair(attr(element, "coordsize"), 1000);
+            return GroupScale.inside(left, top, width, height, origin[0], origin[1], span[0], span[1]);
+        }
+
+        private static double[] vmlPair(String value, double missing) {
+            String[] parts = (value != null ? value : "").split(",", -1);
+            return new double[] { vmlNumber(parts[0], missing), vmlNumber(parts.length > 1 ? parts[1] : null, missing) };
+        }
+
+        private static double vmlNumber(String value, double missing) {
+            Double number = NetFormat.tryParseDouble(value);
+            return number != null && Math.abs(number) < 1e9 ? number : missing;
+        }
+
+        private void readVmlMembers(XElement parent, GroupScale scale, int depth) throws IOException {
+            for (XElement member : parent.elements()) {
+                if (!member.name().namespace().equals(VML) || member.name().localName().equals("shapetype")) {
+                    continue;
+                }
+
+                Map<String, String> place = vmlStyle(member);
+                double left = scale.left(vmlNumber(place.get("left"), 0));
+                double top = scale.top(vmlNumber(place.get("top"), 0));
+                double width = vmlNumber(place.get("width"), 0) * scale.scaleX();
+                double height = vmlNumber(place.get("height"), 0) * scale.scaleY();
+                if (member.name().localName().equals("group") && depth < MAX_GROUP_DEPTH) {
+                    readVmlMembers(member, vmlScale(member, left, top, width, height), depth + 1);
+                    continue;
+                }
+
+                XElement single = new XElement(member);
+                single.setAttributeValue(XName.of("style"), "position:absolute;margin-left:" + NetFormat.fixed(Math.max(0, left), 3)
+                        + "pt;margin-top:" + NetFormat.fixed(Math.max(0, top), 3) + "pt;width:" + NetFormat.fixed(width, 3) + "pt;height:" + NetFormat.fixed(height, 3) + "pt");
+                if (member.element(VML.name("textbox")) == null || !readVmlTextBox(new XElement(w("pict"), single))) {
+                    warn(warnings, "DOCX: a shape without text in a VML group is not mapped when reading.");
+                }
+            }
+        }
+
+        /** A VML length in points; a number without a unit counts pixels. */
+        private static Double vmlLength(String value) {
+            if (value == null || value.isEmpty()) {
+                return null;
+            }
+
+            double factor = switch (value.length() < 2 ? "" : value.substring(value.length() - 2).toLowerCase(Locale.ROOT)) {
+                case "pt" -> 1;
+                case "in" -> 72;
+                case "cm" -> 72 / 2.54;
+                case "mm" -> 72 / 25.4;
+                case "pc" -> 12;
+                case "px" -> 0.75;
+                default -> 0;
+            };
+            Double number = NetFormat.tryParseDouble(factor == 0 ? value : value.substring(0, value.length() - 2));
+            return number != null && Math.abs(number) < 1e6 ? (Double) (number * (factor == 0 ? 0.75 : factor)) : null;
+        }
+
+        /** A VML color ("#9bbb59 [3206]", "white [3212]"): the value before the theme index; not ok for another name. */
+        private static ShapeColor vmlColor(String value, String missing) {
+            String name = (value != null ? value : missing).split(" ", -1)[0].toLowerCase(Locale.ROOT);
+            if (name.equals("white") || name.equals("window")) {
+                return new ShapeColor(Color.fromHex("FFFFFF"), true);
+            }
+            if (name.equals("black") || name.equals("windowtext")) {
+                return new ShapeColor(Color.fromHex("000000"), true);
+            }
+            if (name.matches("#[0-9a-f]{3}")) {
+                return new ShapeColor(Color.fromHex(name.replaceAll("[0-9a-f]", "$0$0")), true);
+            }
+            return name.matches("#[0-9a-f]{6}") ? new ShapeColor(Color.fromHex(name), true) : new ShapeColor(null, false);
         }
 
         private static Length readEmu(String value) {
@@ -2622,7 +3331,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             }
 
             TabStopAlignment alignment = value == null ? TabStopAlignment.LEFT : switch (value) {
-                case "right" -> TabStopAlignment.RIGHT;
+                case "right", "end" -> TabStopAlignment.RIGHT;
                 case "center" -> TabStopAlignment.CENTER;
                 case "decimal" -> TabStopAlignment.DECIMAL;
                 default -> TabStopAlignment.LEFT;
@@ -2716,18 +3425,19 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         if (jc != null) {
             style = style.withAlignment(switch (jc.value()) {
                 case "center" -> TextAlignment.CENTER;
-                case "right" -> TextAlignment.RIGHT;
+                case "right", "end" -> TextAlignment.RIGHT;
                 case "both" -> TextAlignment.JUSTIFY;
                 default -> TextAlignment.LEFT;
             });
         }
 
-        // The paragraph mark: only its font and size are modelled (they set the height of an empty paragraph).
+        // The paragraph mark: its font and size (they set the height of an empty paragraph) and its weight (a list's number
+        // has it) are modelled.
         XElement markProperties = pPr.element(w("rPr"));
         if (markProperties != null) {
             TextRun mark = readTextRun("", markProperties);
-            if (mark.fontFamily() != null || mark.fontSize() != null) {
-                style = style.withMarkFontFamily(mark.fontFamily()).withMarkFontSize(mark.fontSize());
+            if (mark.fontFamily() != null || mark.fontSize() != null || mark.bold() != null) {
+                style = style.withMarkFontFamily(mark.fontFamily()).withMarkFontSize(mark.fontSize()).withMarkBold(mark.bold());
             }
         }
 
@@ -2778,6 +3488,21 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             }
         }
         return style;
+    }
+
+    private record Indent(Double left, Double firstLine) {}
+
+    /**
+     * The left indent and the first-line indent (negative: hanging) a {@code w:ind} sets, in points; null for one it does
+     * not set. A hanging indent wins over a first-line one (ISO/IEC 29500-1, 17.3.1.12).
+     */
+    private static Indent indentOf(XElement ind) {
+        if (ind == null) {
+            return new Indent(null, null);
+        }
+        String left = wattr(ind, "left");
+        Double hanging = tryPoints(wattr(ind, "hanging"));
+        return new Indent(tryPoints(left != null ? left : wattr(ind, "start")), hanging != null ? (Double) (-hanging) : tryPoints(wattr(ind, "firstLine")));
     }
 
     /** Twips (1/20 pt) to points; null on an invalid value. */
@@ -2902,7 +3627,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
      * Reads a table (AJ01): the style, the borders, the cell padding, the width in percent, the column widths, the row
      * heights and the cell properties (spans, background, vertical alignment and borders).
      */
-    private static TableBlock readTable(XElement tbl, Map<String, NumberingDefinition> numbering, DocxResources resources, List<ReadWarning> warnings)
+    private static TableBlock readTable(XElement tbl, Map<String, NumberingDefinition> numbering, DocxResources resources, WarningList warnings)
             throws IOException {
         XElement tblPr = tbl.element(w("tblPr"));
         String styleId = wval(tblPr, "tblStyle");
@@ -2941,11 +3666,11 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             }
         }
 
-        List<XElement> rowElements = tbl.elements(w("tr"));
+        List<XElement> rowElements = tableChildren(tbl, w("tr"));
         // Every cell width "auto" outside a fixed layout: Word sizes the columns by their content, the grid is an estimate.
         List<XElement> cellWidths = new ArrayList<>();
         for (XElement tr : rowElements) {
-            for (XElement tc : tr.elements(w("tc"))) {
+            for (XElement tc : tableChildren(tr, w("tc"))) {
                 cellWidths.add(child(child(tc, "tcPr"), "tcW"));
             }
         }
@@ -2966,14 +3691,17 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         }
 
         List<TableRow> rows = new ArrayList<>();
+        Map<Integer, Integer> covered = new HashMap<>(); // grid column of a merged cell: the first row below it
         for (int rowIndex = 0; rowIndex < rowElements.size(); rowIndex++) {
             List<TableCell> cells = new ArrayList<>();
             for (ParsedCell parsed : parsedRows.get(rowIndex)) {
-                if (parsed.verticalMerge() == VerticalMerge.CONTINUE) {
+                if (parsed.verticalMerge() == VerticalMerge.CONTINUE && covered.getOrDefault(parsed.gridStart(), 0) > rowIndex) {
                     continue; // the cell is covered by the row span of the cell above
                 }
 
-                int rowSpan = parsed.verticalMerge() == VerticalMerge.RESTART ? countRowSpan(parsedRows, rowIndex, parsed.gridStart()) : 1;
+                // A continuation without a cell above to continue starts the merge itself, as in Word.
+                int rowSpan = parsed.verticalMerge() == VerticalMerge.NONE ? 1 : countRowSpan(parsedRows, rowIndex, parsed.gridStart());
+                covered.put(parsed.gridStart(), rowIndex + Math.min(rowSpan, TableCell.MAX_SPAN));
                 cells.add(withOwnPadding(parsed.cell(), parsed.horizontal(), parsed.vertical(), tableHorizontal, tableVertical)
                         .withRowSpan(Math.min(rowSpan, TableCell.MAX_SPAN)));
             }
@@ -2986,6 +3714,21 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                     .withHeight(height.height())
                     .withHeightRule(height.rule())
                     .withKeepTogether(cantSplit != null && isOn(cantSplit)));
+        }
+
+        // The writers take a width for every column: grid columns no cell reaches are left out, and columns missing in the grid
+        // get the average width (a partial set wider than the page could not be laid out).
+        int columns = columnWidths != null && !columnWidths.isEmpty() ? TableLayout.logicalColumns(new TableBlock(rows)) : 0;
+        if (columnWidths != null && !columnWidths.isEmpty() && columnWidths.size() != columns) {
+            double sum = 0;
+            for (Length each : columnWidths) {
+                sum += each.points();
+            }
+            Length average = Length.fromPoints(sum / columnWidths.size());
+            columnWidths = new ArrayList<>(columnWidths.subList(0, Math.min(columns, columnWidths.size())));
+            while (columnWidths.size() < columns) {
+                columnWidths.add(average);
+            }
         }
 
         boolean hasWidths = columnWidths != null && !columnWidths.isEmpty();
@@ -3010,7 +3753,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
     private static List<Double> readColumnPercents(XElement firstRow, int columns) {
         List<Double> percents = new ArrayList<>();
         if (firstRow != null) {
-            for (XElement tc : firstRow.elements(w("tc"))) {
+            for (XElement tc : tableChildren(firstRow, w("tc"))) {
                 XElement tcPr = tc.element(w("tcPr"));
                 XElement width = child(tcPr, "tcW");
                 Double fiftieths = width != null ? NetFormat.tryParseDouble(wattr(width, "w")) : null;
@@ -3080,14 +3823,32 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         NONE, RESTART, CONTINUE,
     }
 
+    /** The rows of a table or the cells of a row, also those inside content controls and custom XML. */
+    private static List<XElement> tableChildren(XElement parent, XName name) {
+        ReaderGuard.ensureStack();
+        List<XElement> result = new ArrayList<>();
+        for (XElement child : parent.elements()) {
+            if (child.name().equals(name)) {
+                result.add(child);
+            } else if (child.name().equals(w("sdt"))) {
+                for (XElement content : child.elements(w("sdtContent"))) {
+                    result.addAll(tableChildren(content, name));
+                }
+            } else if (child.name().equals(w("customXml"))) {
+                result.addAll(tableChildren(child, name));
+            }
+        }
+        return result;
+    }
+
     /** A cell of a table with its position in the grid and its own margins. */
     private record ParsedCell(TableCell cell, int gridStart, VerticalMerge verticalMerge, Length horizontal, Length vertical) {}
 
-    private static List<ParsedCell> readTableCells(XElement tr, Map<String, NumberingDefinition> numbering, DocxResources resources, List<ReadWarning> warnings)
+    private static List<ParsedCell> readTableCells(XElement tr, Map<String, NumberingDefinition> numbering, DocxResources resources, WarningList warnings)
             throws IOException {
         List<ParsedCell> cells = new ArrayList<>();
         int column = 0;
-        for (XElement tc : tr.elements(w("tc"))) {
+        for (XElement tc : tableChildren(tr, w("tc"))) {
             BlockCollector cellBlocks = new BlockCollector();
             for (XElement cellChild : tc.elements()) {
                 if (isClosingParagraph(cellChild)) {
@@ -3181,7 +3942,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
 
     private record ListKindLevel(NumberingDefinition definition, int level) {}
 
-    private static ListKindLevel readListKind(XElement numPr, Map<String, NumberingDefinition> numbering, List<ReadWarning> warnings) {
+    private static ListKindLevel readListKind(XElement numPr, Map<String, NumberingDefinition> numbering, WarningList warnings) {
         String numId = wval(numPr, "numId");
 
         // numId 0 removes the numbering (e.g. inherited from the paragraph style).
@@ -3217,10 +3978,23 @@ public final class DocxDocumentReader implements DocumentFormatReader {
 
         // abstractNumId → levels. Every level has its own format, start value and number formatting (AJ04).
         Map<String, List<NumberingLevel>> levelsByAbstractId = new HashMap<>();
+
+        // A definition that only names a numbering style (w:numStyleLink, as a list of a "list style" is written) has the
+        // levels of the definition that defines that style (w:styleLink).
+        Map<String, XElement> styleDefinitions = new HashMap<>();
         for (XElement entry : numbering.elements(w("abstractNum"))) {
+            String styleName = wval(entry, "styleLink");
+            if (styleName != null && !styleName.isEmpty() && entry.element(w("lvl")) != null) {
+                styleDefinitions.putIfAbsent(styleName, entry);
+            }
+        }
+
+        for (XElement entry : numbering.elements(w("abstractNum"))) {
+            XElement source = entry.element(w("lvl")) == null ? styleDefinitions.getOrDefault(wval(entry, "numStyleLink"), entry) : entry;
+
             // Word uses nine levels; a malformed definition with more keeps the first nine.
             List<NumberingLevel> levels = new ArrayList<>();
-            for (XElement lvl : entry.elements(w("lvl"))) {
+            for (XElement lvl : source.elements(w("lvl"))) {
                 if (levels.size() == NumberingDefinition.MAX_LEVELS) {
                     break;
                 }
@@ -3291,12 +4065,37 @@ public final class DocxDocumentReader implements DocumentFormatReader {
 
         // AJ04: the color and the weight of the number (the run properties of the level).
         XElement levelProperties = level.element(w("rPr"));
-        String suffix = wval(level, "suff");
+        Integer ilvl = NetFormat.tryParseInt(wattr(level, "ilvl"));
+        int index = ilvl != null ? Math.clamp(ilvl, 0, NumberingDefinition.MAX_LEVELS - 1) : 0;
+        String text = wval(level, "lvlText");
+        XElement fonts = child(levelProperties, "rFonts");
+        String font = wattr(fonts, "ascii") != null ? wattr(fonts, "ascii") : wattr(fonts, "hAnsi");
+        Indent indent = indentOf(child(level.element(w("pPr")), "ind"));
+        XElement legal = level.element(w("isLgl"));
+
+        // Word 6's numbering (w:legacy, kept by documents made from old ones): with a legacyIndent the text starts at the
+        // paragraph's indent as after a tab; without one it follows the number after legacySpace, with no tab, as Word lays
+        // it out (though its ListLevel.TrailingCharacter reports a tab). Word takes the indents from the paragraph and its
+        // style, not from legacyIndent.
+        String suff = wval(level, "suff");
+        ListSuffix suffix = "space".equals(suff) ? ListSuffix.SPACE : "nothing".equals(suff) ? ListSuffix.NOTHING : ListSuffix.TAB;
+        XElement legacy = level.element(w("legacy"));
+        if (legacy != null && wattr(legacy, "legacy") != null && isOnValue(wattr(legacy, "legacy"))) {
+            Double legacyIndent = tryPoints(wattr(legacy, "legacyIndent"));
+            Double legacySpace = tryPoints(wattr(legacy, "legacySpace"));
+            suffix = legacyIndent != null && legacyIndent > 0 ? ListSuffix.TAB : legacySpace != null && legacySpace > 0 ? ListSuffix.SPACE : ListSuffix.NOTHING;
+        }
+
         return new NumberingLevel()
+                .withLeftIndent(indent.left() != null ? Length.fromPoints(indent.left()) : null)
+                .withFirstLineIndent(indent.firstLine() != null ? Length.fromPoints(indent.firstLine()) : null)
+                // The marker's text: Word's lvlText is the model's pattern ("%1.%2", "Section %1.%2"); a bullet becomes Unicode.
+                .withLabel(isBullet ? ListNumbers.bulletOrNull(text, font, index) : ListNumbers.patternOrNull(text, index))
+                .withLegalNumbering(!isBullet && legal != null && isOn(legal))
                 .withKind(isBullet ? ListKind.BULLET : ListKind.NUMBER)
                 .withFormat(isBullet ? ListNumberFormat.DECIMAL : numberFormatOf(numberFormat))
                 .withStart(numberOf(level.element(w("start"))))
-                .withSuffix("space".equals(suffix) ? ListSuffix.SPACE : "nothing".equals(suffix) ? ListSuffix.NOTHING : ListSuffix.TAB)
+                .withSuffix(suffix)
                 .withNumberColor(parseHexColor(wval(levelProperties, "color")))
                 .withNumberBold(child(levelProperties, "b") != null && isOn(child(levelProperties, "b")));
     }
@@ -3342,6 +4141,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             case "lowerRoman" -> ListNumberFormat.LOWER_ROMAN;
             case "upperLetter" -> ListNumberFormat.UPPER_LETTER;
             case "lowerLetter" -> ListNumberFormat.LOWER_LETTER;
+            case "decimalZero" -> ListNumberFormat.DECIMAL_ZERO;
             default -> ListNumberFormat.DECIMAL;
         };
     }
@@ -3368,7 +4168,9 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         XElement titlePg = sectPr.element(w("titlePg"));
         boolean titlePage = titlePg != null && isOn(titlePg);
         return new SectionProps(
-                new PageSize(Length.fromPoints(width), Length.fromPoints(height)),
+                // Word states the page as it lies; the model turns the page size for landscape.
+                "landscape".equals(orient) ? new PageSize(Length.fromPoints(height), Length.fromPoints(width))
+                        : new PageSize(Length.fromPoints(width), Length.fromPoints(height)),
                 margin,
                 "landscape".equals(orient) ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT,
                 bandReference(sectPr, "headerReference", "default"),
@@ -3382,7 +4184,29 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                 readStartType(sectPr),
                 readPageBorders(sectPr),
                 bandDistance(pgMar, "header"),
-                bandDistance(pgMar, "footer"));
+                bandDistance(pgMar, "footer"),
+                // The first page number; null continues the numbering.
+                digitsInt(wattr(sectPr.element(w("pgNumType")), "start")),
+                pageNumberFormatOf(wattr(sectPr.element(w("pgNumType")), "fmt")));
+    }
+
+    /** A numbering definition whose levels state the default indents (36 pt a level, hanging 18 pt) as unset. */
+    private static NumberingDefinition withoutDefaultIndents(NumberingDefinition definition) {
+        List<NumberingLevel> levels = new ArrayList<>(definition.levels());
+        for (int index = 0; index < levels.size(); index++) {
+            NumberingLevel level = levels.get(index);
+            if (ListIndents.areDefault(level.leftIndent() != null ? level.leftIndent().points() : null,
+                    level.firstLineIndent() != null ? level.firstLineIndent().points() : null, index)) {
+                levels.set(index, level.withLeftIndent(null).withFirstLineIndent(null));
+            }
+        }
+        return levels.equals(definition.levels()) ? definition : new NumberingDefinition(definition.name(), levels);
+    }
+
+    /** How a section shows its page numbers ({@code w:pgNumType w:fmt}); null for Arabic numerals or a format the model lacks. */
+    private static ListNumberFormat pageNumberFormatOf(String value) {
+        ListNumberFormat format = numberFormatOf(value);
+        return format == ListNumberFormat.DECIMAL ? null : format;
     }
 
     /** The header or footer distance of {@code w:pgMar}; null for a missing value or Word's default 0.5 in. */
@@ -3495,5 +4319,6 @@ public final class DocxDocumentReader implements DocumentFormatReader {
 
     private record SectionProps(PageSize pageSize, PageMargins margins, PageOrientation orientation, String headerReference, String footerReference,
             String firstHeaderReference, String firstFooterReference, String evenHeaderReference, String evenFooterReference, Integer textColumns,
-            SectionStartType startType, PageBorders pageBorders, Length headerDistance, Length footerDistance) {}
+            SectionStartType startType, PageBorders pageBorders, Length headerDistance, Length footerDistance,
+            Integer pageNumberStart, ListNumberFormat pageNumberFormat) {}
 }
