@@ -204,7 +204,7 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   of them (the 887 and 1,500 of the copies also with embedded fonts) and 3,746 HTML files of the corpus: the same PDF (streams inflated) and the same
   warnings but for one `mailto:` link with several recipients (as in XPS), one file of random bytes read as UTF-8 and the
   wording of three XML errors
-- [ ] At the end: guide, feature matrix and `llms.txt` for the new formats and options
+- [x] Guide, feature matrix, README and `llms.txt` for the new formats and options (the matrix sections from .NET, identifiers converted)
 
 In Java: `ImageConversion.ForReading`/`Decode` → `internal.ImageReading`, `ReaderGuard.Warn` → `internal.WarningList.addOnce` (the
 readers create a `WarningList`), `TextBoxContent.Flatten(…, out simplified)` → record `Flat`.

@@ -847,11 +847,141 @@ ADR-0044: `DocumentValidator` in the module `reglet-validation`; the format is r
 - [x] Stage 3 (PDF, not encrypted): objects parse and end with endobj; /Length lands on endstream and the data decodes; page tree (/Type, /Parent, /Count, no repeats); page /MediaBox and /Resources (inherited ones count); content operators, BT/ET and q/Q balance, fonts and XObjects named in the resources; required font entries (widths, descriptor, composite and Type 3 fonts); annotation /Subtype and /Rect. LibreOffice 26.8's and Reglet's PDFs pass. Not checked: form XObjects' content, operand counts
 - [ ] PDF/A conformance stays with veraPDF
 
+## Markdown and plain text
+
+ADR-0053 in .NET, phase 1: `DocumentFormat.MARKDOWN` (`.md`, `.markdown`) and `DocumentFormat.TEXT` (`.txt`) in the module `reglet-markdown` (depends on `reglet-core` and `reglet-html`).
+
+- [x] Markdown reader: CommonMark 0.31.2 (651 of the 652 spec examples; HTML5-only character references stay as written), read through the HTML reader
+- [x] GFM extensions: tables, strikethrough, task list items (☐/☑), extended autolinks; footnotes stay text
+- [x] Mapping: thematic break → page break, block quote → indented paragraph, code block → monospaced paragraph, images from `data:` URIs only, ordered lists start at 1
+- [x] Markdown writer: headings, emphasis, strikethrough, code, links, lists (nested, task items), code blocks, block quotes (indented paragraphs), pipe tables, images as `data:` URIs, footnotes in GFM syntax, page breaks; escaping; reports for headers, footers, merged cells and content without Markdown form
+- [x] Plain text reader and writer: a line per paragraph, form feed as page break, list markers and tab-separated cells (with the text of lists, tables and boxes in them), text boxes, form fields and field results; BOM, UTF-8, Windows-1252
+- [x] MCP `create_document` reads full Markdown (replaces its subset) and writes `.md` and `.txt` too
+- [x] Limits and hostile input (cmark's pathological cases), damaged input, tests (`MarkdownTest`)
+- [ ] Not read: footnotes, front matter, the language of a code block, an ordered list's start number, images from files or URLs
+
+## Flat OPC
+
+ADR-0053 in .NET, phase 2: a DOCX package as one XML file (Word's "Word XML Document"). The comparisons with other programs were made with the .NET version, whose output this port matches ([PORTING.md](../PORTING.md)).
+
+- [x] `DocxFlatOpc.toDocx`/`fromDocx`: part by part, without the model; XML parts inline, others in Base64
+- [x] The DOCX reader reads Flat OPC by its content; `DocxWriteOptions.flatOpc`; `DocumentFormat.FLAT_OPC` (`.xml`)
+- [x] Limits (part names, part count, decoded size, no DTD, depth); not with encryption or a signature
+- [x] Tests (`FlatOpcTest`, `DocxFlatOpcTest`): every part back, validator, facade, round trip byte for byte, malformed and damaged files
+- [ ] Checked in Word (LibreOffice has no Flat OPC import)
+- [ ] `DocumentValidator` reads Flat OPC (today: convert with `DocxFlatOpc.toDocx` first)
+
+## BMP, GIF and TIFF
+
+ADR-0053 in .NET, phase 3: pictures in these formats are read as PNG. The comparisons with other programs were made with the .NET version, whose output this port matches ([PORTING.md](../PORTING.md)).
+
+- [x] `ImageConversion.toPng`/`canConvert` (`reglet-core`): BMP 1–32 bits with RLE and bit fields, GIF first frame with transparency, baseline TIFF first page (none, PackBits, LZW, Deflate, predictor, strips or tiles, grey, palette, RGB, CMYK, alpha)
+- [x] DOCX, ODT, HTML and Markdown readers convert such pictures
+- [x] Pixel limit before allocating; tests against Pillow, libtiff and sips (`ImageImportTest`, `ImageReadingTest`), damaged files
+- [ ] Not decoded: TIFF with JPEG or fax compression, separate planes, floating point; animation (first frame only)
+
+## EMF and WMF
+
+ADR-0053 in .NET, phase 6: metafiles are read as SVG and drawn in the PDF as vectors. The comparisons with other programs were made with the .NET version, whose output this port matches ([PORTING.md](../PORTING.md)).
+
+- [x] `ImageConversion.toSvg`/`isMetafile` (`reglet-core`): GDI records of EMF and WMF (placeable or not) with map modes, world transformations, pens, solid, hatched and pattern brushes (average colour), palettes, all line, curve and shape records, path brackets, clipping, text with fonts, alignment, escapement and cell widths, bitmaps (also AlphaBlend)
+- [x] DOCX and ODT pictures and embedded-object previews, RTF `\emfblip`/`\wmetafile`; inline SVG drawn as vectors in the PDF
+- [x] Size limits and pixel budget; tests with LibreOffice pictures, hand-built records and damaged files (`ImageImportTest`, `ImageReadingTest`); compared with LibreOffice on its 84 test metafiles
+- [ ] Not translated (reported): EMF+ records (a dual picture uses its GDI records), gradient fills, raster operations other than copy, AND and OR, framed and inverted regions, flood fills, WMF device-dependent bitmaps
+
+## RTF
+
+ADR-0053 in .NET, phase 4: RTF 1.9 written (`DocumentFormat.RTF`, `.rtf`) in the module `reglet-rtf` (depends on `reglet-core` only); phase 5: read (`RtfDocumentReader`). The comparisons with other programs were made with the .NET version, whose output this port matches ([PORTING.md](../PORTING.md)).
+
+- [x] Paragraphs and runs with their resolved formatting; style sheet with Normal, headings and named paragraph styles
+- [x] Lists through the list table (nine levels, format, start, suffix), with `\listtext` for readers without lists
+- [x] Tables: column widths, header rows, horizontal and vertical merges, nested tables, borders, backgrounds, padding
+- [x] PNG and JPEG pictures (SVG through its raster fallback), links, bookmarks, fields, footnotes and endnotes
+- [x] Comments with their range, tracked insertions and deletions, headers and footers (first, even), sections, metadata
+- [x] Checked with LibreOffice (read back as DOCX) and macOS TextEdit; the gallery's documents; writer fuzzing (`RtfTest`)
+- [ ] Not written (reported): page borders, cropping, charts, equations, shapes, positioned areas, form fields, diagrams, embedded objects; a table of contents is a field without entries
+- [x] Checked in Word (2026-12-07)
+- [x] Read: code pages and Unicode, character and paragraph formatting, headings, lists (list table and WordPad's `\pn`), tables with merged and nested cells, PNG and JPEG pictures, links, fields, bookmarks, footnotes, comments, tracked changes, headers and footers, sections, metadata (`RtfTest`: Reglet's, LibreOffice's and macOS's RTF, damaged files)
+- [x] WMF/EMF pictures read as SVG (phase 6)
+- [ ] Not read (reported): shapes and text boxes, embedded objects (their picture is read), a table of contents with entries (read as text)
+
+## DOC
+
+ADR-0053 in .NET, phase 9: Word 97–2003 binary documents read (`DocumentFormat.DOC`, `.doc`) by the module `reglet-doc` (depends on `reglet-core` and `reglet-rtf`, in the facade), translated into RTF and read by the RTF reader. The comparisons with other programs were made with the .NET version, whose output this port matches ([PORTING.md](../PORTING.md)).
+
+- [x] Text from the piece table (compressed and Unicode pieces), character and paragraph formatting resolved from the style sheet, character styles and direct formatting; headings by style or outline level; tabs, borders, shading
+- [x] Lists (list table and overrides), tables with merged and nested cells, cell shading and borders, header rows
+- [x] Pictures: inline (PICF) and floating (OfficeArt), PNG, JPEG, EMF, WMF (compressed), DIB and TIFF
+- [x] Fields with their result, links, bookmarks, footnotes, endnotes, comments with their range, tracked changes, headers and footers (first, even), sections, document properties
+- [x] Refused: encrypted files, Word 6.0/95, compound files with 4096-byte sectors; DOC is not written
+- [x] Checked: the RTF phase's sample saved as DOC by LibreOffice read back with all its features; refused files; 1500 damaged copies (`DocTest`); `convert_document` and `read_document` take `.doc`
+- [ ] Not read: list level overrides of the LFO, comment dates, text boxes and shapes other than pictures; language, right-to-left runs, East Asian fonts and the page-number format (the RTF reader does not carry them; the model has an East Asian font, which a later step can map)
+- [x] Checked with a DOC saved by Word for Microsoft 365 (with .NET)
+
+## Rasterizer
+
+ADR-0053 in .NET, phases 7a to 7d: PDF pages as PNG images in `reglet-imaging` (not in the facade). The comparisons with other programs were made with the .NET version, whose output this port matches ([PORTING.md](../PORTING.md)).
+
+- [x] `PdfRasterizer.renderPage`/`renderPages`/`countPages`: any PDF's pages at a resolution, crop box and rotation
+- [x] Filled and stroked paths with anti-aliasing, non-zero and even-odd, caps, joins, miter limit, dashes, hairlines and stroke adjustment; clipping; form XObjects; annotation appearances; grey, RGB, CMYK, ICC, indexed colours; constant opacity
+- [x] Limits for pixels, work, path size, nesting; hand-made pages, hostile and damaged files, comparison with poppler (`RasterTest`, `RasterParityTest`)
+- [x] Text (7b): embedded TrueType, CFF, Type 1 and Type 3 fonts, simple and composite (embedded CMaps, Identity-H/V); installed fonts stand in for fonts not embedded (`PdfRasterOptions.fontCollection`, the system's by default), stretched to the PDF's widths; the text state, all rendering modes (text as a clip), vertical writing by `/DW2`
+- [x] Limits for glyphs, composites, charstrings and CMaps; hand-made fonts, damaged and hostile fonts, comparison with poppler
+- [x] Images (7c, first step): image XObjects and inline images, 1 to 16 bits, every colour space, `/Decode`, stencil masks, colour-key, explicit and soft masks (`/Matte`); JPEG (baseline and progressive, as libjpeg-turbo decodes) and CCITT fax (Group 3 and 4) decoded; placed and scaled as poppler's Splash does; device CMYK as poppler shows it
+- [x] JBIG2 images (7d, first step): generic, refinement, symbol and text, pattern and halftone segments, arithmetic, MMR and Huffman, global segments; the 116 SerenityOS test files decode to their image
+- [x] JPEG 2000 images (7d, second step): JP2 and codestreams, tiles, both wavelets, every progression order and POC, precincts, layers, all code-block styles, SOP/EPH, PPM/PPT, ROI, component transforms, palettes and channel definitions, subsampling, 1 to 31 bits; the samples OpenJPEG 2.5.4 gives (as poppler), every one on 44 test files
+- [x] Shadings and patterns (7c, second step): `sh` and shading patterns of all seven types, tiling patterns (coloured and uncoloured) for fills, strokes and text; PDF functions of all four types; Separation and DeviceN through their tint transforms
+- [x] Transparency (7c, third step): the sixteen blend modes, soft masks in the graphics state (alpha and luminosity, backdrop colour, transfer function), transparency groups isolated and not, as poppler composes them
+- [x] Documents to image (7c, fourth step): `DocumentRasterizer` lays out any document (DOCX, ODT, HTML, RTF, Markdown, built in code) with the PDF writer and draws its pages; `render_page` in the MCP server
+- [x] Knockout groups (`/K`) with poppler's general pipe, also where poppler takes its fast way and does not knock out
+- [x] CIE-based colours (7d, third step): Lab, CalRGB and CalGray as poppler converts them without a colour profile (Bradford to D65, its sRGB matrix and curve), for fills, strokes, shadings, images (Lab over its `/Range`) and indexed tables over Lab
+- [x] Tiling patterns as poppler lays them out (7d, fourth step): cells from the clip's box, one tile repeated into an image through Splash's image matrix or drawn cell by cell, poppler's matrix rounding; filled rectangles on whole pixels under stroke adjustment
+- [ ] hinting; per-glyph vertical metrics (`/W2`); predefined CMaps other than Identity
+
+## XPS
+
+ADR-0053 in .NET, phase 8: XPS (ECMA-388) written from the same page layout as the PDF, `XpsDocumentWriter` in `reglet-imaging` (not in the facade). The comparisons with other programs were made with the .NET version, whose output this port matches ([PORTING.md](../PORTING.md)).
+
+- [x] The document laid out as PDF and each page translated by the rasterizer's painter in vector mode: paths, strokes (caps, joins, miter limit, dashes, hairlines), clips, images (PNG), constant opacity, annotation appearances, crop box and rotation
+- [x] Text as `Glyphs` in TrueType fonts: the PDF's embedded fonts as they are, installed fonts standing in for the standard fonts subset to the glyphs shown and stretched to the PDF's widths; invisible text as transparent glyphs; text in other fonts as outlines
+- [x] Links (web addresses and bookmarks as named elements), the outline as the document structure, title, author, subject, keywords and language
+- [x] Shadings, patterns, soft masks and transparency groups drawn as images at 192 pixels an inch in their place
+- [x] Checked against MuPDF: the gallery's documents drawn from their PDF and their XPS, at most 0.4 % of pixels apart (the stand-in fonts' shapes); package, hand-made pages and damaged PDFs (`RasterTest`, `RasterParityTest`); `convert_document` writes `.xps`
+- [ ] Not carried over: blend modes (drawn without blending with what lies under them, reported); text in CFF, Type 1 and Type 3 fonts is not searchable (outlines); XPS is not read
+- [x] Checked in the Windows XPS Viewer
+
+## HTML to PDF with a CSS layout
+
+ADR-0053 in .NET, phase 10: HTML laid out as CSS 2.1 says, straight onto PDF pages (`HtmlPdfWriter` in the module `reglet-css`, not in the facade); the HTML reader's mapping to the model stays as it is. The comparisons with other programs were made with the .NET version, whose output this port matches ([PORTING.md](../PORTING.md)).
+
+- [x] 10a: cascade (a browser's default style sheet, presentational attributes, `<style>` rules, `style`, inheritance, `inherit`/`initial`/`unset`), `html` and `body` implied when left out
+- [x] 10a: block layout: margins that collapse (siblings, parent and child, empty boxes), padding, borders (solid, dashed, dotted, double; uniform `border-radius`), background colours, width and height with min, max and `box-sizing`, auto margins
+- [x] 10a: inline layout: line breaking at spaces, `white-space`, alignment and justification, `text-indent`, `line-height`, font family (font collection, else a standard font), size, weight, style, colour, decorations, `text-transform`, letter and word spacing, sub and super, inline backgrounds, links (web and `#id` as named destinations)
+- [x] 10a: lists (outside and inside markers; disc, circle, square, decimal, alpha, roman, greek; `start`, `value`, `type`), images from `data:` URIs (inline and block, sized by CSS with their ratio)
+- [x] 10a: pages: `@page` size and margins (A4 and 10 mm by default), forced breaks, `break-inside: avoid`, orphans and widows, backgrounds and borders sliced at page breaks, the root's background on every page
+- [x] 10a: tests drawn by the rasterizer and measured to the point (`CssTest`, `CssParityTest`), hostile input and fuzzing
+- [x] 10a: checked against Chrome's print
+- [x] 10b: tables: anonymous rows and cells, `colspan` and `rowspan`, automatic and fixed layout, separated borders with `border-spacing` and collapsed borders, captions, `vertical-align` in cells, background layers, rows moved whole over pages, the header repeated on every page, the attributes of HTML 4; checked against Chrome's print
+- [x] 10d: positioning: `relative` (drawings and links moved), `absolute` against the nearest positioned ancestor or the first page, `fixed` on every page, `z-index` in stacking contexts, `overflow` clipping to the padding box
+- [x] 10e (first part): `@page` margin boxes (all sixteen, `counter(page)` and `counter(pages)`, sizes as css-page-3 §5.3.2), `:first`, `:left`, `:right`, named pages with `page`
+- [x] 10e (second part): a tagged PDF from the boxes (headings, paragraphs, lists with labels and bodies, tables, figures with alt text, links with object references), kids in document order, pagination artifacts
+- [x] 10c: floats with the lines beside them shortened, `clear` (also `<br clear>`), `inline-block` and `inline-table` on the line, block formatting contexts (`overflow`, `flow-root`, cells, floats) that hold their floats and stand beside others, `align` on pictures and tables
+- [x] 11a: `PdfWriteOptions.pdfUA` claims PDF/UA-1 for the tagged PDF
+- [x] 11d: standard fonts with PDF/UA: the file is written without the claim and with a warning (decision: no font shipped; give a `FontCollection`)
+- [x] 11b: running headers: `string-set` on elements (strings, `content()`, `attr()`, several names; block, inline and row elements; values cut at 1,000 characters), `string(name, first | start | last | first-except)` in margin boxes, the value carried to pages without an assignment; `content(before|after|marker|first-letter)` and row groups are reported
+- [x] 11c (first part): `size` and margins per page from `@page` rules with a selector (`:first`, `:left`, `:right`, names), each page holding the height of its own area, the flow placed at each page's left margin; another area width keeps the first page's width (reported)
+- [x] 11c (second part): a named page of another area width lays its content out in that width: the box tree is split there (boxes around the split come in both parts, sliced like over a page break) and laid out again, two layouts at most
+- [x] 14a (amended): flexbox on one line: `display: flex` and `inline-flex`, `flex-direction` (also reversed), `flex-grow`, `flex-shrink`, `flex-basis` and `flex`, `justify-content`, `align-items` and `align-self` (stretch, start, end, center), `gap`, auto margins, the automatic minimum size, text in a container as an item of its own, list items keeping their markers; a line that crosses a page break moves to the next page whole
+- [x] 14b: several lines: `flex-wrap` (also `wrap-reverse`) in rows and columns, `align-content` (stretch, start, end, center, space-*), `order` (boxes move, reading and drawing order stay the document's), `align-items`/`align-self: baseline` (an item without a line on its bottom border edge; the container's baseline is the one its first line shares)
+- [x] 14c: pages: a line that does not fit on the next page breaks inside its items (the highest sets its height, stretched items fill it); a single column breaks between and inside its items as blocks do (images and `break-inside: avoid` move whole); `break-before`/`break-after: page` between items; free space after an item takes up its push (a card's footer stays at its bottom); trial heights cached, at most 1,000 repeated trials deeper than three levels; a wrapping column with several columns moves whole
+- [x] After 14d: forced page breaks inside flex items (blocks and table rows) and those of a container's first and last item passed to the container; `<br>` in a container's text; no empty pages from content clipped by `overflow`
+- [x] MCP: `convert_document` lays HTML out with CSS for PDF, and `render_page` draws HTML so (other conversions of HTML read it into the model)
+
 ## MCP server
 
 ADR-0045: `reglet-mcp` (module `reglet-mcp`), stdio.
 
-- [x] Tools: `create_document` (Markdown → every written format), `convert_document`, `read_document` (Markdown-like text), `fill_template`, `validate_file`, `create_workbook` and `read_workbook` (`.xlsx` or `.ods`), `merge_pdfs`, `extract_pdf_pages`
+- [x] Tools: `create_document` (Markdown → every written format), `convert_document`, `read_document` (Markdown-like text), `fill_template`, `validate_file`, `create_workbook` and `read_workbook` (`.xlsx` or `.ods`), `merge_pdfs`, `extract_pdf_pages`, `render_page` (a page of a PDF or a document as PNG); HTML to PDF and to PNG with the CSS layout
 - [x] Files only inside `--root` directories (no `..` or link escape), overwrite only on request, input errors as tool errors, logging on stderr
 - [ ] Not offered: HTTP transport, resources, prompts, roots negotiated with the client
 

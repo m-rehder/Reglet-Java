@@ -33,6 +33,9 @@ import com.maganati.reglet.ValidationIssue;
 import com.maganati.reglet.VerticalAnchor;
 import com.maganati.reglet.Workbook;
 import com.maganati.reglet.Worksheet;
+import com.maganati.reglet.WriteResult;
+import com.maganati.reglet.css.HtmlPdfOptions;
+import com.maganati.reglet.css.HtmlPdfWriter;
 import com.maganati.reglet.docx.DocxWriteOptions;
 import com.maganati.reglet.facade.DocumentReader;
 import com.maganati.reglet.facade.DocumentWriter;
@@ -40,6 +43,10 @@ import com.maganati.reglet.facade.MergeDataSource;
 import com.maganati.reglet.fonts.FontCollection;
 import com.maganati.reglet.ods.OdsWorkbookWriter;
 import com.maganati.reglet.fonts.FontFace;
+import com.maganati.reglet.imaging.PdfPageImage;
+import com.maganati.reglet.imaging.PdfRasterOptions;
+import com.maganati.reglet.imaging.PdfRasterizer;
+import com.maganati.reglet.imaging.XpsDocumentWriter;
 import com.maganati.reglet.pdf.HtmlOutput;
 import com.maganati.reglet.pdf.PdfCanvas;
 import com.maganati.reglet.pdf.PdfCanvasFont;
@@ -85,7 +92,7 @@ class DocsSnippetsTest {
             assertTrue(docs.contains("```java\n" + code + "\n```"), "snippet " + snippet.group(1) + " differs from the documentation");
             count++;
         }
-        assertEquals(14, count);
+        assertEquals(17, count);
     }
 
     @Test
@@ -321,5 +328,52 @@ class DocsSnippetsTest {
         }
         // end snippet
         assertTrue(report.isValid());
+    }
+
+    @Test
+    void guideOtherFormats() throws IOException {
+        Path dir = folder;
+        PortableDocument document = PortableDocument.create().heading("Letter").paragraph("Dear reader").build();
+        DocumentWriter.write(document, dir.resolve("letter.rtf"));
+        // snippet: guide-other-formats
+        ReadResult letter = DocumentReader.read(dir.resolve("letter.rtf")); // also .md, .txt and .doc
+        DocumentWriter.write(letter.document(), dir.resolve("letter.docx"));
+        DocumentWriter.write(letter.document(), dir.resolve("letter.md"));
+        // end snippet
+        assertTrue(Files.readString(dir.resolve("letter.md")).contains("# Letter"));
+    }
+
+    @Test
+    void guideCssLayout() throws IOException {
+        Path dir = folder;
+        Files.writeString(dir.resolve("invoice.html"), "<style>div { display: flex }</style><div><p>Item</p><p>12.50</p></div>");
+        // snippet: guide-css
+        Path html = dir.resolve("invoice.html");
+        try (OutputStream pdf = Files.newOutputStream(dir.resolve("invoice.pdf"))) {
+            HtmlPdfOptions options = HtmlPdfOptions.DEFAULT.withPageSize(PageSize.LETTER);
+            WriteResult result = new HtmlPdfWriter().write(Files.readAllBytes(html), pdf, options);
+            result.warnings().forEach(warning -> System.out.println(warning.message())); // what CSS asks for and is not drawn
+        }
+        // end snippet
+        assertTrue(Files.size(dir.resolve("invoice.pdf")) > 500);
+    }
+
+    @Test
+    void guidePageImages() throws IOException {
+        Path dir = folder;
+        PortableDocument document = PortableDocument.create().heading("Report").build();
+        DocumentWriter.write(document, dir.resolve("report.pdf"));
+        // snippet: guide-page-images
+        try (InputStream pdf = Files.newInputStream(dir.resolve("report.pdf"))) {
+            PdfPageImage page = PdfRasterizer.renderPage(pdf, 1, new PdfRasterOptions().withResolution(150));
+            Files.write(dir.resolve("report.png"), page.png());
+        }
+
+        try (OutputStream xps = Files.newOutputStream(dir.resolve("report.xps"))) {
+            new XpsDocumentWriter().write(document, xps);
+        }
+        // end snippet
+        assertEquals(ImageMediaType.PNG, com.maganati.reglet.ImageInfo.read(Files.readAllBytes(dir.resolve("report.png"))).mediaType());
+        assertTrue(Files.size(dir.resolve("report.xps")) > 500);
     }
 }

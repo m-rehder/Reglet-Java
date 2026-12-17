@@ -106,9 +106,12 @@ silently.
 | Automation | Find and replace, templates with placeholders and repeating rows, mail merge from CSV, JSON, XML or Excel |
 | PDF | Embedded fonts with an East Asian font and fallback fonts for characters the named font lacks, PDF/A, encryption, digital signatures (incl. PAdES), form fields (written, and existing forms read, filled and flattened with `PdfForm`), watermarks, merge and split, text extraction, structure recovery (PDF to DOCX), pages drawn at fixed coordinates with text measurement (`PdfCanvas`), inspection of fonts and images for tests |
 | HTML | Simple editable HTML in and out (`<style>` rules by type, class and id applied; margins as paragraph spacing, `table-layout: fixed`, absolute table widths; `HtmlDocumentReader.toXhtml` turns HTML 4 into XHTML; form controls as fillable form fields; tables read as a browser shows them, with percent column widths; page number fields read from `<span data-field="page">`); a page-faithful preview with the PDF's layout and embedded fonts, as a page or a fragment for a host page |
+| HTML with CSS | `HtmlPdfWriter` (`reglet-css`) lays HTML out as PDF as a browser prints it: box model, tables, floats, positioning, flex containers, `@page` with margin boxes and named pages, a tagged PDF; nothing is fetched |
+| Markdown, RTF, DOC | Markdown (CommonMark with GitHub tables, strikethrough and task lists), plain text and RTF read and written, Word 97–2003 (`.doc`) read, DOCX as one XML file (Flat OPC) |
+| Page images | PDF pages and documents as PNG with an own renderer, documents as XPS (`reglet-imaging`); BMP, GIF, TIFF, EMF and WMF pictures converted |
 | Security | Encrypted DOCX and ODT, signed DOCX and ODT, limits against malicious input |
 | Validation | `DocumentValidator` checks DOCX, XLSX, ODT/ODS and PDF files for what Word, Excel, LibreOffice and PDF readers reject: package structure, content types and relationships, the ECMA-376 schemas with Office's markup compatibility, ODF mimetype, manifest and the ODF 1.3/1.4 RELAX NG schemas, PDF cross-references, page tree, content streams and fonts; findings with part and line |
-| AI agents | An MCP server (`reglet-mcp`) gives agents nine tools: create documents from Markdown, convert, read, fill templates, validate, create and read workbooks (XLSX or ODS), merge and split PDFs; files only inside the directories it is given |
+| AI agents | An MCP server (`reglet-mcp`) gives agents ten tools: create documents from Markdown, convert, read, fill templates, validate, create and read workbooks (XLSX or ODS), merge and split PDFs, draw a page as PNG; files only inside the directories it is given |
 | Workbooks | Excel (XLSX) workbooks written and read: sheets, text, numbers, dates, rich text, formulas recalculated on open, number formats, fonts, fills, borders, alignment, merged cells, column widths and row heights, images, page setup with fit to page, print area and repeated rows; values formatted as Excel shows them |
 
 The exact state of every feature per format is in the [feature matrix](docs/feature-matrix.md).
@@ -149,7 +152,7 @@ java -cp "$CP" com.maganati.reglet.examples.Gallery --out ./out
 mvn -o test
 ```
 
-The build compiles with `-Xlint:all -Werror` and runs about 1,200 tests, among them the compatibility tests ported
+The build compiles with `-Xlint:all -Werror` and runs about 1,300 tests, among them the compatibility tests ported
 from the .NET version (`reglet-compat`) and the whole example gallery. Tests with external checkers (LibreOffice,
 veraPDF, pyHanko, msoffcrypto-tool, an XML signature check) run when their environment variables are set; see
 [reglet-compat/README.md](reglet-compat/README.md). Publishing is described in [RELEASING.md](RELEASING.md).

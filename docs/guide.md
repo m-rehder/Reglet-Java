@@ -1,6 +1,6 @@
 # Reglet guide
 
-Writer options per format, document templates, Excel and LibreOffice workbooks, positioned areas, file validation and the MCP server in detail. For a first overview see the
+Writer options per format, document templates, Excel and LibreOffice workbooks, positioned areas, file validation, HTML laid out with CSS, page images and the MCP server in detail. For a first overview see the
 [README](../README.md) and the [example gallery](examples.md).
 
 ## Format options
@@ -285,6 +285,62 @@ if (!report.isValid()) {
   annotations. PDF/A conformance is not checked; use veraPDF for that.
 - A warning opens but may lose something; an error is what a program refuses or offers to repair.
 
+## Markdown, RTF and old Word files
+
+The facade reads and writes Markdown (`.md`), plain text (`.txt`) and RTF (`.rtf`) like the other formats and reads
+Word 97–2003 files (`.doc`); the format comes from the file extension or a `DocumentFormat`:
+
+```java
+ReadResult letter = DocumentReader.read(dir.resolve("letter.rtf")); // also .md, .txt and .doc
+DocumentWriter.write(letter.document(), dir.resolve("letter.docx"));
+DocumentWriter.write(letter.document(), dir.resolve("letter.md"));
+```
+
+- Markdown is CommonMark with GitHub's tables, strikethrough and task lists. A thematic break `---` is a page break; pictures come from
+  `data:` URIs only.
+- `DocumentFormat.FLAT_OPC` (`.xml`) is a DOCX package as one XML file, Word's "Word XML Document"; `DocxFlatOpc` converts between the two
+  without the model.
+- BMP, GIF and TIFF pictures are read as PNG, EMF and WMF as SVG; `ImageConversion` does the same for single pictures.
+
+What each format keeps is in the [feature matrix](feature-matrix.md).
+
+## HTML as PDF with CSS
+
+`DocumentReader` maps HTML to the document model, which suits editing. `HtmlPdfWriter` (module `reglet-css`) lays the HTML out as a browser
+prints it: the box model, tables, floats, positioned boxes, flex containers and `@page` with its headers, footers and page numbers:
+
+```java
+Path html = dir.resolve("invoice.html");
+try (OutputStream pdf = Files.newOutputStream(dir.resolve("invoice.pdf"))) {
+    HtmlPdfOptions options = HtmlPdfOptions.DEFAULT.withPageSize(PageSize.LETTER);
+    WriteResult result = new HtmlPdfWriter().write(Files.readAllBytes(html), pdf, options);
+    result.warnings().forEach(warning -> System.out.println(warning.message())); // what CSS asks for and is not drawn
+}
+```
+
+- The options hold the paper and margins when `@page` gives none (A4 and 10 mm by default) and the `PdfWriteOptions`, for example the fonts
+  to embed or PDF/UA.
+- Nothing is fetched: pictures come from `data:` URIs, style sheets from `<style>`. Grid containers are laid out as blocks; form controls, inline
+  SVG and background images are not drawn. All of it is reported as a warning.
+
+## Pages as images and XPS
+
+The module `reglet-imaging` draws PDF pages as PNG images with its own renderer and writes documents as XPS, laid out as their PDF:
+
+```java
+try (InputStream pdf = Files.newInputStream(dir.resolve("report.pdf"))) {
+    PdfPageImage page = PdfRasterizer.renderPage(pdf, 1, new PdfRasterOptions().withResolution(150));
+    Files.write(dir.resolve("report.png"), page.png());
+}
+
+try (OutputStream xps = Files.newOutputStream(dir.resolve("report.xps"))) {
+    new XpsDocumentWriter().write(document, xps);
+}
+```
+
+- `DocumentRasterizer.renderPages` draws a document without writing the PDF first; the result also holds the writer's warnings.
+- Fonts a PDF does not embed are drawn with installed ones; `PdfRasterOptions.withFontCollection` replaces them by your own.
+
 ## MCP server for AI agents
 
 `reglet-mcp` makes Reglet a tool server for agents over the Model Context Protocol. `tools/mcp-image.sh` builds a
@@ -297,7 +353,7 @@ claude mcp add reglet -- /path/to/reglet-mcp/bin/reglet-mcp --root ~/Documents/r
 
 - Tools: `create_document` (from Markdown: `#` headings, `**bold**`, `*italic*`, `` `code` ``, `-` and `1.` lists, pipe
   tables, `---` page break), `convert_document`, `read_document`, `fill_template`, `validate_file`, `create_workbook`,
-  `read_workbook` (both `.xlsx` or `.ods`), `merge_pdfs`, `extract_pdf_pages`.
+  `read_workbook` (both `.xlsx` or `.ods`), `merge_pdfs`, `extract_pdf_pages`, `render_page` (a page as PNG).
 - Files are used only inside the `--root` directories (default: the working directory); paths are relative to the
   first root, and neither `..` nor a symbolic link leads out. An existing file is replaced only with `overwrite: true`.
 - Errors about the input come back as tool errors the agent can read.
