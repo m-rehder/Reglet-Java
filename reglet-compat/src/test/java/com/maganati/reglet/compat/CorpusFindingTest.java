@@ -1,0 +1,558 @@
+package com.maganati.reglet.compat;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.maganati.reglet.*;
+import com.maganati.reglet.facade.DocumentFormat;
+import com.maganati.reglet.facade.DocumentReader;
+import com.maganati.reglet.pdf.PdfAConformance;
+import com.maganati.reglet.pdf.PdfDocumentWriter;
+import com.maganati.reglet.pdf.PdfWriteOptions;
+import com.maganati.reglet.validation.DocumentValidator;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Port of CorpusFindingChecks: faults found with real files, each in its smallest form. The parts that need plain text or
+ * RTF follow with those writers.
+ */
+class CorpusFindingTest {
+    private static final String W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    private static final List<DocumentFormat> PACKAGES = List.of(DocumentFormat.DOCX, DocumentFormat.ODT);
+
+    private static String p(String text) {
+        return "<w:p><w:r><w:t>" + text + "</w:t></w:r></w:p>";
+    }
+
+    private static String cell(String text, String properties) {
+        return "<w:tc><w:tcPr>" + properties + "</w:tcPr>" + p(text) + "</w:tc>";
+    }
+
+    private static String control(String content) {
+        return "<w:sdt><w:sdtPr/><w:sdtContent>" + content + "</w:sdtContent></w:sdt>";
+    }
+
+    private static byte[] zip(String... namesAndXml) {
+        List<Packages.Entry> entries = new ArrayList<>();
+        for (int index = 0; index < namesAndXml.length; index += 2) {
+            entries.add(new Packages.Entry(namesAndXml[index], namesAndXml[index + 1].getBytes(StandardCharsets.UTF_8)));
+        }
+        return Packages.zip(entries);
+    }
+
+    private static ReadResult read(byte[] bytes, DocumentFormat format) throws IOException {
+        return DocumentReader.read(new ByteArrayInputStream(bytes), format);
+    }
+
+    private static String body(String body) {
+        return "<w:document xmlns:w='" + W + "'><w:body>" + body + "</w:body></w:document>";
+    }
+
+    private static PortableDocument docx(String body) throws IOException {
+        return read(zip("word/document.xml", body(body)), DocumentFormat.DOCX).document();
+    }
+
+    private static ReadResult odt(String body) throws IOException {
+        return odt(body, "");
+    }
+
+    private static ReadResult odt(String body, String defaults) throws IOException {
+        String namespaces = " xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\""
+                + " xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\""
+                + " xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\""
+                + " xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\"";
+        String styles = "<office:automatic-styles><style:style style:name=\"g\" style:family=\"graphic\"><style:graphic-properties style:wrap=\"run-through\" style:run-through=\"foreground\" style:horizontal-pos=\"from-left\" style:horizontal-rel=\"page\"/></style:style>"
+                + "<style:style style:name=\"s\" style:family=\"graphic\"><style:graphic-properties draw:fill=\"solid\" draw:fill-color=\"#ff0000\"/></style:style>"
+                + "<style:style style:name=\"f\" style:family=\"graphic\"><style:graphic-properties fo:border=\"2pt dashed #0000ff\" fo:background-color=\"#00ff00\"/></style:style></office:automatic-styles>";
+        return read(zip("styles.xml", "<office:document-styles" + namespaces + "><office:styles>" + defaults + "</office:styles></office:document-styles>",
+                "content.xml", "<office:document-content" + namespaces + ">" + styles + "<office:body><office:text>" + body + "</office:text></office:body></office:document-content>"),
+                DocumentFormat.ODT);
+    }
+
+    private static void valid(byte[] bytes, String what) throws IOException {
+        List<String> errors = new DocumentValidator().validate(new ByteArrayInputStream(bytes)).errors().stream().map(Object::toString).toList();
+        assertEquals(List.of(), errors, what);
+    }
+
+    private static List<Block> blocks(PortableDocument document) {
+        return document.sections().get(0).blocks();
+    }
+
+    private static <T> List<T> all(PortableDocument document, Class<T> type) {
+        return blocks(document).stream().filter(type::isInstance).map(type::cast).toList();
+    }
+
+    private static List<String> kinds(List<Block> blocks) {
+        return blocks.stream().map(block -> block.getClass().getSimpleName()).toList();
+    }
+
+    private static String text(Block block) {
+        return ((Paragraph) block).inlines().stream().map(inline -> inline instanceof TextRun run ? run.text() : "[" + inline.getClass().getSimpleName() + "]").collect(Collectors.joining());
+    }
+
+    private static Length pt(double points) {
+        return Length.fromPoints(points);
+    }
+
+    private static double points(Length length) {
+        return length != null ? length.points() : 0;
+    }
+
+    private static void at(DrawingShape shape, double x, double y, double width, double height, String text) {
+        assertEquals(x, points(shape.offsetX()), 0.01);
+        assertEquals(y, points(shape.offsetY()), 0.01);
+        assertEquals(width, shape.width().points(), 0.01);
+        assertEquals(height, shape.height().points(), 0.01);
+        assertEquals(text, text(shape.content().get(0)));
+    }
+
+    private static PortableDocument lists(Block... blocks) {
+        List<NumberingLevel> levels = List.of("%1", "%1.%2", "%1.%2.%3").stream().map(label -> new NumberingLevel().withKind(ListKind.NUMBER).withLabel(label)).toList();
+        return new PortableDocument(new DocumentMetadata(), new Section(List.of(blocks))).withNumbering(List.of(new NumberingDefinition("N", levels)));
+    }
+
+    private static ListBlock item(String text, int level) {
+        return new ListBlock("N", List.of(new ListItem(new Paragraph(new TextRun(text))))).withNestingLevel(level);
+    }
+
+    private static Paragraph picture(Inline... more) {
+        List<Inline> inlines = new ArrayList<>(List.of(new InlineImage(new ImageBlock(TestImages.rgbPng(4, 4, 255, 0, 0), ImageMediaType.PNG))));
+        inlines.addAll(List.of(more));
+        return new Paragraph(inlines);
+    }
+
+    private static DrawingShape box(double width, double height, Block... content) {
+        return new DrawingShape(ShapeKind.TEXT_BOX, pt(width), pt(height), List.of(content), null);
+    }
+
+    @Test
+    void readsRowsAndCellsInContentControls() throws IOException {
+        PortableDocument read = docx("<w:tbl><w:tblGrid><w:gridCol w:w='2000'/><w:gridCol w:w='2000'/></w:tblGrid><w:tr>" + cell("a", "") + control(cell("b", "")) + "</w:tr>"
+                + control("<w:tr>" + cell("c", "") + "<w:customXml>" + cell("d", "") + "</w:customXml></w:tr>") + "</w:tbl>");
+        assertEquals(List.of("a", "b", "c", "d"), ((TableBlock) blocks(read).get(0)).rows().stream().flatMap(row -> row.cells().stream()).map(cell -> text(cell.blocks().get(0))).toList());
+    }
+
+    @Test
+    void readsOrphanMergesAndSurplusGridColumns() throws IOException {
+        // A continued merge with nothing above it keeps its cell; a real one is still covered.
+        PortableDocument read = docx("<w:tbl><w:tblGrid><w:gridCol w:w='2000'/><w:gridCol w:w='2000'/><w:gridCol w:w='900'/></w:tblGrid>"
+                + "<w:tr>" + cell("a", "<w:vMerge/>") + cell("b", "<w:vMerge w:val='restart'/>") + "</w:tr><w:tr>" + cell("", "<w:vMerge/>") + cell("", "<w:vMerge/>") + "</w:tr></w:tbl>");
+        TableBlock table = (TableBlock) blocks(read).get(0);
+        assertEquals(List.of(2, 2), table.rows().get(0).cells().stream().map(TableCell::rowSpan).toList());
+        assertTrue(table.rows().get(1).cells().isEmpty());
+        assertEquals(2, table.columnWidths().size(), "a grid column without cells is left out");
+        for (DocumentFormat format : List.of(DocumentFormat.ODT, DocumentFormat.PDF)) {
+            assertTrue(Packages.write(read, format).length > 0);
+        }
+    }
+
+    @Test
+    void readsStrictDocuments() throws IOException {
+        PortableDocument read = read(zip("word/document.xml", "<w:document xmlns:w='http://purl.oclc.org/ooxml/wordprocessingml/main' w:conformance='strict'><w:body>"
+                + "<w:p><w:pPr><w:ind w:start='36pt'/><w:jc w:val='end'/></w:pPr><w:r><w:rPr><w:sz w:val='14pt'/></w:rPr><w:t>Strict</w:t></w:r></w:p>"
+                + "<w:tbl><w:tblPr><w:tblW w:w='50%' w:type='pct'/></w:tblPr><w:tblGrid><w:gridCol w:w='100pt'/></w:tblGrid><w:tr>" + cell("x", "") + "</w:tr></w:tbl>"
+                + "</w:body></w:document>"), DocumentFormat.DOCX).document();
+        Paragraph paragraph = (Paragraph) blocks(read).get(0);
+        TableBlock table = (TableBlock) blocks(read).get(1);
+        assertEquals(36, paragraph.style().leftIndent().points());
+        assertEquals(TextAlignment.RIGHT, paragraph.style().alignment());
+        assertEquals(14, ((TextRun) paragraph.inlines().get(0)).fontSize().points());
+        assertEquals(50, table.widthPercent());
+        assertEquals(100, table.columnWidths().get(0).points());
+        assertFalse(Packages.readText(Packages.write(read, DocumentFormat.DOCX), "word/document.xml").contains("purl.oclc.org"), "written as transitional");
+    }
+
+    private static String vmlBox(String attributes) {
+        return "<w:p><w:r><w:pict xmlns:v='urn:schemas-microsoft-com:vml' xmlns:w10='urn:schemas-microsoft-com:office:word'><v:shape " + attributes + "><v:textbox><w:txbxContent>"
+                + p("In the box") + "</w:txbxContent></v:textbox><w10:wrap type='square'/></v:shape></w:pict></w:r></w:p>";
+    }
+
+    @Test
+    void readsVmlTextBoxes() throws IOException {
+        DrawingShape box = all(docx(vmlBox("style='position:absolute;margin-left:10pt;margin-top:1in;width:200pt;height:50pt;mso-position-horizontal-relative:page' fillcolor='#9bbb59 [3206]' stroked='f'")),
+                DrawingShape.class).get(0);
+        assertTrue(box.kind() == ShapeKind.TEXT_BOX && box.width().points() == 200 && box.height().points() == 50 && box.wrap() == ImageWrap.SQUARE);
+        assertTrue(box.offsetX().points() == 10 && box.offsetY().points() == 72 && box.horizontalRelativeTo() == HorizontalAnchor.PAGE);
+        assertTrue(box.fill().equals(Color.fromHex("#9BBB59")) && box.outline() == null && box.content().size() == 1);
+
+        // In a table cell Word places it against the cell.
+        PortableDocument table = docx("<w:tbl><w:tr><w:tc>" + vmlBox("style='position:absolute;width:9pt;height:9pt;mso-position-horizontal-relative:page;mso-position-vertical-relative:page'") + "</w:tc></w:tr></w:tbl>");
+        DrawingShape inCell = (DrawingShape) ((TableBlock) blocks(table).get(0)).rows().get(0).cells().get(0).blocks().stream().filter(DrawingShape.class::isInstance).findFirst().orElseThrow();
+        assertTrue(inCell.horizontalRelativeTo() == HorizontalAnchor.COLUMN && inCell.verticalRelativeTo() == VerticalAnchor.PARAGRAPH);
+
+        // Without a usable size it is reported as before, not guessed.
+        ReadResult odd = read(zip("word/document.xml", body(vmlBox("style='width:x;height:'"))), DocumentFormat.DOCX);
+        assertTrue(!odd.warnings().isEmpty() && all(odd.document(), DrawingShape.class).isEmpty());
+    }
+
+    @Test
+    void writesOdtListsAtTheirLevel() throws IOException {
+        byte[] odt = Packages.write(lists(item("a", 1), item("b", 2), item("c", 2), item("d", 3), item("e", 1), item("f", 2)), DocumentFormat.ODT);
+        valid(odt, "ODT lists");
+        assertEquals(List.of(1, 2, 2, 3, 1, 2), blocks(Packages.read(odt, DocumentFormat.ODT)).stream().map(block -> ((ListBlock) block).nestingLevel()).toList());
+    }
+
+    @Test
+    void readsOdtListHeaders() throws IOException {
+        List<Block> blocks = blocks(odt("<text:list><text:list-header><text:p>No number</text:p></text:list-header><text:list-item><text:p>One</text:p></text:list-item></text:list>").document());
+        assertEquals(List.of("Paragraph", "ListBlock"), kinds(blocks));
+        assertEquals(1, ((ListBlock) blocks.get(1)).items().size());
+    }
+
+    @Test
+    void writesValidOdtNamesBandsAndFields() throws IOException {
+        ParagraphStyle style = new ParagraphStyle().withStyleName("1 st");
+        Section section = new Section(List.<Block>of(new Paragraph(new TextRun("Styled").withCharacterStyleName("1Char")).withStyle(style),
+                new Paragraph(List.of(new Bookmark("Target"), new TextRun("t"), new BookmarkEnd("Target"), new Field("REF Target", "two words")))))
+                .withFirstHeader(new HeaderFooter(new Paragraph(new TextRun("First")))).withEvenFooter(new HeaderFooter(new Paragraph(new TextRun("Even"))));
+        byte[] odt = Packages.write(new PortableDocument(new DocumentMetadata(), section).withStyles(List.of(style)).withCharacterStyles(List.of(new CharacterStyle("1Char").withBold(true))), DocumentFormat.ODT);
+        valid(odt, "ODT names, bands and fields");
+        String styles = Packages.readText(odt, "styles.xml");
+        assertTrue(styles.contains("style:name=\"_31_Char\" style:display-name=\"1Char\"") && styles.contains("<style:header style:display=\"false\">"));
+        Section read = Packages.read(odt, DocumentFormat.ODT).sections().get(0);
+        assertTrue(read.header() == null && read.firstHeader() != null && read.footer() == null && read.evenFooter() != null, "the empty general band is not read");
+        assertEquals("_31_Char", ((TextRun) ((Paragraph) read.blocks().get(0)).inlines().get(0)).characterStyleName());
+    }
+
+    @Test
+    void writesOdtTablesBreaksAndProperties() throws IOException {
+        // The table after a page break carries a style of its own, whose width counted cells instead of columns.
+        TableBlock table = new TableBlock(List.of(new TableRow(new TableCell("a").withColumnSpan(2), new TableCell("b")))).withColumnWidths(List.of(pt(50), pt(60), pt(70)));
+        valid(Packages.write(new PortableDocument(new DocumentMetadata(), new Section(List.of(new Paragraph(new TextRun("x")), new PageBreak(), table))), DocumentFormat.ODT), "ODT table after a break");
+
+        Section section = new Section(List.of(new Paragraph(new TextRun("a")), new ColumnBreak(), new Paragraph(new DocPropertyField("Project")))).withTextColumns(2);
+        byte[] odt = Packages.write(new PortableDocument(new DocumentMetadata().withCustomProperties(Map.of("Project", "R")), section), DocumentFormat.ODT);
+        valid(odt, "ODT column break and property field");
+        List<Block> blocks = blocks(Packages.read(odt, DocumentFormat.ODT));
+        assertEquals(List.of("Paragraph", "ColumnBreak", "Paragraph"), kinds(blocks));
+        assertEquals("Project", assertInstanceOf(DocPropertyField.class, ((Paragraph) blocks.get(2)).inlines().get(0)).name());
+
+        // Tab stops among the document defaults are child elements; attributes written after them failed.
+        DocumentDefaults defaults = DocumentDefaults.DEFAULT.withParagraphStyle(new ParagraphStyle().withTabStops(List.of(new TabStop(pt(90)))));
+        valid(Packages.write(new PortableDocument(new DocumentMetadata(), new Section(new Paragraph(new TextRun("x")))).withDefaults(defaults), DocumentFormat.ODT), "ODT tab defaults");
+
+        // A column only rows below a merged cell reach, and a grid that is too short and too wide.
+        PortableDocument read = docx("<w:tbl><w:tblGrid><w:gridCol w:w='20000'/></w:tblGrid><w:tr>" + cell("a", "<w:vMerge w:val='restart'/>") + cell("b", "") + "</w:tr><w:tr>"
+                + cell("", "<w:vMerge/>") + cell("c", "") + cell("d", "") + "</w:tr></w:tbl>");
+        assertEquals(3, ((TableBlock) blocks(read).get(0)).columnWidths().size());
+        assertTrue(Packages.write(read, DocumentFormat.ODT).length > 0 && Packages.write(read, DocumentFormat.PDF).length > 0);
+    }
+
+    private static byte[] jpeg(boolean adobe) {
+        // The size header of a four-component JPEG is enough: the PDF takes the data as it is.
+        ByteArrayOutputStream data = new ByteArrayOutputStream();
+        for (int value : new int[] {0xFF, 0xD8}) {
+            data.write(value);
+        }
+        if (adobe) {
+            for (int value : new int[] {0xFF, 0xEE, 0, 14, 'A', 'd', 'o', 'b', 'e', 0, 100, 0, 0, 0, 0, 2}) {
+                data.write(value);
+            }
+        }
+        for (int value : new int[] {0xFF, 0xC0, 0, 20, 8, 0, 4, 0, 4, 4, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0, 4, 0x11, 0, 0xFF, 0xD9}) {
+            data.write(value);
+        }
+        return data.toByteArray();
+    }
+
+    @Test
+    void writesCmykJpeg() {
+        PortableDocument plain = new PortableDocument(new DocumentMetadata(), new Section(new ImageBlock(jpeg(false), ImageMediaType.JPEG)));
+        PortableDocument adobe = new PortableDocument(new DocumentMetadata(), new Section(new ImageBlock(jpeg(true), ImageMediaType.JPEG)));
+        assertTrue(new String(Packages.write(plain, DocumentFormat.PDF), StandardCharsets.ISO_8859_1).contains("/DeviceCMYK /BitsPerComponent"));
+        assertTrue(new String(Packages.write(adobe, DocumentFormat.PDF), StandardCharsets.ISO_8859_1).contains("/DeviceCMYK /Decode [1 0 1 0 1 0 1 0]"), "Adobe's CMYK is inverted");
+        assertThrows(UnsupportedFeatureException.class, () -> new PdfDocumentWriter().write(plain, new ByteArrayOutputStream(), PdfWriteOptions.DEFAULT.withPdfA(PdfAConformance.PDF_A2B)));
+    }
+
+    @Test
+    void writesPicturesInTextBoxesAndNotes() throws IOException {
+        for (DocumentFormat format : PACKAGES) {
+            valid(Packages.write(lists(box(90, 60, picture())), format), "a picture in a text box as " + format);
+            valid(Packages.write(lists(new Paragraph(List.of(new TextRun("x"), new Footnote(picture())))), format), "a picture in a note as " + format);
+        }
+    }
+
+    @Test
+    void writesNumberedHeadings() {
+        // A heading as the first block of an item carries the number (it had none, and an empty numbered paragraph followed).
+        byte[] docx = Packages.write(lists(new ListBlock("N", List.of(new ListItem(new Heading(HeadingLevel.LEVEL1, new TextRun("One"))),
+                new ListItem(new Heading(HeadingLevel.LEVEL1, new TextRun("Two")))))), DocumentFormat.DOCX);
+        String xml = Packages.readText(docx, "word/document.xml");
+        assertEquals(3, xml.split("<w:numPr>", -1).length);
+        assertEquals(3, xml.split("<w:p>", -1).length, "no empty numbered paragraph");
+    }
+
+    @Test
+    void readsOdtTextInShapesAndNoteLists() throws IOException {
+        ReadResult read = odt("<text:p>x<draw:rect svg:width=\"90pt\" svg:height=\"60pt\"><text:p>in shape</text:p></draw:rect><text:note text:note-class=\"footnote\"><text:note-citation>1</text:note-citation>"
+                + "<text:note-body><text:list><text:list-item><text:p>in list</text:p></text:list-item></text:list></text:note-body></text:note></text:p>");
+        DrawingShape shape = all(read.document(), DrawingShape.class).get(0);
+        assertEquals(ShapeKind.TEXT_BOX, shape.kind());
+        assertEquals("in shape", text(shape.content().get(0)));
+        Footnote note = all(read.document(), Paragraph.class).stream().flatMap(paragraph -> paragraph.inlines().stream()).filter(Footnote.class::isInstance).map(Footnote.class::cast).findFirst().orElseThrow();
+        assertEquals("in list", text(note.blocks().get(0)));
+        assertTrue(read.warnings().stream().anyMatch(warning -> warning.message().contains("list or table in a note")));
+    }
+
+    private static String wsp(int x, int y, String text) {
+        return "<wps:wsp><wps:spPr><a:xfrm><a:off x='" + x + "' y='" + y + "'/><a:ext cx='1270000' cy='635000'/></a:xfrm><a:prstGeom prst='rect'/></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>"
+                + text + "</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp>";
+    }
+
+    private static String drawing(String inner) {
+        return "<w:p><w:r><w:drawing xmlns:a='http://schemas.openxmlformats.org/drawingml/2006/main' xmlns:wp='http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing'"
+                + " xmlns:wps='http://schemas.microsoft.com/office/word/2010/wordprocessingShape' xmlns:wpg='http://schemas.microsoft.com/office/word/2010/wordprocessingGroup'>" + inner + "</w:drawing></w:r></w:p>";
+    }
+
+    private static void floats(PortableDocument document) {
+        PositionedArea area = (PositionedArea) blocks(document).get(0);
+        assertEquals(ImageWrap.IN_FRONT, area.wrap());
+        assertEquals(HorizontalAnchor.PAGE, area.horizontalRelativeTo());
+        assertEquals(VerticalAnchor.MARGIN, area.verticalRelativeTo());
+        assertEquals(VerticalFloatAlignment.BOTTOM, area.verticalAlignment());
+        assertEquals(10, points(area.offsetX()), 0.01);
+        assertEquals(ImageWrap.NONE, area.items().get(0).wrap());
+        at(area.items().get(0), 50, 50, 50, 25, "one");
+        at(area.items().get(1), 0, 100, 100, 50, "two");
+    }
+
+    @Test
+    void readsShapeGroups() throws IOException {
+        // The group is drawn at half its own coordinates; the nested group moves and doubles its member again.
+        String group = "<a:graphic><a:graphicData uri='http://schemas.microsoft.com/office/word/2010/wordprocessingGroup'><wpg:wgp><wpg:cNvGrpSpPr/>"
+                + "<wpg:grpSpPr><a:xfrm><a:off x='0' y='0'/><a:ext cx='2540000' cy='2540000'/><a:chOff x='1270000' y='0'/><a:chExt cx='5080000' cy='5080000'/></a:xfrm></wpg:grpSpPr>"
+                + wsp(2540000, 1270000, "one")
+                + "<wpg:grpSp><wpg:grpSpPr><a:xfrm><a:off x='1270000' y='2540000'/><a:ext cx='2540000' cy='1270000'/><a:chOff x='0' y='0'/><a:chExt cx='1270000' cy='635000'/></a:xfrm></wpg:grpSpPr>"
+                + wsp(0, 0, "two") + "</wpg:grpSp></wpg:wgp></a:graphicData></a:graphic>";
+        String extent = "<wp:extent cx='2540000' cy='2540000'/>";
+        PositionedArea inline = (PositionedArea) blocks(docx(drawing("<wp:inline>" + extent + group + "</wp:inline>"))).get(0);
+        assertEquals(200, inline.width().points(), 0.1);
+        at(inline.items().get(0), 50, 50, 50, 25, "one");
+        at(inline.items().get(1), 0, 100, 100, 50, "two");
+        for (DocumentFormat format : PACKAGES) {
+            valid(Packages.write(lists(inline), format), "a shape group as " + format);
+        }
+
+        PortableDocument floating = docx(drawing("<wp:anchor behindDoc='0'><wp:positionH relativeFrom='page'><wp:posOffset>127000</wp:posOffset></wp:positionH><wp:positionV relativeFrom='margin'><wp:align>bottom</wp:align></wp:positionV>"
+                + extent + "<wp:wrapNone/>" + group + "</wp:anchor>"));
+        floats(floating);
+        PortableDocument written = lists(blocks(floating).get(0), new Paragraph(new TextRun("x")));
+        byte[] docx = Packages.write(written, DocumentFormat.DOCX);
+        valid(docx, "a floating area as DOCX");
+        floats(Packages.read(docx, DocumentFormat.DOCX));
+        byte[] odt = Packages.write(written, DocumentFormat.ODT);
+        valid(odt, "a floating area as ODT");
+        assertTrue(Packages.readText(odt, "content.xml").contains("style:vertical-pos=\"bottom\"") && Packages.readText(odt, "content.xml").contains("text:anchor-type=\"paragraph\""));
+
+        // Lines that are not broken in Word need a wider box; centred text grows to both sides, up to the group's edge.
+        for (String alignment : List.of("left", "center")) {
+            String unwrapped = wsp(2540000, 1270000, "10,000,000").replace("</wps:wsp>", "<wps:bodyPr wrap='none'/></wps:wsp>").replace("<w:p>", "<w:p><w:pPr><w:jc w:val='" + alignment + "'/></w:pPr>");
+            DrawingShape box = ((PositionedArea) blocks(docx(drawing("<wp:inline>" + extent + group.replace(wsp(2540000, 1270000, "one"), unwrapped) + "</wp:inline>"))).get(0)).items().get(0);
+            assertTrue(box.width().points() >= 75, alignment);
+            assertEquals(alignment.equals("center") ? 75 : 50, points(box.offsetX()) + (alignment.equals("center") ? box.width().points() / 2 : 0), 0.01, alignment);
+        }
+
+        // Word 2007 and older.
+        PositionedArea vml = (PositionedArea) blocks(docx("<w:p><w:r><w:pict xmlns:v='urn:schemas-microsoft-com:vml'><v:group style='position:absolute;margin-left:10pt;margin-top:20pt;width:200pt;height:100pt' coordorigin='100,0' coordsize='400,200'>"
+                + "<v:rect style='position:absolute;left:200;top:100;width:100;height:50'><v:textbox><w:txbxContent><w:p><w:r><w:t>old</w:t></w:r></w:p></w:txbxContent></v:textbox></v:rect></v:group></w:pict></w:r></w:p>")).get(0);
+        assertEquals(ImageWrap.IN_FRONT, vml.wrap());
+        assertEquals(10, points(vml.offsetX()), 0.01);
+        assertEquals(20, points(vml.offsetY()), 0.01);
+        at(vml.items().get(0), 50, 50, 50, 25, "old");
+    }
+
+    /** The area is the box around the members (10 to 120 pt, 20 to 90 pt); the nested group is flattened. */
+    private static void holds(PositionedArea area) {
+        assertEquals(110, area.width().points(), 0.1);
+        assertEquals(70, area.height().points(), 0.1);
+        assertEquals("alt", area.altText());
+        assertEquals(List.of(ShapeKind.TEXT_BOX, ShapeKind.FREEFORM, ShapeKind.RECTANGLE), area.items().stream().map(DrawingShape::kind).toList());
+        double[][] places = {{20, 30}, {0, 0}, {85, 45}};
+        for (int index = 0; index < places.length; index++) {
+            assertEquals(places[index][0], points(area.items().get(index).offsetX()), 0.1);
+            assertEquals(places[index][1], points(area.items().get(index).offsetY()), 0.1);
+        }
+        assertEquals("one", text(area.items().get(0).content().get(0)));
+        assertEquals("#FF0000", area.items().get(0).fill().toString());
+        assertEquals(90, area.items().get(2).rotation(), 0.1);
+    }
+
+    private static String odtGroup(String anchor) {
+        return "<text:p>x</text:p><text:p><draw:g draw:style-name=\"g\" text:anchor-type=\"" + anchor + "\"><svg:title>alt</svg:title>"
+                + "<draw:custom-shape draw:style-name=\"s\" svg:x=\"30pt\" svg:y=\"50pt\" svg:width=\"90pt\" svg:height=\"40pt\"><text:p>one</text:p>"
+                + "<draw:enhanced-geometry draw:type=\"rectangle\" draw:enhanced-path=\"M 0 0\"/></draw:custom-shape>"
+                + "<draw:g><draw:line svg:x1=\"10pt\" svg:y1=\"90pt\" svg:x2=\"40pt\" svg:y2=\"20pt\"/>"
+                + "<draw:rect svg:width=\"20pt\" svg:height=\"10pt\" draw:transform=\"rotate (-1.5707963) translate (110pt 60pt)\"/></draw:g></draw:g></text:p>";
+    }
+
+    @Test
+    void readsOdtShapeGroups() throws IOException {
+        PositionedArea inline = (PositionedArea) blocks(odt(odtGroup("as-char")).document()).get(1);
+        assertEquals(ImageWrap.NONE, inline.wrap());
+        holds(inline);
+        ReadResult read = odt(odtGroup("paragraph"));
+        PositionedArea floating = (PositionedArea) blocks(read.document()).get(1);
+        assertTrue(floating.wrap() == ImageWrap.IN_FRONT && floating.horizontalRelativeTo() == HorizontalAnchor.PAGE && read.warnings().isEmpty(), read.warnings().toString());
+        assertEquals(10, points(floating.offsetX()), 0.1);
+        assertEquals(20, points(floating.offsetY()), 0.1);
+        holds(floating);
+
+        // The same group through every format that has groups, and a control and a picture in an area.
+        PositionedArea mixed = new PositionedArea(pt(100), pt(50), List.of(box(40, 20, new FormField(FormFieldKind.TEXT, "name")), box(40, 20, picture()).withOffsetX(pt(60)).withOffsetY(pt(30))));
+        for (DocumentFormat format : PACKAGES) {
+            byte[] bytes = Packages.write(lists(new Paragraph(new TextRun("x")), floating, mixed), format);
+            valid(bytes, "an ODT group as " + format);
+            List<PositionedArea> again = all(Packages.read(bytes, format), PositionedArea.class);
+            assertEquals(2, again.size());
+            holds(again.get(0));
+            assertEquals(2, again.get(1).items().size());
+        }
+    }
+
+    private static DrawingShape shape(String element) throws IOException {
+        return all(odt("<text:p>" + element + "</text:p>").document(), DrawingShape.class).get(0);
+    }
+
+    private static DrawingShape custom(String path, String more, String equations) throws IOException {
+        return shape("<draw:custom-shape draw:style-name=\"s\" svg:width=\"100pt\" svg:height=\"50pt\"><draw:enhanced-geometry svg:viewBox=\"0 0 200 100\" " + more + " draw:enhanced-path=\"" + path + "\">"
+                + equations + "</draw:enhanced-geometry></draw:custom-shape>");
+    }
+
+    private static String steps(DrawingShape shape) {
+        return shape.path().stream().map(step -> switch (step.command()) {
+            case CLOSE -> "Z";
+            case CUBIC_TO -> "C" + Arrays.stream(new Length[] {step.x1(), step.y1(), step.x2(), step.y2(), step.x(), step.y()}).map(length -> Long.toString(Math.round(length.points()))).collect(Collectors.joining(","));
+            default -> step.command().name().charAt(0) + "" + Math.round(step.x().points()) + "," + Math.round(step.y().points());
+        }).collect(Collectors.joining(" "));
+    }
+
+    @Test
+    void readsOdtOutlines() throws IOException {
+        String equations = "<draw:equation draw:name=\"a\" draw:formula=\"$0 *2+-(right-190)\"/><draw:equation draw:name=\"b\" draw:formula=\"if(?a -50,min(?a ,80),0)/2\"/>";
+        assertEquals("M35,0 L100,18 L0,50 Z", steps(custom("M ?a 0 L right ?b left bottom Z N", "draw:modifiers=\"40\"", equations)));
+        assertEquals("M100,0 L80,10", steps(custom("M 0 0 L 40 20 N", "draw:mirror-horizontal=\"true\"", "")));
+        assertEquals("M0,50 C28,50,50,28,50,0", steps(custom("M 0 100 X 100 0 N", "", "")));
+        assertEquals("M100,25 C100,39,78,50,50,50", steps(custom("U 100 50 100 50 0 90 N", "", "")));
+        assertEquals("M100,25 C100,39,78,50,50,50", steps(custom("V 0 0 200 100 200 50 100 100 N", "", "")));
+        assertNotNull(custom("M 0 0 L 40 20 N", "", "").fill());
+        assertNull(custom("M 0 0 L 40 20 F N", "", "").fill());
+        assertEquals("M1,1 L3,1 L4,1 L4,3 C4,4,5,5,6,5 C7,5,7,4,7,3 Z",
+                steps(shape("<draw:path svg:width=\"10pt\" svg:height=\"10pt\" svg:viewBox=\"0 0 10 10\" svg:d=\"m1 1l2 0h1v2c0 1 1 2 2 2s1-1 1-2z\"/>")));
+        assertEquals("M0,0 L10,0 L5,10 Z", steps(shape("<draw:polygon svg:width=\"10pt\" svg:height=\"10pt\" svg:viewBox=\"0 0 100 100\" draw:points=\"0,0 100,0 50,100\"/>")));
+
+        // The way of a connector counts in hundredths of a millimetre from its start (1 pt = 35.28).
+        DrawingShape connector = shape("<draw:connector text:anchor-type=\"paragraph\" svg:x1=\"100pt\" svg:y1=\"50pt\" svg:x2=\"60pt\" svg:y2=\"90pt\" svg:d=\"M3528 1764v706h-1411v705\"/>");
+        assertEquals("M40,0 L40,20 L0,20 L0,40", steps(connector));
+        assertEquals(60, connector.offsetX().points(), 0.1);
+        assertEquals(50, connector.offsetY().points(), 0.1);
+
+        // An equation that refers to itself and a path with an unknown command are reported, not followed.
+        for (String[] bad : new String[][] {{"M ?a 0 L 1 1 N", "?a +1"}, {"M 0 0 G 1 1 1 1 N", "1"}, {"M ?a 0 L 1 1 N", "(".repeat(100_000)}}) {
+            ReadResult read = odt("<text:p>x<draw:custom-shape svg:width=\"100pt\" svg:height=\"50pt\"><draw:enhanced-geometry svg:viewBox=\"0 0 200 100\" draw:enhanced-path=\"" + bad[0]
+                    + "\"><draw:equation draw:name=\"a\" draw:formula=\"" + bad[1] + "\"/></draw:enhanced-geometry></draw:custom-shape></text:p>");
+            assertEquals(List.of("Paragraph"), kinds(blocks(read.document())));
+            assertTrue(read.warnings().stream().anyMatch(warning -> warning.message().contains("outline of a shape")));
+        }
+    }
+
+    @Test
+    void readsGrowingOdtFrames() throws IOException {
+        // A frame of LibreOffice states its least height; a list and a table in it give their paragraphs.
+        ReadResult read = odt("<text:p>x<draw:frame svg:width=\"100pt\"><draw:text-box fo:min-height=\"20pt\"><text:p>" + "word ".repeat(40).strip() + "</text:p>"
+                + "<table:table><table:table-column/><table:table-row><table:table-cell><text:p>cell</text:p></table:table-cell></table:table-row></table:table>"
+                + "</draw:text-box></draw:frame></text:p><text:p>y<draw:frame><draw:text-box fo:min-height=\"90pt\" fo:min-width=\"1pt\"><text:p>short</text:p></draw:text-box></draw:frame></text:p>");
+        assertEquals(List.of("Paragraph", "DrawingShape", "Paragraph", "DrawingShape"), kinds(blocks(read.document())));
+        DrawingShape grown = (DrawingShape) blocks(read.document()).get(1);
+        DrawingShape narrow = (DrawingShape) blocks(read.document()).get(3);
+        assertEquals(100, grown.width().points(), 0.1);
+        assertTrue(grown.height().points() > 100 && grown.height().points() < 200 && text(grown.content().get(1)).equals("cell"), grown.height().toString());
+        assertTrue(narrow.width().points() > 25 && narrow.width().points() < 60, narrow.width().toString());
+        assertEquals(90, narrow.height().points(), 0.1);
+        assertTrue(read.warnings().stream().anyMatch(warning -> warning.message().contains("give their paragraphs")));
+
+        // The border and the background of a frame; the colours of a shape among the defaults.
+        DrawingShape frame = shape("<draw:frame draw:style-name=\"f\" svg:width=\"50pt\" svg:height=\"50pt\"><draw:text-box><text:p>x</text:p></draw:text-box></draw:frame>");
+        assertTrue(frame.fill().toString().equals("#00FF00") && frame.outline().toString().equals("#0000FF") && frame.outlineWidth().points() == 2 && frame.dash() == ShapeDash.DASH);
+        DrawingShape plain = all(odt("<text:p><draw:rect svg:width=\"50pt\" svg:height=\"50pt\"/></text:p>", "<style:default-style style:family=\"graphic\"><style:graphic-properties draw:fill-color=\"#123456\" svg:stroke-color=\"#654321\"/></style:default-style>").document(), DrawingShape.class).get(0);
+        assertTrue(plain.fill().toString().equals("#123456") && plain.outline().toString().equals("#654321"));
+
+        // The picture of a frame with a caption stands above its text, also after a write.
+        List<Block> caption = all(Packages.read(Packages.write(lists(box(90, 60, picture(new TextRun("Figure")))), DocumentFormat.ODT), DocumentFormat.ODT), DrawingShape.class).get(0).content();
+        assertEquals(List.of("[InlineImage]", "Figure"), caption.stream().map(CorpusFindingTest::text).toList());
+    }
+
+    private static int pdfLength(DrawingShape shape, boolean inCell) {
+        Block block = inCell ? new TableBlock(List.of(new TableRow(new TableCell(List.of(shape))))) : new PositionedArea(pt(90), pt(90), List.of(shape));
+        return Packages.write(lists(block), DocumentFormat.PDF).length;
+    }
+
+    @Test
+    void drawsShapesInCellsAndTurnedShapesInGroups() {
+        DrawingShape box = box(50, 20, new Paragraph(new TextRun("turned"))).withOutline(Color.BLACK);
+        assertTrue(pdfLength(box, true) > pdfLength(new DrawingShape(ShapeKind.RECTANGLE, pt(50), pt(20)), true));
+        assertTrue(pdfLength(box.withRotation(30), false) > pdfLength(box, false));
+    }
+
+    @Test
+    void readsEmptyOdtParagraphs() throws IOException {
+        // An empty paragraph is a line, as from DOCX; one that only holds a drawing that is not mapped and the bare one of an empty cell are not.
+        PortableDocument read = odt("<text:p>a</text:p><text:p/><text:p text:style-name=\"Standard\"><text:soft-page-break/></text:p><text:p><draw:caption/></text:p><table:table><table:table-column table:number-columns-repeated=\"3\"/><table:table-row>"
+                + "<table:table-cell><text:p/></table:table-cell><table:table-cell><text:p text:style-name=\"Standard\"/></table:table-cell><table:table-cell><text:p>b</text:p><text:p/></table:table-cell></table:table-row></table:table>").document();
+        assertEquals(List.of("Paragraph", "Paragraph", "Paragraph", "TableBlock"), kinds(blocks(read)));
+        assertTrue(text(blocks(read).get(1)).isEmpty() && text(blocks(read).get(2)).isEmpty());
+        assertEquals(List.of(0, 1, 2), ((TableBlock) blocks(read).get(3)).rows().get(0).cells().stream().map(cell -> cell.blocks().size()).toList());
+        for (DocumentFormat format : PACKAGES) {
+            assertEquals(List.of("Paragraph", "Paragraph", "Paragraph", "TableBlock"), kinds(blocks(Packages.read(Packages.write(lists(blocks(read).toArray(Block[]::new)), format), format))), format.toString());
+            // An empty numbered paragraph has its number, as in Word.
+            ListBlock list = new ListBlock("N", List.of(new ListItem(new Paragraph(new TextRun("x"))), new ListItem(new Paragraph(List.<Inline>of()))));
+            assertEquals(2, blocks(Packages.read(Packages.write(lists(list), format), format)).stream().mapToInt(block -> ((ListBlock) block).items().size()).sum(), format.toString());
+        }
+    }
+
+    @Test
+    void readsLandscapePages() throws IOException {
+        // The page lies in the file as it is printed; the model keeps it upright with an orientation.
+        PortableDocument landscape = docx("<w:p/><w:sectPr><w:pgSz w:w='16838' w:h='11906' w:orient='landscape'/></w:sectPr>");
+        for (DocumentFormat format : PACKAGES) {
+            Section section = Packages.read(Packages.write(new PortableDocument(new DocumentMetadata(), landscape.sections().get(0)), format), format).sections().get(0);
+            assertEquals(PageOrientation.LANDSCAPE, section.orientation());
+            assertEquals(841.9, section.pageSize().height().points(), 0.1);
+            assertEquals(595.3, section.pageSize().width().points(), 0.1);
+        }
+        assertTrue(new String(Packages.write(landscape, DocumentFormat.PDF), StandardCharsets.ISO_8859_1).contains("/MediaBox [0 0 841.9 595.3"));
+    }
+
+    @Test
+    void keepsOdtPartsWithoutMediaType() {
+        byte[] odt = Packages.addPart(Packages.write(lists(item("a", 1)), DocumentFormat.ODT), "extra.bin", "x");
+        assertTrue(Packages.readText(odt, "META-INF/manifest.xml").contains("manifest:media-type=\"\""));
+        assertEquals("x", Packages.readText(Packages.write(Packages.read(odt, DocumentFormat.ODT), DocumentFormat.ODT), "extra.bin"));
+    }
+
+    /** A paragraph with tab stops and formatting of its own over a named style kept only the named style in ODT (.NET). */
+    @Test
+    void keepsFormattingWithTabStops() {
+        ParagraphStyle tabs = new ParagraphStyle().withTabStops(List.of(new TabStop(pt(100), TabStopAlignment.RIGHT)));
+        assertEquals(tabs, new ParagraphStyle().withTabStops(List.of(new TabStop(pt(100), TabStopAlignment.RIGHT))));
+        assertNotEquals(tabs, new ParagraphStyle().withTabStops(List.of()));
+        PortableDocument document = new PortableDocument(new DocumentMetadata(), new Section(new Paragraph(new TextRun("centred")).withStyle(tabs.withStyleName("Mine").withAlignment(TextAlignment.CENTER))))
+                .withStyles(List.of(tabs.withStyleName("Mine")));
+        PortableDocument docx = Packages.read(Packages.write(document, DocumentFormat.DOCX), DocumentFormat.DOCX);
+        assertEquals(TextAlignment.CENTER, ((Paragraph) blocks(Packages.read(Packages.write(docx, DocumentFormat.ODT), DocumentFormat.ODT)).get(0)).style().alignment());
+    }
+}

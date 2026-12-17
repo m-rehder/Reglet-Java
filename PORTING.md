@@ -172,7 +172,11 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
 - [x] Facade: `DocumentFormat.FLAT_OPC` (`.xml`), rows of an XML data source in a default namespace. MCP: `max_characters` of
   `read_workbook`, the PDF tools write `.pdf` only. `MARKDOWN`, `TEXT`, `RTF`, `DOC`, the `render_page` tool and XPS come with
   their packages (the order of the enum then follows .NET)
-- [ ] The changed and new C# checks of these modules in `reglet-compat`
+- [x] Checks in `reglet-compat`: `CorpusFindingChecks` (but for plain text and RTF), the changed ones of PDF/A and PDF/UA, forms,
+  diagrams, bookmarks, diagnostics and the regressions; the pictures are covered by `parity/images`
+- [ ] New packages one by one: Markdown and plain text, RTF, DOC, Imaging (PNG, XPS), CSS. With RTF the checks that write it:
+  `ContentsTemplateChecks`, `ListIndentChecks`, `ListLabelChecks`, `TocCopyChecks`, `OdtImportChecks`, `ImportFixChecks`
+- [ ] At the end: guide, feature matrix and `llms.txt` for the new formats and options
 
 In Java: `ImageConversion.ForReading`/`Decode` → `internal.ImageReading`, `ReaderGuard.Warn` → `internal.WarningList.addOnce` (the
 readers create a `WarningList`), `TextBoxContent.Flatten(…, out simplified)` → record `Flat`.

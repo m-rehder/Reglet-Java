@@ -770,4 +770,40 @@ class RegressionTest {
             throw new UncheckedIOException(exception);
         }
     }
+
+    /** A lone surrogate (from a damaged source) next to East Asian text threw in the spacing between scripts (writer fuzzing, 2026-12-07). */
+    @Test
+    void pdfSpacesEastAsianTextWithLoneSurrogates() {
+        assertTrue(Packages.write(document(new Paragraph(List.of(new TextRun("日本\uDC00"), new TextRun("a\uD800"), new TextRun("\uDC00日"), new TextRun("\uD800")))), DocumentFormat.PDF).length > 0);
+    }
+
+    /** A label was shortened one character at a time, measuring the whole prefix each time (writer fuzzing, 2026-12-07). */
+    @Test
+    void pdfShortensLongChartLabelsQuickly() {
+        com.maganati.reglet.Chart chart = new com.maganati.reglet.Chart(com.maganati.reglet.ChartKind.COLUMN,
+                List.of(new com.maganati.reglet.ChartSeries("S", List.of(1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0))), java.util.Collections.nCopies(10, "W".repeat(20_000)));
+        String content = org.junit.jupiter.api.Assertions.assertTimeout(java.time.Duration.ofSeconds(2), () -> pdfContent(document(chart)));
+        // The ellipsis is WinAnsi 0x85, written as the PDF octal escape \205.
+        assertTrue(java.util.regex.Pattern.compile("\\(W+\\\\205\\) Tj").matcher(content).find(), "the label is shortened with an ellipsis");
+    }
+
+    /** Numbers in content streams are written by hand as the format "0.###" writes them. */
+    @Test
+    void pdfWritesNumbersAsTheFormatDoes() {
+        java.util.Random random = new java.util.Random(41);
+        List<Double> values = new java.util.ArrayList<>(List.of(0.0, -0.0, 0.0005, -0.0005, 0.0015, 1.0005, 2.675, 999.9995, -999.9995, 0.12349999999999999, 1e-9, 841.89, 595.276, 123456789.123, 1e20));
+        for (int index = 0; index < 100_000; index++) {
+            int thousandths = random.nextInt(-2_000_000, 2_000_000);
+            values.add(switch (index % 4) {
+                case 0 -> (random.nextDouble() - 0.5) * 2000;
+                case 1 -> thousandths / 1000.0;
+                case 2 -> (thousandths + 0.5) / 1000.0;
+                default -> thousandths / 1000.0 + (random.nextDouble() - 0.5) * 1e-9;
+            });
+        }
+        for (double value : values) {
+            String format = com.maganati.reglet.internal.NetFormat.fixed(value, 3);
+            assertEquals(format.equals("-0") ? "0" : format, Internals.call("com.maganati.reglet.pdf.PdfContentWriter", "number", value), Double.toString(value));
+        }
+    }
 }
