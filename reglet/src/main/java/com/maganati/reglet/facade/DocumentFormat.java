@@ -13,7 +13,9 @@ public enum DocumentFormat {
     /** Portable Document Format according to ISO 32000-1 ({@code .pdf}). */
     PDF,
     /** HTML (a subset, ADR-0032). */
-    HTML;
+    HTML,
+    /** Flat OPC: a DOCX package as one XML file, Word's "Word XML Document" ({@code .xml}, ADR-0053). */
+    FLAT_OPC;
 
     /** Determines the format from a file extension (normalized); shared by reader and writer. */
     static DocumentFormat fromPath(String path) {
@@ -26,14 +28,15 @@ public enum DocumentFormat {
         int dot = path.lastIndexOf('.');
         String extension = dot > slash && dot < path.length() - 1 ? path.substring(dot).toLowerCase(Locale.ROOT) : "";
         if (extension.isEmpty()) {
-            throw new UnsupportedFeatureException("The file has no extension. Allowed are .docx, .odt, .pdf and .html.");
+            throw new UnsupportedFeatureException("The file has no extension. Allowed are .docx, .odt, .pdf, .html and .xml.");
         }
         return switch (extension) {
             case ".docx" -> DOCX;
             case ".odt" -> ODT;
             case ".pdf" -> PDF;
             case ".html", ".htm" -> HTML;
-            default -> throw new UnsupportedFeatureException("Unknown file extension '" + extension + "'. Allowed are .docx, .odt, .pdf and .html.");
+            case ".xml" -> FLAT_OPC;
+            default -> throw new UnsupportedFeatureException("Unknown file extension '" + extension + "'. Allowed are .docx, .odt, .pdf, .html and .xml.");
         };
     }
 }

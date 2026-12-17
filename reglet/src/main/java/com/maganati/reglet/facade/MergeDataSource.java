@@ -109,7 +109,9 @@ public final class MergeDataSource {
         if (root == null) {
             throw new IOException("The XML data source is empty.");
         }
-        List<XElement> elements = rowElement == null ? root.elements() : root.descendants(XName.of(rowElement));
+        // By local name, as the fields are read: a default namespace of the file does not hide the rows.
+        List<XElement> elements = rowElement == null ? root.elements() : root.descendants().stream()
+                .filter(element -> element.name().localName().equals(rowElement) || element.name().toString().equals(rowElement)).toList();
         List<Map<String, String>> result = new ArrayList<>();
         for (XElement element : elements) {
             Map<String, String> row = newRow();

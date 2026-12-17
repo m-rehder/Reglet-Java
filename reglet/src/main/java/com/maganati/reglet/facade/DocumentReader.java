@@ -52,7 +52,7 @@ public final class DocumentReader {
         Objects.requireNonNull(input, "input");
         Cancellation.check();
         return switch (Objects.requireNonNull(format, "format")) {
-            case DOCX -> new DocxDocumentReader().read(input, DocxReadOptions.DEFAULT.withPassword(password));
+            case DOCX, FLAT_OPC -> new DocxDocumentReader().read(input, DocxReadOptions.DEFAULT.withPassword(password));
             case ODT -> new OdtDocumentReader().read(input, OdtReadOptions.DEFAULT.withPassword(password));
             case PDF -> new PdfDocumentReader().read(input, PdfReadOptions.DEFAULT.withPassword(password));
             case HTML -> dispatch(input, format);
@@ -80,7 +80,7 @@ public final class DocumentReader {
 
     private static ReadResult dispatch(InputStream input, DocumentFormat format) throws IOException {
         return switch (Objects.requireNonNull(format, "format")) {
-            case DOCX -> new DocxDocumentReader().read(input);
+            case DOCX, FLAT_OPC -> new DocxDocumentReader().read(input);
             case ODT -> new OdtDocumentReader().read(input);
             case PDF -> new PdfDocumentReader().read(input);
             case HTML -> new HtmlDocumentReader().read(input);

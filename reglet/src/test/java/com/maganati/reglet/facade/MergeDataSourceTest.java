@@ -191,4 +191,11 @@ class MergeDataSourceTest {
         }
         return buffer.toByteArray();
     }
+
+    @Test
+    void findsRowsInADefaultNamespace() throws java.io.IOException {
+        var rows = MergeDataSource.fromXml(new java.io.StringReader("<data xmlns=\"urn:x\"><group><row><Name>Ann</Name></row></group></data>"), "row");
+        assertEquals(1, rows.size());
+        assertEquals("Ann", rows.get(0).get("Name"));
+    }
 }

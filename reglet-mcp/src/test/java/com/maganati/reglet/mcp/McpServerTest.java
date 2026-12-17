@@ -70,16 +70,23 @@ class McpServerTest {
 
         tools.createWorkbook("sums.xlsx", List.of(new SheetInput("Items", List.of(List.of("Item", "Qty", "Price", "Total"), List.of("Arm", "4", "89.9", "=B2*C2"),
                 Arrays.asList("Note", "n/a", null, "")))), true, false);
-        String sheet = tools.readWorkbook("sums.xlsx", 200);
+        String sheet = tools.readWorkbook("sums.xlsx", 200, 20_000);
         assertTrue(sheet.contains("## Items") && sheet.contains("2\tArm\t4\t89.9\t=B2*C2") && sheet.contains("3\tNote\tn/a"), sheet);
         assertTrue(tools.validateFile("sums.xlsx").contains("XLSX: valid"));
         throwsMcp(() -> tools.createWorkbook("bad.xlsx", List.of(new SheetInput("a/b", List.of())), true, false), "not a valid sheet name");
         throwsMcp(() -> tools.createWorkbook("bad.docx", List.of(new SheetInput("S", null)), true, false), ".xlsx or .ods");
         tools.createWorkbook("sums.ods", List.of(new SheetInput("Items", List.of(List.of("Item", "Qty", "Price", "Total"), List.of("Arm", "4", "89.9", "=B2*C2"),
                 Arrays.asList("Note", "n/a", null, "")))), true, false);
-        assertEquals(sheet, tools.readWorkbook("sums.ods", 200), "create_workbook and read_workbook give the same for .ods as for .xlsx");
+        assertEquals(sheet, tools.readWorkbook("sums.ods", 200, 20_000), "create_workbook and read_workbook give the same for .ods as for .xlsx");
         assertTrue(tools.validateFile("sums.ods").contains("ODS: valid"), "the ODS workbook is valid");
 
+        assertTrue(tools.readWorkbook("sums.xlsx", 200, 100).length() <= 100 && !tools.readWorkbook("sums.xlsx", 200, 100).isEmpty());
+        tools.createWorkbook("long.xlsx", List.of(new SheetInput("Long", List.of(List.of("x".repeat(5_000))))), true, false);
+        assertTrue(tools.readWorkbook("long.xlsx", 200, 100).endsWith("[… cut at 100 characters]"), "a long cell is cut");
+
+        // The PDF tools write PDF files only, not a script or a dot file.
+        throwsMcp(() -> tools.mergePdfs(List.of("report.pdf"), "run.sh", false), "must end in .pdf");
+        throwsMcp(() -> tools.extractPdfPages("report.pdf", "1", ".pdf", false), "must end in .pdf");
         tools.mergePdfs(List.of("report.pdf", "report.pdf"), "both.pdf", false);
         int pages = pdfPages(root.resolve("both.pdf"));
         tools.extractPdfPages("both.pdf", "2-" + pages, "rest.pdf", false);
@@ -139,13 +146,13 @@ class McpServerTest {
             assertEquals(numbers[index], DocumentTools.number(values[index]) != null, "'" + values[index] + "'");
         }
         tools.createWorkbook("codes.xlsx", List.of(new SheetInput("S", List.of(List.of("Postcode", "Phone"), List.of("01067", "+49 351 1234")))), true, false);
-        assertTrue(tools.readWorkbook("codes.xlsx", 200).contains("2\t01067\t+49 351 1234"));
+        assertTrue(tools.readWorkbook("codes.xlsx", 200, 20_000).contains("2\t01067\t+49 351 1234"));
         Workbook wide = new Workbook();
         wide.addWorksheet("W").cell(1, 500).setValue("far");
         try (OutputStream file = Files.newOutputStream(root.resolve("wide.xlsx"))) {
             new XlsxWorkbookWriter().write(wide, file);
         }
-        String wideText = tools.readWorkbook("wide.xlsx", 200);
+        String wideText = tools.readWorkbook("wide.xlsx", 200, 20_000);
         assertTrue(wideText.contains("[columns after 200 are not shown]") && wideText.length() < 2000);
     }
 

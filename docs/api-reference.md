@@ -24,6 +24,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `ODT` — OpenDocument Text according to ODF 1.3 (`.odt`).
 - `PDF` — Portable Document Format according to ISO 32000-1 (`.pdf`).
 - `HTML` — HTML (a subset, ADR-0032).
+- `FLAT_OPC` — Flat OPC: a DOCX package as one XML file, Word's "Word XML Document" (`.xml`, ADR-0053).
 
 #### DocumentReader
 

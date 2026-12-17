@@ -105,6 +105,7 @@ public final class DocumentWriter {
             case DOCX -> new DocxDocumentWriter().write(document, output, (DocxWriteOptions) options);
             case ODT -> new OdtDocumentWriter().write(document, output, (OdtWriteOptions) options);
             case PDF -> new PdfDocumentWriter().write(document, output, (PdfWriteOptions) options);
+            case FLAT_OPC -> new DocxDocumentWriter().write(document, output, (options != null ? (DocxWriteOptions) options : DocxWriteOptions.DEFAULT).withFlatOpc(true));
             case HTML -> new HtmlDocumentWriter().write(document, output, (HtmlWriteOptions) options);
         };
     }
@@ -114,7 +115,7 @@ public final class DocumentWriter {
             throw new IllegalArgumentException("Unknown output format.");
         }
         boolean mismatch = options != null && switch (format) {
-            case DOCX -> !(options instanceof DocxWriteOptions);
+            case DOCX, FLAT_OPC -> !(options instanceof DocxWriteOptions);
             case ODT -> !(options instanceof OdtWriteOptions);
             case PDF -> !(options instanceof PdfWriteOptions);
             case HTML -> !(options instanceof HtmlWriteOptions);
@@ -125,5 +126,5 @@ public final class DocumentWriter {
     }
 
     /** The .NET names of the formats, for messages. */
-    static final String[] NAMES = {"Docx", "Odt", "Pdf", "Html"};
+    static final String[] NAMES = {"Docx", "Odt", "Pdf", "Html", "FlatOpc"};
 }

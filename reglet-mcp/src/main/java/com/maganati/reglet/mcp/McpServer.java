@@ -34,15 +34,15 @@ public final class McpServer {
         this.policy = policy;
         DocumentTools documents = new DocumentTools(policy);
         add("create_document", "Creates a DOCX, ODT, PDF or HTML file (by the extension of output_path) from Markdown: headings, paragraphs with **bold**, *italic* and `code`, bullet and numbered lists, pipe tables with a header row, and --- for a page break.", false,
-                schema(required("output_path", string("The file to write, ending in .docx, .odt, .pdf or .html.")), required("markdown", string("The content as Markdown.")),
+                schema(required("output_path", string("The file to write, ending in .docx, .xml, .odt, .pdf or .html.")), required("markdown", string("The content as Markdown.")),
                         optional("title", string("The document title (metadata)."), null), optional("overwrite", bool("Replace the file if it exists."), false)),
                 a -> documents.createDocument(a.string("output_path"), a.string("markdown"), a.string("title"), a.bool("overwrite")));
         add("convert_document", "Converts a document between DOCX, ODT, PDF and HTML; the formats come from the file extensions. Reading keeps the content (text, formatting, tables, lists, pictures), not every layout detail.", false,
-                schema(required("input_path", string("The file to read (.docx, .odt, .pdf or .html).")), required("output_path", string("The file to write (.docx, .odt, .pdf or .html).")),
+                schema(required("input_path", string("The file to read (.docx, .xml, .odt, .pdf or .html).")), required("output_path", string("The file to write (.docx, .xml, .odt, .pdf or .html).")),
                         optional("overwrite", bool("Replace the output file if it exists."), false)),
                 a -> documents.convertDocument(a.string("input_path"), a.string("output_path"), a.bool("overwrite")));
         add("read_document", "Reads a DOCX, ODT, PDF or HTML file and returns its content as Markdown-like text: headings, paragraphs, lists and tables.", true,
-                schema(required("path", string("The file to read (.docx, .odt, .pdf or .html).")),
+                schema(required("path", string("The file to read (.docx, .xml, .odt, .pdf or .html).")),
                         optional("max_characters", integer("The most characters to return (default 20000)."), (long) DocumentTools.DEFAULT_MAX_CHARACTERS)),
                 a -> documents.readDocument(a.string("path"), a.integer("max_characters", DocumentTools.DEFAULT_MAX_CHARACTERS)));
         add("fill_template", "Fills the {{Name}} placeholders of a DOCX or ODT template with text and writes the result in the same format; styles and layout of the template stay.", false,
@@ -56,8 +56,9 @@ public final class McpServer {
                 schema(required("path", string("The file to check."))),
                 a -> documents.validateFile(a.string("path")));
         add("read_workbook", "Reads a workbook (Excel .xlsx or LibreOffice .ods) and returns each sheet as tab-separated rows of the values as the spreadsheet shows them; formulas are shown as =FORMULA when the file has no calculated value.", true,
-                schema(required("path", string("The workbook to read (.xlsx or .ods).")), optional("max_rows", integer("The most rows to return per sheet (default 200)."), 200L)),
-                a -> documents.readWorkbook(a.string("path"), a.integer("max_rows", 200)));
+                schema(required("path", string("The workbook to read (.xlsx or .ods).")), optional("max_rows", integer("The most rows to return per sheet (default 200)."), 200L),
+                        optional("max_characters", integer("The most characters to return (default 20000)."), (long) DocumentTools.DEFAULT_MAX_CHARACTERS)),
+                a -> documents.readWorkbook(a.string("path"), a.integer("max_rows", 200), a.integer("max_characters", DocumentTools.DEFAULT_MAX_CHARACTERS)));
         Map<String, Object> sheet = Map.of("type", "object", "properties", props(
                 optional("name", string("The sheet name: 1-31 characters, none of [ ] : * ? / \\."), null),
                 optional("rows", Map.of("type", "array", "description", "The rows, each a list of cell values as text.",
@@ -68,11 +69,11 @@ public final class McpServer {
                 a -> documents.createWorkbook(a.string("output_path"), a.sheets("sheets"), a.bool("header", true), a.bool("overwrite")));
         add("merge_pdfs", "Merges the pages of several PDF files into one, in the given order.", false,
                 schema(required("input_paths", Map.of("type", "array", "items", Map.of("type", "string"), "description", "The PDF files to merge, in order.")),
-                        required("output_path", string("The PDF to write.")), optional("overwrite", bool("Replace the output file if it exists."), false)),
+                        required("output_path", string("The PDF to write (.pdf).")), optional("overwrite", bool("Replace the output file if it exists."), false)),
                 a -> documents.mergePdfs(a.stringList("input_paths"), a.string("output_path"), a.bool("overwrite")));
         add("extract_pdf_pages", "Writes chosen pages of a PDF into a new PDF, e.g. \"1-3,5\" (1-based, in the given order).", false,
                 schema(required("input_path", string("The PDF to read.")), required("pages", string("The pages, such as \"2\", \"1-3\" or \"1-3,7,5\".")),
-                        required("output_path", string("The PDF to write.")), optional("overwrite", bool("Replace the output file if it exists."), false)),
+                        required("output_path", string("The PDF to write (.pdf).")), optional("overwrite", bool("Replace the output file if it exists."), false)),
                 a -> documents.extractPdfPages(a.string("input_path"), a.string("pages"), a.string("output_path"), a.bool("overwrite")));
     }
 

@@ -169,7 +169,10 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   the same as .NET but for the text of an SVG error (3 files), files with the time or a GUID of now, and the order of the
   structure elements in 5 files, where .NET reuses the place of a removed entry in its `Dictionary`.
   Not ported: `LayoutPause` (pauses for WebAssembly). With the CSS layout come `PdfTag`, translations, bookmarks of a canvas page
-- [ ] Facade, MCP; then the changed and new C# checks of these modules in `reglet-compat`
+- [x] Facade: `DocumentFormat.FLAT_OPC` (`.xml`), rows of an XML data source in a default namespace. MCP: `max_characters` of
+  `read_workbook`, the PDF tools write `.pdf` only. `MARKDOWN`, `TEXT`, `RTF`, `DOC`, the `render_page` tool and XPS come with
+  their packages (the order of the enum then follows .NET)
+- [ ] The changed and new C# checks of these modules in `reglet-compat`
 
 In Java: `ImageConversion.ForReading`/`Decode` → `internal.ImageReading`, `ReaderGuard.Warn` → `internal.WarningList.addOnce` (the
 readers create a `WarningList`), `TextBoxContent.Flatten(…, out simplified)` → record `Flat`.

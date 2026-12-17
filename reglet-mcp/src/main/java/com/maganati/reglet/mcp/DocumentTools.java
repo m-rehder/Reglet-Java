@@ -135,7 +135,7 @@ public final class DocumentTools {
     }
 
     /** {@code read_workbook}. */
-    public String readWorkbook(String path, int maxRows) {
+    public String readWorkbook(String path, int maxRows, int maxCharacters) {
         Path input = paths.existing(path);
         Workbook workbook = guard(() -> {
             try (InputStream stream = ReaderGuard.open(input)) {
@@ -143,8 +143,13 @@ public final class DocumentTools {
             }
         });
         int limit = Math.clamp(maxRows, 1, 100_000);
+        int characters = Math.clamp(maxCharacters, 100, MAX_CHARACTERS_LIMIT);
         StringBuilder text = new StringBuilder();
         for (Worksheet sheet : workbook.worksheets()) {
+            // Long cells, many sheets: nothing is built beyond what is returned.
+            if (text.length() > characters) {
+                break;
+            }
             text.append("## ").append(sheet.name()).append('\n');
             TreeMap<Integer, Map<Integer, WorksheetCell>> rows = new TreeMap<>();
             for (WorksheetCell cell : sheet.cells()) {
@@ -153,7 +158,7 @@ public final class DocumentTools {
             boolean cut = false;
             int shown = 0;
             for (Map.Entry<Integer, Map<Integer, WorksheetCell>> row : rows.entrySet()) {
-                if (shown++ == limit) {
+                if (shown++ == limit || text.length() > characters) {
                     break;
                 }
                 Map<Integer, WorksheetCell> cells = row.getValue();
@@ -177,7 +182,7 @@ public final class DocumentTools {
             }
             text.append('\n');
         }
-        return DocumentText.trimEnd(text.toString());
+        return text.length() > characters ? text.substring(0, characters) + "\n\n[… cut at " + characters + " characters]" : DocumentText.trimEnd(text.toString());
     }
 
     private static String shown(WorksheetCell cell) {
@@ -238,13 +243,22 @@ public final class DocumentTools {
         return path.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".ods");
     }
 
+    /** The output path, refused unless it names a file of the kind the tool writes (not a script or a dot file). */
+    private static Path withExtension(Path output, String extension) {
+        String name = output.getFileName().toString();
+        if (name.length() <= extension.length() || !name.toLowerCase(Locale.ROOT).endsWith(extension)) {
+            throw new McpException("The output file must end in " + extension + ".");
+        }
+        return output;
+    }
+
     /** {@code merge_pdfs}. */
     public String mergePdfs(List<String> inputPaths, String outputPath, boolean overwrite) {
         if (inputPaths == null || inputPaths.isEmpty() || inputPaths.size() > MAX_MERGE_INPUTS) {
             throw new McpException("Merge 1 to " + MAX_MERGE_INPUTS + " PDFs.");
         }
         List<Path> inputs = inputPaths.stream().map(paths::existing).toList();
-        Path output = paths.writable(outputPath, overwrite);
+        Path output = withExtension(paths.writable(outputPath, overwrite), ".pdf");
         List<InputStream> streams = new ArrayList<>();
         try {
             for (Path input : inputs) {
@@ -269,7 +283,7 @@ public final class DocumentTools {
     /** {@code extract_pdf_pages}. */
     public String extractPdfPages(String inputPath, String pages, String outputPath, boolean overwrite) {
         Path input = paths.existing(inputPath);
-        Path output = paths.writable(outputPath, overwrite);
+        Path output = withExtension(paths.writable(outputPath, overwrite), ".pdf");
         List<Integer> list = pageList(pages);
         writeFile(output, destination -> {
             try (InputStream source = ReaderGuard.open(input)) {
