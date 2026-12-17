@@ -7,6 +7,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.ImageException;
+import com.maganati.reglet.pdf.internal.PdfDictionary;
+import com.maganati.reglet.pdf.internal.PdfFile;
+import com.maganati.reglet.pdf.internal.PdfFilter;
+import com.maganati.reglet.pdf.internal.PdfInteger;
+import com.maganati.reglet.pdf.internal.PdfStreamFilters;
+import com.maganati.reglet.pdf.internal.PdfStreamValue;
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;

@@ -37,8 +37,8 @@ public final class McpServer {
                 schema(required("output_path", string("The file to write, ending in .docx, .xml, .odt, .pdf, .html, .md, .txt or .rtf.")), required("markdown", string("The content as Markdown.")),
                         optional("title", string("The document title (metadata)."), null), optional("overwrite", bool("Replace the file if it exists."), false)),
                 a -> documents.createDocument(a.string("output_path"), a.string("markdown"), a.string("title"), a.bool("overwrite")));
-        add("convert_document", "Converts a document between DOCX, Word XML (.xml), ODT, PDF, HTML, Markdown, plain text and RTF (and reads Word 97–2003 .doc); the formats come from the file extensions. Reading keeps the content (text, formatting, tables, lists, pictures), not every layout detail.", false,
-                schema(required("input_path", string("The file to read (.docx, .xml, .odt, .pdf, .html, .md, .txt, .rtf or .doc).")), required("output_path", string("The file to write (.docx, .xml, .odt, .pdf, .html, .md, .txt or .rtf).")),
+        add("convert_document", "Converts a document between DOCX, Word XML (.xml), ODT, PDF, HTML, Markdown, plain text and RTF (and reads Word 97–2003 .doc), or writes it as XPS laid out as its PDF; the formats come from the file extensions. Reading keeps the content (text, formatting, tables, lists, pictures), not every layout detail.", false,
+                schema(required("input_path", string("The file to read (.docx, .xml, .odt, .pdf, .html, .md, .txt, .rtf or .doc).")), required("output_path", string("The file to write (.docx, .xml, .odt, .pdf, .html, .md, .txt, .rtf or .xps).")),
                         optional("overwrite", bool("Replace the output file if it exists."), false)),
                 a -> documents.convertDocument(a.string("input_path"), a.string("output_path"), a.bool("overwrite")));
         add("read_document", "Reads a DOCX, ODT, PDF, HTML, Markdown, text, RTF or DOC file and returns its content as Markdown-like text: headings, paragraphs, lists and tables.", true,
@@ -75,6 +75,12 @@ public final class McpServer {
                 schema(required("input_path", string("The PDF to read.")), required("pages", string("The pages, such as \"2\", \"1-3\" or \"1-3,7,5\".")),
                         required("output_path", string("The PDF to write (.pdf).")), optional("overwrite", bool("Replace the output file if it exists."), false)),
                 a -> documents.extractPdfPages(a.string("input_path"), a.string("pages"), a.string("output_path"), a.bool("overwrite")));
+        add("render_page", "Draws one page of a PDF, or of a DOCX, DOC, ODT, HTML, Markdown, RTF or text file laid out as Reglet writes it as PDF, as a PNG image with Reglet's own renderer: shapes, text (embedded fonts, and installed fonts for fonts a PDF does not embed), images, shadings, patterns, transparency, forms and annotations; the result lists what was left out.", false,
+                schema(required("input_path", string("The file to read (.pdf, .docx, .xml, .odt, .html, .md, .rtf, .doc or .txt).")), required("output_path", string("The PNG to write (.png).")),
+                        optional("page", integer("The page, counted from 1."), 1L),
+                        optional("resolution", Map.of("type", "number", "description", "Pixels an inch, 1 to 600 (96 shows the page as a screen does at 100 %)."), 96L),
+                        optional("overwrite", bool("Replace the output file if it exists."), false)),
+                a -> documents.renderPage(a.string("input_path"), a.string("output_path"), a.integer("page", 1), a.number("resolution", 96), a.bool("overwrite")));
     }
 
     public static void main(String[] args) throws IOException {
@@ -287,6 +293,14 @@ public final class McpServer {
                 return number.intValue();
             }
             throw new McpException("The argument '" + name + "' must be a whole number.");
+        }
+
+        double number(String name, double fallback) {
+            Object value = values.get(name);
+            if (value != null && !(value instanceof Number)) {
+                throw new McpException("The argument '" + name + "' must be a number.");
+            }
+            return value == null ? fallback : ((Number) value).doubleValue();
         }
 
         Map<String, String> stringMap(String name) {

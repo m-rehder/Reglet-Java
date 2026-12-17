@@ -9,6 +9,20 @@ import com.maganati.reglet.fonts.internal.TrueTypeFont;
 import com.maganati.reglet.internal.NetChar;
 import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.NetText;
+import com.maganati.reglet.pdf.internal.PdfArray;
+import com.maganati.reglet.pdf.internal.PdfBoolean;
+import com.maganati.reglet.pdf.internal.PdfDecryptor;
+import com.maganati.reglet.pdf.internal.PdfDictionary;
+import com.maganati.reglet.pdf.internal.PdfFile;
+import com.maganati.reglet.pdf.internal.PdfInteger;
+import com.maganati.reglet.pdf.internal.PdfName;
+import com.maganati.reglet.pdf.internal.PdfPages;
+import com.maganati.reglet.pdf.internal.PdfReference;
+import com.maganati.reglet.pdf.internal.PdfStandardFontMetrics;
+import com.maganati.reglet.pdf.internal.PdfString;
+import com.maganati.reglet.pdf.internal.PdfTextString;
+import com.maganati.reglet.pdf.internal.PdfValue;
+import com.maganati.reglet.pdf.internal.PdfWinAnsi;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -769,7 +783,7 @@ final class PdfFormEditor {
             }
         }
 
-        for (PdfPageOperations.PageRef pageRef : tree.pages()) {
+        for (PdfPages.PageRef pageRef : tree.pages()) {
             int page = pageRef.page();
             PdfDictionary inherited = pageRef.inherited();
             List<PdfValue> annotations = tree.annotations(page);

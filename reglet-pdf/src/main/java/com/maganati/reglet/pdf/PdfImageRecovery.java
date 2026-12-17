@@ -1,6 +1,5 @@
 package com.maganati.reglet.pdf;
 
-import com.maganati.reglet.internal.PngEncoder;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.ImageBlock;
 import com.maganati.reglet.ImageMediaType;
@@ -8,6 +7,12 @@ import com.maganati.reglet.ReadWarning;
 import com.maganati.reglet.UnsupportedFeatureException;
 import com.maganati.reglet.internal.ImageMetadata;
 import com.maganati.reglet.internal.ImageMetadataReader;
+import com.maganati.reglet.internal.PngEncoder;
+import com.maganati.reglet.pdf.internal.PdfArray;
+import com.maganati.reglet.pdf.internal.PdfDictionary;
+import com.maganati.reglet.pdf.internal.PdfFile;
+import com.maganati.reglet.pdf.internal.PdfStreamValue;
+import com.maganati.reglet.pdf.internal.PdfValue;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;

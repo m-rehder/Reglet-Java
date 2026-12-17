@@ -11,6 +11,7 @@ import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.WriteResult;
 import com.maganati.reglet.internal.CanvasBlock;
+import com.maganati.reglet.pdf.internal.PdfCrypto;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;

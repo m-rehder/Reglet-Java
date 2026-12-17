@@ -1,5 +1,11 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.pdf.internal.PdfArray;
+import com.maganati.reglet.pdf.internal.PdfDictionary;
+import com.maganati.reglet.pdf.internal.PdfFile;
+import com.maganati.reglet.pdf.internal.PdfReference;
+import com.maganati.reglet.pdf.internal.PdfStreamValue;
+import com.maganati.reglet.pdf.internal.PdfString;
 import java.nio.charset.StandardCharsets;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;

@@ -1,5 +1,6 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.pdf.internal.PdfTokenWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;

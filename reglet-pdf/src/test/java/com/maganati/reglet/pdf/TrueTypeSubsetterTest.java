@@ -12,6 +12,7 @@ import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.TextRun;
 import com.maganati.reglet.fonts.internal.TrueTypeFont;
+import com.maganati.reglet.pdf.internal.TrueTypeSubsetter;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

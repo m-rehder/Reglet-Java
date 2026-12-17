@@ -2,6 +2,11 @@ package com.maganati.reglet.pdf;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
+import com.maganati.reglet.pdf.internal.PdfDictionary;
+import com.maganati.reglet.pdf.internal.PdfFilter;
+import com.maganati.reglet.pdf.internal.PdfInteger;
+import com.maganati.reglet.pdf.internal.PdfStreamFilters;
+import com.maganati.reglet.pdf.internal.PdfValue;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;

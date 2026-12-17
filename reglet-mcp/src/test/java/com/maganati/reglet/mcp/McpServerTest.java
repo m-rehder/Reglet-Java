@@ -62,6 +62,14 @@ class McpServerTest {
 
         // Conversion, template, workbook, PDF pages.
         assertTrue(tools.convertDocument("report.docx", "converted.odt", false).startsWith("Wrote "));
+        assertTrue(tools.convertDocument("report.docx", "converted.xps", false).startsWith("Wrote "));
+        for (String extension : List.of("docx", "pdf")) {
+            String drawn = tools.renderPage("report." + extension, "page-" + extension + ".png", 1, 48, false);
+            assertTrue(drawn.contains("397 × 562 pixels"), drawn);
+        }
+        throwsMcp(() -> tools.renderPage("report.pdf", "page.png", 99, 48, false), "pageNumber");
+        throwsMcp(() -> tools.renderPage("report.pdf", "page.png", 1, 601, false), "between 1 and 600");
+        throwsMcp(() -> tools.renderPage("report.pdf", "page.jpg", 1, 96, false), ".png");
         tools.createDocument("template.docx", "Dear {{Name}},\n\nyour order {{Order}} ships today.", null, false);
         tools.fillTemplate("template.docx", "letter.docx", Map.of("Name", "Ms Jansen", "Order", "A-1001"), false);
         String letter = tools.readDocument("letter.docx", DocumentTools.DEFAULT_MAX_CHARACTERS);
@@ -199,7 +207,7 @@ class McpServerTest {
         List<?> listed = (List<?>) ((Map<?, ?>) send.apply("tools/list", null).get("result")).get("tools");
         List<String> names = listed.stream().map(tool -> (String) ((Map<?, ?>) tool).get("name")).toList();
         assertTrue(names.containsAll(List.of("create_document", "convert_document", "read_document", "fill_template", "validate_file", "read_workbook",
-                "create_workbook", "merge_pdfs", "extract_pdf_pages")), names.toString());
+                "create_workbook", "merge_pdfs", "extract_pdf_pages", "render_page")), names.toString());
 
         Map<?, ?> call = (Map<?, ?>) send.apply("tools/call", "{\"name\":\"read_document\",\"arguments\":{\"path\":\"letter.docx\"}}").get("result");
         assertTrue(text(call).contains("Ms Jansen"), call.toString());

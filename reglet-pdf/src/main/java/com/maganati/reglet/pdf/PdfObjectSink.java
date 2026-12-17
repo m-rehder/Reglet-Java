@@ -1,5 +1,6 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.pdf.internal.PdfTokenWriter;
 import java.util.function.Consumer;
 
 /** Where PDF objects are written: a new file ({@link PdfFileWriter}) or an incremental update. */

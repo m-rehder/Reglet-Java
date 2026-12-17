@@ -2,6 +2,15 @@ package com.maganati.reglet.pdf;
 
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.internal.ReaderGuard;
+import com.maganati.reglet.pdf.internal.PdfArray;
+import com.maganati.reglet.pdf.internal.PdfDictionary;
+import com.maganati.reglet.pdf.internal.PdfFile;
+import com.maganati.reglet.pdf.internal.PdfPages;
+import com.maganati.reglet.pdf.internal.PdfReference;
+import com.maganati.reglet.pdf.internal.PdfString;
+import com.maganati.reglet.pdf.internal.PdfTextString;
+import com.maganati.reglet.pdf.internal.PdfTokenWriter;
+import com.maganati.reglet.pdf.internal.PdfValue;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -128,7 +137,7 @@ public final class PdfDocumentTimestamp {
     }
 
     private static void writePageAnnotation(PdfIncrementalUpdate update, int fieldObject, PdfFile file) {
-        List<PdfPageOperations.PageRef> pages = PdfPageOperations.collectPages(file);
+        List<PdfPages.PageRef> pages = PdfPages.collectPages(file);
         if (pages.isEmpty()) {
             throw new DocumentValidationException("The PDF has no page to carry the timestamp field.");
         }

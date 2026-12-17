@@ -192,7 +192,13 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   internals are opened. 481 DOC files of the corpus (the refused ones included) as RTF, DOCX and HTML and 2,000 damaged copies of
   them as RTF and text: the same but for the PNG compression and, in 10 damaged copies, the refusal: nine have another message, one
   .NET reads because the offset of a mini sector overflows there
-- [ ] New packages one by one: Imaging (PNG, XPS), CSS
+- [x] Imaging: `reglet-imaging` (`PdfRasterizer`, `DocumentRasterizer`, `XpsDocumentWriter`), the MCP tool `render_page` and XPS in
+  `convert_document`. The PDF object model, the lexer and the fonts of the PDF reader moved to `com.maganati.reglet.pdf.internal`,
+  exported to the module. Against .NET: the 3,854 PDFs its raster checks draw (damaged and hostile ones included) at 100 dpi and
+  3,767 real ones (the corpus written as PDF, the PDFs of the repositories) at 72 or 110 dpi: every pixel, every warning and every
+  XPS part the same, but for one XPS link: .NET leaves out a `mailto:` with several recipients, Java keeps it. Until CSS is ported,
+  `render_page` draws HTML by the document model
+- [ ] New package: CSS
 - [ ] At the end: guide, feature matrix and `llms.txt` for the new formats and options
 
 In Java: `ImageConversion.ForReading`/`Decode` → `internal.ImageReading`, `ReaderGuard.Warn` → `internal.WarningList.addOnce` (the

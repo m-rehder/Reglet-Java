@@ -23,6 +23,15 @@ import com.maganati.reglet.internal.Cancellation;
 import com.maganati.reglet.internal.NetText;
 import com.maganati.reglet.internal.ReaderGuard;
 import com.maganati.reglet.internal.RunFormat;
+import com.maganati.reglet.pdf.internal.PdfArray;
+import com.maganati.reglet.pdf.internal.PdfDictionary;
+import com.maganati.reglet.pdf.internal.PdfFile;
+import com.maganati.reglet.pdf.internal.PdfFontDecoder;
+import com.maganati.reglet.pdf.internal.PdfPages;
+import com.maganati.reglet.pdf.internal.PdfStreamValue;
+import com.maganati.reglet.pdf.internal.PdfString;
+import com.maganati.reglet.pdf.internal.PdfTextString;
+import com.maganati.reglet.pdf.internal.PdfValue;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -453,7 +462,7 @@ public final class PdfDocumentReader implements DocumentFormatReader {
         }
 
         PdfTextExtractor.Result extract(PageEntry page) {
-            return PdfTextExtractor.extract(readContents(file, page.page()), fonts(page.resources()), forms(page.resources(), false), null);
+            return PdfTextExtractor.extract(PdfPages.readContents(file, page.page()), fonts(page.resources()), forms(page.resources(), false), null);
         }
 
         private Function<String, Integer> imageLookup(PdfDictionary resources) {
@@ -476,7 +485,7 @@ public final class PdfDocumentReader implements DocumentFormatReader {
         PdfTextExtractor.Result extractWithImages(PageEntry page, List<PdfStreamValue> pageImages) {
             images = pageImages;
             imageIndex.clear();
-            return PdfTextExtractor.extract(readContents(file, page.page()), fonts(page.resources()), forms(page.resources(), true), imageLookup(page.resources()));
+            return PdfTextExtractor.extract(PdfPages.readContents(file, page.page()), fonts(page.resources()), forms(page.resources(), true), imageLookup(page.resources()));
         }
 
         Map<String, PdfFontDecoder> fonts(PdfDictionary resources) {
@@ -513,24 +522,6 @@ public final class PdfDocumentReader implements DocumentFormatReader {
                         withImages ? imageLookup(formResources) : null);
             };
         }
-    }
-
-    static byte[] readContents(PdfFile file, PdfDictionary page) {
-        ByteArrayOutputStream output = new ByteArrayOutputStream();
-        PdfValue contents = file.resolve(page.get("Contents"));
-        if (contents instanceof PdfStreamValue stream) {
-            output.writeBytes(file.decodeStream(stream));
-        } else if (contents instanceof PdfArray array) {
-            for (PdfValue item : array.items()) {
-                PdfStreamValue itemStream = file.stream(item);
-                if (itemStream != null) {
-                    output.writeBytes(file.decodeStream(itemStream));
-                    output.write('\n');
-                }
-            }
-        }
-        ReaderGuard.checkDecodedLength(output.size(), "PDF page content");
-        return output.toByteArray();
     }
 
     static PageSize readMediaBox(PdfFile file, PdfValue mediaBox) {

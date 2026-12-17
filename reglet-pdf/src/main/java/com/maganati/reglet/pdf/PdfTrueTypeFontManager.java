@@ -2,6 +2,9 @@ package com.maganati.reglet.pdf;
 
 import com.maganati.reglet.fonts.FontFace;
 import com.maganati.reglet.fonts.internal.TrueTypeFont;
+import com.maganati.reglet.pdf.internal.PdfCrypto;
+import com.maganati.reglet.pdf.internal.PdfTokenWriter;
+import com.maganati.reglet.pdf.internal.TrueTypeSubsetter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;

@@ -1,5 +1,14 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.pdf.internal.PdfArray;
+import com.maganati.reglet.pdf.internal.PdfDictionary;
+import com.maganati.reglet.pdf.internal.PdfFile;
+import com.maganati.reglet.pdf.internal.PdfName;
+import com.maganati.reglet.pdf.internal.PdfPages;
+import com.maganati.reglet.pdf.internal.PdfReference;
+import com.maganati.reglet.pdf.internal.PdfString;
+import com.maganati.reglet.pdf.internal.PdfTextString;
+import com.maganati.reglet.pdf.internal.PdfValue;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -148,7 +157,7 @@ final class PdfAcroFormTree {
     private final Map<Integer, Integer> parents = new HashMap<>();
     private final List<Field> fields = new ArrayList<>();
     private PdfDictionary acroForm;
-    private List<PdfPageOperations.PageRef> pages = List.of();
+    private List<PdfPages.PageRef> pages = List.of();
 
     private PdfAcroFormTree(PdfFile file) {
         this.file = file;
@@ -169,13 +178,13 @@ final class PdfAcroFormTree {
     }
 
     /** The page objects in order with their inherited entries. */
-    List<PdfPageOperations.PageRef> pages() {
+    List<PdfPages.PageRef> pages() {
         return pages;
     }
 
     static PdfAcroFormTree load(PdfFile file, List<String> warnings) {
         PdfAcroFormTree tree = new PdfAcroFormTree(file);
-        tree.pages = PdfPageOperations.collectPages(file);
+        tree.pages = PdfPages.collectPages(file);
         for (int index = 0; index < tree.pages.size(); index++) {
             for (PdfValue annotation : tree.annotations(tree.pages.get(index).page())) {
                 if (annotation instanceof PdfReference reference) {

@@ -1,8 +1,5 @@
 package com.maganati.reglet.pdf;
 
-import java.io.UncheckedIOException;
-import java.io.IOException;
-import java.io.ByteArrayOutputStream;
 import com.maganati.reglet.Block;
 import com.maganati.reglet.DocumentMetadata;
 import com.maganati.reglet.DocumentValidationException;
@@ -40,7 +37,12 @@ import com.maganati.reglet.internal.ReferenceScan;
 import com.maganati.reglet.internal.TableScan;
 import com.maganati.reglet.internal.UnsupportedFeatureHandler;
 import com.maganati.reglet.internal.XmlText;
+import com.maganati.reglet.pdf.internal.PdfStandardSecurity;
+import com.maganati.reglet.pdf.internal.PdfTokenWriter;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;

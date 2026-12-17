@@ -1,6 +1,11 @@
 package com.maganati.reglet.pdf;
 
 import com.maganati.reglet.DocumentValidationException;
+import com.maganati.reglet.pdf.internal.PdfDictionary;
+import com.maganati.reglet.pdf.internal.PdfFile;
+import com.maganati.reglet.pdf.internal.PdfReference;
+import com.maganati.reglet.pdf.internal.PdfTokenWriter;
+import com.maganati.reglet.pdf.internal.PdfValue;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.cert.CertificateEncodingException;

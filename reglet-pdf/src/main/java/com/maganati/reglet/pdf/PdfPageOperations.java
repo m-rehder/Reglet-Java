@@ -3,6 +3,22 @@ package com.maganati.reglet.pdf;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.UnsupportedFeatureException;
 import com.maganati.reglet.internal.ReaderGuard;
+import com.maganati.reglet.pdf.internal.PdfArray;
+import com.maganati.reglet.pdf.internal.PdfBoolean;
+import com.maganati.reglet.pdf.internal.PdfDictionary;
+import com.maganati.reglet.pdf.internal.PdfFile;
+import com.maganati.reglet.pdf.internal.PdfInteger;
+import com.maganati.reglet.pdf.internal.PdfName;
+import com.maganati.reglet.pdf.internal.PdfNull;
+import com.maganati.reglet.pdf.internal.PdfOutlines;
+import com.maganati.reglet.pdf.internal.PdfPages;
+import com.maganati.reglet.pdf.internal.PdfReal;
+import com.maganati.reglet.pdf.internal.PdfReference;
+import com.maganati.reglet.pdf.internal.PdfStreamValue;
+import com.maganati.reglet.pdf.internal.PdfString;
+import com.maganati.reglet.pdf.internal.PdfTextString;
+import com.maganati.reglet.pdf.internal.PdfTokenWriter;
+import com.maganati.reglet.pdf.internal.PdfValue;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -25,9 +41,7 @@ public final class PdfPageOperations {
 
     private PdfPageOperations() {}
 
-    record PageRef(int page, PdfDictionary inherited) {}
-
-    private record Source(PdfFile file, List<PageRef> pages) {}
+    private record Source(PdfFile file, List<PdfPages.PageRef> pages) {}
 
     /** An object of one source file (PdfFile compares by reference). */
     private record Key(PdfFile file, int number) {}
@@ -44,7 +58,7 @@ public final class PdfPageOperations {
         }
         byte[] result = ReaderGuard.run("PDF", () -> {
             PdfFile file = load(source);
-            List<PageRef> all = collectPages(file);
+            List<PdfPages.PageRef> all = PdfPages.collectPages(file);
             if (toPage > all.size()) {
                 throw new DocumentValidationException("The PDF has only " + all.size() + " pages.");
             }
@@ -60,8 +74,8 @@ public final class PdfPageOperations {
         Objects.requireNonNull(destination, "destination");
         byte[] result = ReaderGuard.run("PDF", () -> {
             PdfFile file = load(source);
-            List<PageRef> all = collectPages(file);
-            List<PageRef> selected = new ArrayList<>(pages.size());
+            List<PdfPages.PageRef> all = PdfPages.collectPages(file);
+            List<PdfPages.PageRef> selected = new ArrayList<>(pages.size());
             for (int page : pages) {
                 if (page < 1 || page > all.size()) {
                     throw new DocumentValidationException("Page " + page + " is outside 1.." + all.size() + ".");
@@ -82,7 +96,7 @@ public final class PdfPageOperations {
             for (InputStream source : sources) {
                 Objects.requireNonNull(source, "source");
                 PdfFile file = load(source);
-                documents.add(new Source(file, collectPages(file)));
+                documents.add(new Source(file, PdfPages.collectPages(file)));
             }
             return write(documents, documents.isEmpty() ? null : documents.get(0).file(), null, documents.stream().map(Source::file).toList());
         });
@@ -96,44 +110,6 @@ public final class PdfPageOperations {
             throw new UnsupportedFeatureException("Page operations do not support encrypted PDF files; decrypt the file with PdfRewriter first.");
         }
         return file;
-    }
-
-    static List<PageRef> collectPages(PdfFile file) {
-        PdfDictionary catalog = file.dictionary(file.trailer().get("Root"));
-        if (catalog == null || !(catalog.get("Pages") instanceof PdfReference pagesReference)) {
-            throw new DocumentValidationException("PDF catalog or page tree is missing.");
-        }
-        List<PageRef> pages = new ArrayList<>();
-        walk(file, pagesReference, new LinkedHashMap<>(), pages, new HashSet<>());
-        return pages;
-    }
-
-    private static void walk(PdfFile file, PdfReference nodeReference, Map<String, PdfValue> inherited, List<PageRef> pages, Set<Integer> visited) {
-        ReaderGuard.ensureStack();
-        if (!visited.add(nodeReference.objectNumber())) {
-            return;
-        }
-        PdfDictionary node = file.dictionary(nodeReference);
-        if (node == null) {
-            return;
-        }
-        Map<String, PdfValue> merged = new LinkedHashMap<>(inherited);
-        for (String key : INHERITABLE_KEYS) {
-            PdfValue value = node.get(key);
-            if (value != null) {
-                merged.put(key, value);
-            }
-        }
-        PdfArray kids = file.array(node.get("Kids"));
-        if (kids != null) {
-            for (PdfValue kid : kids.items()) {
-                if (kid instanceof PdfReference child) {
-                    walk(file, child, merged, pages, visited);
-                }
-            }
-        } else {
-            pages.add(new PageRef(nodeReference.objectNumber(), new PdfDictionary(merged)));
-        }
     }
 
     /** The copy state of one write: C# local functions over shared maps. */
@@ -220,13 +196,13 @@ public final class PdfPageOperations {
         Map<Key, Integer> mergedPageMap = new HashMap<>();
         // Every page of a source, also one without /Type: only the selected ones are copied.
         for (Source document : documents) {
-            for (PageRef page : collectPages(document.file())) {
+            for (PdfPages.PageRef page : PdfPages.collectPages(document.file())) {
                 copier.sourcePages.add(new Key(document.file(), page.page()));
             }
         }
         for (Source document : documents) {
             PdfFile file = document.file();
-            for (PageRef page : document.pages()) {
+            for (PdfPages.PageRef page : document.pages()) {
                 PdfDictionary pageDictionary = file.dictionary(file.object(page.page()));
                 PdfArray annotations = pageDictionary != null ? file.array(pageDictionary.get("Annots")) : null;
                 if (annotations != null) {
@@ -323,9 +299,9 @@ public final class PdfPageOperations {
             dictionary.writeArray(array -> newPages.forEach(array::writeReference));
         }));
         Integer outlineObject = outlineSource != null
-                ? writeOutline(writer, filterOutline(readOutlineTree(outlineSource), page -> outlinePageMap.get(page)))
+                ? writeOutline(writer, filterOutline(PdfOutlines.readOutlineTree(outlineSource), page -> outlinePageMap.get(page)))
                 : writeMergedOutline(writer, mergeOutlineSources, mergedPageMap);
-        Integer destNamesObject = outlineSource == null ? null : writeNamedDestinations(writer, collectNamedDestinations(outlineSource), outlinePageMap);
+        Integer destNamesObject = outlineSource == null ? null : writeNamedDestinations(writer, PdfOutlines.collectNamedDestinations(outlineSource), outlinePageMap);
         if (embeddedFiles != null && !embeddedFiles.isEmpty() && embeddedNamesObject != null) {
             List<Named> files = embeddedFiles;
             writer.writeObject(embeddedNamesObject, tokens -> tokens.writeDictionary(dictionary -> {
@@ -382,11 +358,9 @@ public final class PdfPageOperations {
         return buffer.toByteArray();
     }
 
-    private record OutlineNode(String title, int pageObject, double y, List<OutlineNode> children) {}
-
     private static final class OutlineEntry {
         final int number;
-        final OutlineNode node;
+        final PdfOutlines.OutlineNode node;
         final int parent;
         Integer prev;
         Integer next;
@@ -394,7 +368,7 @@ public final class PdfPageOperations {
         Integer last;
         int count;
 
-        OutlineEntry(int number, OutlineNode node, int parent) {
+        OutlineEntry(int number, PdfOutlines.OutlineNode node, int parent) {
             this.number = number;
             this.node = node;
             this.parent = parent;
@@ -403,7 +377,7 @@ public final class PdfPageOperations {
 
     private record Reserved(Integer first, Integer last, int count) {}
 
-    private static Integer writeOutline(PdfFileWriter writer, List<OutlineNode> nodes) {
+    private static Integer writeOutline(PdfFileWriter writer, List<PdfOutlines.OutlineNode> nodes) {
         if (nodes.isEmpty()) {
             return null;
         }
@@ -455,13 +429,13 @@ public final class PdfPageOperations {
         return root;
     }
 
-    private static Reserved reserveOutline(List<OutlineNode> nodes, int parent, PdfFileWriter writer, Map<Integer, OutlineEntry> entries) {
+    private static Reserved reserveOutline(List<PdfOutlines.OutlineNode> nodes, int parent, PdfFileWriter writer, Map<Integer, OutlineEntry> entries) {
         ReaderGuard.ensureStack();
         Integer first = null;
         Integer last = null;
         Integer previous = null;
         int count = 0;
-        for (OutlineNode node : nodes) {
+        for (PdfOutlines.OutlineNode node : nodes) {
             int number = writer.reserveObject();
             OutlineEntry entry = new OutlineEntry(number, node, parent);
             entry.prev = previous;
@@ -486,43 +460,17 @@ public final class PdfPageOperations {
         return new Reserved(first, last, count);
     }
 
-    private static List<OutlineNode> filterOutline(List<OutlineNode> nodes, IntFunction<Integer> pageMap) {
+    private static List<PdfOutlines.OutlineNode> filterOutline(List<PdfOutlines.OutlineNode> nodes, IntFunction<Integer> pageMap) {
         ReaderGuard.ensureStack();
-        List<OutlineNode> result = new ArrayList<>();
-        for (OutlineNode node : nodes) {
-            List<OutlineNode> children = filterOutline(node.children(), pageMap);
+        List<PdfOutlines.OutlineNode> result = new ArrayList<>();
+        for (PdfOutlines.OutlineNode node : nodes) {
+            List<PdfOutlines.OutlineNode> children = filterOutline(node.children(), pageMap);
             Integer page = node.pageObject() >= 0 ? pageMap.apply(node.pageObject()) : null;
             if (page != null) {
-                result.add(new OutlineNode(node.title(), page, node.y(), children));
+                result.add(new PdfOutlines.OutlineNode(node.title(), page, node.y(), children));
             } else {
                 result.addAll(children);
             }
-        }
-        return result;
-    }
-
-    private static List<OutlineNode> readOutlineTree(PdfFile file) {
-        PdfDictionary catalog = file.dictionary(file.trailer().get("Root"));
-        if (catalog == null || !(catalog.get("Outlines") instanceof PdfReference outlineReference)) {
-            return List.of();
-        }
-        PdfDictionary outline = file.dictionary(outlineReference);
-        return outline == null ? List.of() : readOutlineSiblings(file, outline.get("First"), new HashSet<>());
-    }
-
-    private static List<OutlineNode> readOutlineSiblings(PdfFile file, PdfValue value, Set<Integer> visited) {
-        ReaderGuard.ensureStack();
-        List<OutlineNode> result = new ArrayList<>();
-        int guard = 0;
-        while (value instanceof PdfReference reference && visited.add(reference.objectNumber()) && guard++ < 100_000) {
-            PdfDictionary node = file.dictionary(reference);
-            if (node == null) {
-                break;
-            }
-            Destination destination = outlineDestination(file, node);
-            result.add(new OutlineNode(outlineTitle(node), destination != null ? destination.pageObject() : -1, destination != null ? destination.y() : 0,
-                    readOutlineSiblings(file, node.get("First"), visited)));
-            value = node.get("Next");
         }
         return result;
     }
@@ -531,70 +479,11 @@ public final class PdfPageOperations {
         if (sources == null) {
             return null;
         }
-        List<OutlineNode> nodes = new ArrayList<>();
+        List<PdfOutlines.OutlineNode> nodes = new ArrayList<>();
         for (PdfFile source : sources) {
-            nodes.addAll(filterOutline(readOutlineTree(source), page -> pageMap.get(new Key(source, page))));
+            nodes.addAll(filterOutline(PdfOutlines.readOutlineTree(source), page -> pageMap.get(new Key(source, page))));
         }
         return writeOutline(writer, nodes);
-    }
-
-    private record Destination(int pageObject, double y) {}
-
-    private static Destination outlineDestination(PdfFile file, PdfDictionary node) {
-        PdfValue destination = node.get("Dest");
-        if (destination == null) {
-            PdfDictionary action = file.dictionary(node.get("A"));
-            if (action != null && "GoTo".equals(file.name(action.get("S")))) {
-                destination = action.get("D");
-            }
-        }
-        return pageDestination(file, destination);
-    }
-
-    private static Destination pageDestination(PdfFile file, PdfValue value) {
-        PdfArray array = file.array(value);
-        if (array == null || array.items().isEmpty() || !(array.items().get(0) instanceof PdfReference page)) {
-            return null;
-        }
-        Double y = array.items().size() > 3 ? file.number(array.items().get(3)) : null;
-        return new Destination(page.objectNumber(), y != null ? y : 0);
-    }
-
-    private record NamedDestination(String name, int pageObject, double y) {}
-
-    private static List<NamedDestination> collectNamedDestinations(PdfFile file) {
-        List<NamedDestination> items = new ArrayList<>();
-        PdfDictionary catalog = file.dictionary(file.trailer().get("Root"));
-        PdfDictionary names = catalog != null ? file.dictionary(catalog.get("Names")) : null;
-        if (names != null) {
-            collectNameTree(file, names.get("Dests"), items, new HashSet<>());
-        }
-        return items;
-    }
-
-    private static void collectNameTree(PdfFile file, PdfValue value, List<NamedDestination> items, Set<Integer> visited) {
-        ReaderGuard.ensureStack();
-        PdfDictionary tree = file.dictionary(value);
-        if (tree == null) {
-            return;
-        }
-        PdfArray array = file.array(tree.get("Names"));
-        if (array != null) {
-            for (int index = 0; index + 1 < array.items().size(); index += 2) {
-                Destination destination = array.items().get(index) instanceof PdfString ? pageDestination(file, array.items().get(index + 1)) : null;
-                if (destination != null) {
-                    items.add(new NamedDestination(PdfTextString.decode(((PdfString) array.items().get(index)).bytes()), destination.pageObject(), destination.y()));
-                }
-            }
-        }
-        PdfArray kids = file.array(tree.get("Kids"));
-        if (kids != null) {
-            for (PdfValue kid : kids.items()) {
-                if (kid instanceof PdfReference reference && visited.add(reference.objectNumber())) {
-                    collectNameTree(file, reference, items, visited);
-                }
-            }
-        }
     }
 
     private static List<Named> collectEmbeddedFiles(PdfFile file) {
@@ -631,8 +520,8 @@ public final class PdfPageOperations {
         }
     }
 
-    private static Integer writeNamedDestinations(PdfFileWriter writer, List<NamedDestination> items, Map<Integer, Integer> pageMap) {
-        List<NamedDestination> kept = items.stream().filter(item -> pageMap.containsKey(item.pageObject())).toList();
+    private static Integer writeNamedDestinations(PdfFileWriter writer, List<PdfOutlines.NamedDestination> items, Map<Integer, Integer> pageMap) {
+        List<PdfOutlines.NamedDestination> kept = items.stream().filter(item -> pageMap.containsKey(item.pageObject())).toList();
         if (kept.isEmpty()) {
             return null;
         }
@@ -640,7 +529,7 @@ public final class PdfPageOperations {
         writer.writeObject(objectNumber, tokens -> tokens.writeDictionary(dictionary -> {
             dictionary.writeName("Names");
             dictionary.writeArray(array -> {
-                for (NamedDestination item : kept) {
+                for (PdfOutlines.NamedDestination item : kept) {
                     array.writeLiteralString(item.name());
                     array.writeArray(destination -> {
                         destination.writeReference(pageMap.get(item.pageObject()));
@@ -653,10 +542,6 @@ public final class PdfPageOperations {
             });
         }));
         return objectNumber;
-    }
-
-    private static String outlineTitle(PdfDictionary node) {
-        return node.get("Title") instanceof PdfString text ? PdfTextString.decode(text.bytes()) : "";
     }
 
     private static PdfDictionary buildPage(PdfFile file, int pageNumber, PdfDictionary inherited) {

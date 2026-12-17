@@ -1,5 +1,7 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.pdf.internal.PdfStandardSecurity;
+import com.maganati.reglet.pdf.internal.PdfTokenWriter;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;

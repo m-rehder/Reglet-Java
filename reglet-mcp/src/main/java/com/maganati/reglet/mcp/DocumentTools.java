@@ -21,6 +21,12 @@ import com.maganati.reglet.docx.DocxWriteOptions;
 import com.maganati.reglet.facade.DocumentFormat;
 import com.maganati.reglet.facade.DocumentReader;
 import com.maganati.reglet.facade.DocumentWriter;
+import com.maganati.reglet.imaging.DocumentPageImages;
+import com.maganati.reglet.imaging.DocumentRasterizer;
+import com.maganati.reglet.imaging.PdfPageImage;
+import com.maganati.reglet.imaging.PdfRasterOptions;
+import com.maganati.reglet.imaging.PdfRasterizer;
+import com.maganati.reglet.imaging.XpsDocumentWriter;
 import com.maganati.reglet.internal.NetChar;
 import com.maganati.reglet.internal.ReaderGuard;
 import com.maganati.reglet.internal.WriterOutput;
@@ -87,8 +93,10 @@ public final class DocumentTools {
         Path input = paths.existing(inputPath);
         Path output = paths.writable(outputPath, overwrite);
         ReadResult read = guard(() -> DocumentReader.read(input));
-        DocumentFormat format = guard(() -> DocumentWriter.formatFromPath(output.toString()));
-        WriteResult result = writeFile(output, stream -> DocumentWriter.write(read.document(), stream, format));
+        // XPS lies outside the facade's formats: it is written through the PDF layout (reglet-imaging).
+        boolean xps = output.toString().toLowerCase(Locale.ROOT).endsWith(".xps");
+        DocumentFormat format = xps ? null : guard(() -> DocumentWriter.formatFromPath(output.toString()));
+        WriteResult result = writeFile(output, stream -> xps ? new XpsDocumentWriter().write(read.document(), stream) : DocumentWriter.write(read.document(), stream, format));
         List<String> notes = new ArrayList<>();
         read.warnings().forEach(warning -> notes.add("read: " + warning.message()));
         result.warnings().forEach(warning -> notes.add("write: " + warning.message()));
@@ -298,6 +306,40 @@ public final class DocumentTools {
             return WriteResult.EMPTY;
         });
         return "Wrote " + output + " (" + list.size() + " page(s)).";
+    }
+
+    /** {@code render_page}. */
+    public String renderPage(String inputPath, String outputPath, int page, double resolution, boolean overwrite) {
+        Path input = paths.existing(inputPath);
+        Path output = withExtension(paths.writable(outputPath, overwrite), ".png");
+        if (!(resolution >= 1 && resolution <= 600)) {
+            throw new McpException("The resolution must be between 1 and 600 pixels an inch.");
+        }
+        if (page < 1) {
+            throw new McpException("The page is counted from 1.");
+        }
+        PdfRasterOptions options = new PdfRasterOptions().withResolution(resolution);
+        List<String> notes = new ArrayList<>();
+        PdfPageImage image;
+        if (guard(() -> DocumentReader.formatFromPath(input.toString())) == DocumentFormat.PDF) {
+            image = guard(() -> {
+                try (InputStream source = ReaderGuard.open(input)) {
+                    return PdfRasterizer.renderPage(source, page, options);
+                }
+            });
+        } else {
+            ReadResult read = guard(() -> DocumentReader.read(input));
+            DocumentPageImages drawn = guard(() -> DocumentRasterizer.renderPage(read.document(), page, options, null));
+            image = drawn.pages().get(0);
+            read.warnings().forEach(warning -> notes.add("read: " + warning.message()));
+            drawn.warnings().forEach(warning -> notes.add("layout: " + warning.message()));
+        }
+        writeFile(output, destination -> {
+            destination.write(image.png());
+            return WriteResult.EMPTY;
+        });
+        image.warnings().forEach(warning -> notes.add(warning.message()));
+        return "Wrote " + output + " (" + image.width() + " × " + image.height() + " pixels)." + notes(notes);
     }
 
     /** Parses "1-3,5" into 1-based page numbers (at most 10,000). */

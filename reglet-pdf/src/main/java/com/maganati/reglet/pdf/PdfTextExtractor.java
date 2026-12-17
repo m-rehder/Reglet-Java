@@ -1,5 +1,19 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.pdf.internal.PdfArray;
+import com.maganati.reglet.pdf.internal.PdfDictionary;
+import com.maganati.reglet.pdf.internal.PdfFontDecoder;
+import com.maganati.reglet.pdf.internal.PdfInteger;
+import com.maganati.reglet.pdf.internal.PdfLexer;
+import com.maganati.reglet.pdf.internal.PdfName;
+import com.maganati.reglet.pdf.internal.PdfObjectParser;
+import com.maganati.reglet.pdf.internal.PdfReal;
+import com.maganati.reglet.pdf.internal.PdfString;
+import com.maganati.reglet.pdf.internal.PdfTextString;
+import com.maganati.reglet.pdf.internal.PdfToken;
+import com.maganati.reglet.pdf.internal.PdfTokenKind;
+import com.maganati.reglet.pdf.internal.PdfValue;
+import com.maganati.reglet.pdf.internal.PdfWinAnsi;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;

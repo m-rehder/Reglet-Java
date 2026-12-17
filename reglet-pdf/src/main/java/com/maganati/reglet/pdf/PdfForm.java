@@ -4,6 +4,7 @@ import com.maganati.reglet.ReadWarning;
 import com.maganati.reglet.WriteResult;
 import com.maganati.reglet.WriteWarning;
 import com.maganati.reglet.internal.ReaderGuard;
+import com.maganati.reglet.pdf.internal.PdfFile;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;

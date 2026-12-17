@@ -9,6 +9,8 @@ import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.Paragraph;
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.TextRun;
+import com.maganati.reglet.pdf.internal.PdfFile;
+import com.maganati.reglet.pdf.internal.PdfStandardSecurity;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

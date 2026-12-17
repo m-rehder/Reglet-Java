@@ -1,6 +1,7 @@
 package com.maganati.reglet.pdf;
 
 import com.maganati.reglet.DocumentValidationException;
+import com.maganati.reglet.pdf.internal.PdfCrypto;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Arrays;

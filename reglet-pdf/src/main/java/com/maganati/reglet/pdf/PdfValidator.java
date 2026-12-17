@@ -2,6 +2,9 @@ package com.maganati.reglet.pdf;
 
 import com.maganati.reglet.internal.Cancellation;
 import com.maganati.reglet.internal.IssueList;
+import com.maganati.reglet.pdf.internal.PdfDictionary;
+import com.maganati.reglet.pdf.internal.PdfFile;
+import com.maganati.reglet.pdf.internal.PdfInteger;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Map;

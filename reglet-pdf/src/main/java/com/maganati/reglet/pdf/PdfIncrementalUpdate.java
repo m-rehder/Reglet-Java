@@ -1,8 +1,14 @@
 package com.maganati.reglet.pdf;
 
-import com.maganati.reglet.internal.ReaderGuard;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.internal.NetChar;
+import com.maganati.reglet.internal.ReaderGuard;
+import com.maganati.reglet.pdf.internal.PdfDecryptor;
+import com.maganati.reglet.pdf.internal.PdfFile;
+import com.maganati.reglet.pdf.internal.PdfInteger;
+import com.maganati.reglet.pdf.internal.PdfReference;
+import com.maganati.reglet.pdf.internal.PdfTokenWriter;
+import com.maganati.reglet.pdf.internal.PdfValue;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;

@@ -162,7 +162,7 @@ class RegressionTest {
     }
 
     private static double ascentEm(String baseFont) {
-        return (double) Internals.get(Internals.construct("com.maganati.reglet.pdf.PdfStandardFontMetrics", baseFont), "ascentEm");
+        return (double) Internals.get(Internals.construct("com.maganati.reglet.pdf.internal.PdfStandardFontMetrics", baseFont), "ascentEm");
     }
 
     private static int count(String text, String regex) {
@@ -250,7 +250,7 @@ class RegressionTest {
 
     @Test
     void pdfMapsSansSerifToHelvetica() {
-        String fonts = "com.maganati.reglet.pdf.PdfStandardFonts";
+        String fonts = "com.maganati.reglet.pdf.internal.PdfStandardFonts";
         assertEquals("Helvetica", Internals.call(fonts, "resolve", "sans-serif", false, false));
         assertEquals("Helvetica-Bold", Internals.call(fonts, "resolve", "Microsoft Sans Serif", true, false));
         assertEquals("Times-Roman", Internals.call(fonts, "resolve", "serif", false, false));

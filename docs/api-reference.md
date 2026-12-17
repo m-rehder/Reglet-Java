@@ -3319,6 +3319,67 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `CENTER` — Centre of the line box.
 - `CENTER_RIGHT` — Right end of the line box's vertical centre.
 
+## reglet-imaging
+
+### com.maganati.reglet.imaging
+
+#### DocumentPageImages
+
+`record DocumentPageImages(List<PdfPageImage> pages, List<WriteWarning> warnings)` — Pages of a document drawn as PNG images, with what the PDF writer reported while laying them out.
+
+- `List<PdfPageImage> pages()`
+- `List<WriteWarning> warnings()`
+
+#### DocumentRasterizer
+
+`final class DocumentRasterizer` — Draws the pages of a document (read from DOCX, ODT, HTML, RTF, Markdown or built in code) as PNG images, laid out as `PdfDocumentWriter` lays them out and drawn by `PdfRasterizer`. The password of the raster options is not used; encryption and a signature of the write options are ignored.
+
+- `static DocumentPageImages renderPage(PortableDocument document, int pageNumber) throws IOException` — Draws one page, counted from 1; the whole document is laid out to find it.
+- `static DocumentPageImages renderPage(PortableDocument document, int pageNumber, PdfRasterOptions options, PdfWriteOptions writeOptions) throws IOException` — Draws one page, counted from 1, with the given resolution, fonts and layout options (null for the defaults).
+- `static DocumentPageImages renderPages(PortableDocument document) throws IOException` — Draws every page.
+- `static DocumentPageImages renderPages(PortableDocument document, PdfRasterOptions options, PdfWriteOptions writeOptions) throws IOException` — Draws every page with the given resolution, fonts and layout options (null for the defaults).
+
+#### PdfPageImage
+
+`record PdfPageImage(byte[] png, int width, int height, List<ReadWarning> warnings)` — A page drawn as a PNG image.
+
+- `int height()`
+- `byte[] png()`
+- `List<ReadWarning> warnings()`
+- `int width()`
+
+#### PdfRasterOptions
+
+`final class PdfRasterOptions implements Cloneable` — Options for `PdfRasterizer`.
+
+- `new PdfRasterOptions()` — Creates options with default values.
+- `static final PdfRasterOptions DEFAULT` — The default options: 96 pixels an inch, no password.
+- `FontCollection fontCollection()` — The fonts that stand in for fonts a PDF names but does not embed (Helvetica, Times, Courier and others): the same family, else one of its class (Arial, Liberation Sans and the like), stretched to the PDF's widths. Null for the installed fonts (`FontCollection.fromSystem()`, read once); `FontCollection.EMPTY` leaves such text out with a warning.
+- `String password()` — The password of an encrypted PDF, or null.
+- `double resolution()` — Pixels an inch (1 to 2,400); 96 by default, as a screen shows a page at 100 %.
+- `PdfRasterOptions withFontCollection(FontCollection value)` — Returns a copy with `fontCollection()` set.
+- `PdfRasterOptions withPassword(String value)` — Returns a copy with `password()` set.
+- `PdfRasterOptions withResolution(double value)` — Returns a copy with `resolution()` set.
+
+#### PdfRasterizer
+
+`final class PdfRasterizer` — Draws PDF pages as PNG images with Reglet's own renderer: filled and stroked paths with anti-aliasing, the non-zero and even-odd rules, line widths, caps, joins and dashes, clipping, form XObjects, annotation appearances, grey, RGB and CMYK colours and constant opacity; text in embedded TrueType, CFF, Type 1 and Type 3 fonts, and in installed fonts for those that are not embedded; images (JPEG, JPEG 2000, JBIG2 and fax images decoded) with their masks; shadings and tiling patterns; spot colours through their tint transforms; blend modes, soft masks and transparency groups.
+
+- `static int countPages(InputStream pdf) throws IOException` — Counts the pages of a PDF.
+- `static int countPages(InputStream pdf, PdfRasterOptions options) throws IOException` — Counts the pages of a PDF; of the options (null for the defaults) only the password counts.
+- `static PdfPageImage renderPage(InputStream pdf, int pageNumber) throws IOException` — Draws one page, counted from 1.
+- `static PdfPageImage renderPage(InputStream pdf, int pageNumber, PdfRasterOptions options) throws IOException` — Draws one page, counted from 1, with the given options (null for the defaults).
+- `static List<PdfPageImage> renderPages(InputStream pdf) throws IOException` — Draws every page.
+- `static List<PdfPageImage> renderPages(InputStream pdf, PdfRasterOptions options) throws IOException` — Draws every page with the given options (null for the defaults).
+
+#### XpsDocumentWriter
+
+`final class XpsDocumentWriter implements DocumentFormatWriter` — Writes a document as XPS (ECMA-388), laid out as `PdfDocumentWriter` lays it out: the document is written as PDF into memory and each page translated into an XPS fixed page. Paths, strokes, clips, images, text in TrueType fonts (embedded, or the installed font standing in for a standard one), links and the metadata are carried over as XPS; text in other fonts as its outlines; shadings, patterns, blend modes and soft masks as images.
+
+- `new XpsDocumentWriter()` — Creates the writer.
+- `WriteResult write(PortableDocument document, OutputStream output) throws IOException`
+- `WriteResult write(PortableDocument document, OutputStream output, PdfWriteOptions options) throws IOException` — Writes the document as XPS with the given layout options (null for the defaults); encryption, a signature and PDF/A are ignored.
+
 ## reglet-html
 
 ### com.maganati.reglet.html

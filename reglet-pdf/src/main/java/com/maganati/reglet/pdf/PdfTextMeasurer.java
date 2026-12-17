@@ -1,5 +1,6 @@
 package com.maganati.reglet.pdf;
 
+import com.maganati.reglet.pdf.internal.PdfFontMetrics;
 import java.util.Objects;
 
 /** Measures text widths based on the font metrics. */

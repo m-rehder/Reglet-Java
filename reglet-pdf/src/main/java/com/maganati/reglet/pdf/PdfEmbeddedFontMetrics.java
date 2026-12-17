@@ -1,6 +1,7 @@
 package com.maganati.reglet.pdf;
 
 import com.maganati.reglet.fonts.internal.TrueTypeFont;
+import com.maganati.reglet.pdf.internal.PdfFontMetrics;
 import java.util.Objects;
 
 /**

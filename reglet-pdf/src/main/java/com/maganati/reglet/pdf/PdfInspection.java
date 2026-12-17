@@ -2,6 +2,11 @@ package com.maganati.reglet.pdf;
 
 import com.maganati.reglet.PageSize;
 import com.maganati.reglet.internal.ReaderGuard;
+import com.maganati.reglet.pdf.internal.PdfArray;
+import com.maganati.reglet.pdf.internal.PdfDictionary;
+import com.maganati.reglet.pdf.internal.PdfFile;
+import com.maganati.reglet.pdf.internal.PdfStreamValue;
+import com.maganati.reglet.pdf.internal.PdfValue;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;

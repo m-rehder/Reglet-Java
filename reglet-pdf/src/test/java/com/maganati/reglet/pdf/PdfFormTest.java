@@ -27,6 +27,8 @@ import com.maganati.reglet.WriteResult;
 import com.maganati.reglet.WriteWarning;
 import com.maganati.reglet.fonts.FontCollection;
 import com.maganati.reglet.fonts.FontFace;
+import com.maganati.reglet.pdf.internal.PdfCrypto;
+import com.maganati.reglet.pdf.internal.PdfStandardSecurity;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

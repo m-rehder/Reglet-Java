@@ -90,6 +90,7 @@ Deliberate differences from C#: an undefined enum value (`(Kind)99`) becomes `nu
 | MarkdownChecks | reglet-markdown: MarkdownTest |
 | RtfChecks, RtfReadChecks | reglet-rtf: RtfTest (without the parts that run LibreOffice and TextEdit) |
 | DocChecks | reglet-doc: DocTest; the facade: reglet DocumentWriterTest |
+| RasterChecks | reglet-imaging: DecoderTest, RasterTest, and RasterParityTest (the PDFs the checks draw, compared with the pixels and XPS of .NET instead of their single assertions and poppler) |
 | ListIndentChecks, ContentsTemplateChecks | ListIndentTest |
 | ListLabelChecks | ListLabelTest |
 | TocCopyChecks | TocCopyTest |

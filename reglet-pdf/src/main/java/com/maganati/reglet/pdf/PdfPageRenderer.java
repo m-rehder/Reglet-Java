@@ -1,8 +1,5 @@
 package com.maganati.reglet.pdf;
 
-import com.maganati.reglet.internal.ListNumbers;
-import com.maganati.reglet.ListNumberFormat;
-import java.util.function.IntConsumer;
 import com.maganati.reglet.AlignmentTab;
 import com.maganati.reglet.Block;
 import com.maganati.reglet.BorderStyle;
@@ -27,6 +24,7 @@ import com.maganati.reglet.LineNumberRestart;
 import com.maganati.reglet.LineNumbering;
 import com.maganati.reglet.ListBlock;
 import com.maganati.reglet.ListItem;
+import com.maganati.reglet.ListNumberFormat;
 import com.maganati.reglet.PageBorders;
 import com.maganati.reglet.PageFrame;
 import com.maganati.reglet.PageOrientation;
@@ -46,8 +44,11 @@ import com.maganati.reglet.TextUnderlineStyle;
 import com.maganati.reglet.Typography;
 import com.maganati.reglet.Watermark;
 import com.maganati.reglet.internal.Cancellation;
+import com.maganati.reglet.internal.ListNumbers;
 import com.maganati.reglet.internal.MathLayout;
 import com.maganati.reglet.internal.NetFormat;
+import com.maganati.reglet.pdf.internal.PdfTextString;
+import com.maganati.reglet.pdf.internal.PdfTokenWriter;
 import java.nio.charset.StandardCharsets;
 import java.text.BreakIterator;
 import java.util.ArrayDeque;
@@ -63,6 +64,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntConsumer;
 
 /**
  * Manages the pages of the PDF: section geometry, columns, page breaks, headers/footers, footnotes, line numbers, page

@@ -1,0 +1,19 @@
+package com.maganati.reglet.imaging;
+import com.maganati.reglet.*; import com.maganati.reglet.fonts.*; import com.maganati.reglet.pdf.internal.*;
+import java.io.*; import java.nio.charset.StandardCharsets; import java.nio.file.*; import java.security.*; import java.util.*; import java.util.concurrent.*; import java.util.zip.*;
+public class Jr {
+  static String h(byte[] b) throws Exception { return HexFormat.of().withUpperCase().formatHex(MessageDigest.getInstance("SHA-256").digest(b)).substring(0, 16); }
+  static byte[] raw(byte[] d) throws Exception { ByteArrayOutputStream z = new ByteArrayOutputStream(); int i = 8; while (i + 12 <= d.length) { int l = (d[i]&255) << 24 | (d[i+1]&255) << 16 | (d[i+2]&255) << 8 | d[i+3]&255; if (d[i+4] == 'I' && d[i+5] == 'D') z.write(d, i + 8, l); i += l + 12; } return new InflaterInputStream(new ByteArrayInputStream(z.toByteArray())).readAllBytes(); }
+  static String err(String n, Throwable e) { if (e instanceof DocumentValidationException || e instanceof ImageException) return "error " + e.getMessage(); trace(n, e); return "error other " + e.getClass().getSimpleName(); }
+  static synchronized void trace(String n, Throwable e) { System.err.println(n + ": " + e); int i = 0; for (StackTraceElement s : e.getStackTrace()) if (i++ < 6) System.err.println("    " + s); }
+  static void one(String o, String f, double dpi) throws Exception { String name = Path.of(f).getFileName().toString().replace(".pdf", ""); byte[] b = Files.readAllBytes(Path.of(f)); StringBuilder t = new StringBuilder(); var opt = new PdfRasterOptions().withResolution(dpi);
+    try { int n = Math.min(PdfRasterizer.countPages(new ByteArrayInputStream(b)), 8); t.append("pages ").append(n).append('\n');
+      for (int p = 1; p <= n; p++) try { var i = PdfRasterizer.renderPage(new ByteArrayInputStream(b), p, opt); byte[] px = raw(i.png()); t.append(p + ": " + i.width() + "x" + i.height() + " " + h(px) + "\n"); for (var w : i.warnings()) t.append("  ").append(w.message()).append('\n'); Files.write(Path.of(o, name + "-" + p + ".rawjava"), px); } catch (Throwable e) { t.append(p + ": " + err(name, e) + "\n"); } }
+    catch (Throwable e) { t.append(err(name, e)).append('\n'); }
+    try { var m = new ByteArrayOutputStream(); var w = new LinkedHashSet<String>(); XpsDocumentWriter.translate(PdfFile.load(b, null), new DocumentMetadata().withTitle("T & x").withLanguage("de-DE").withKeywords(List.of("a", "b")), m, SystemFonts.or(null), w::add);
+      for (String x : w) t.append("xps ").append(x).append('\n'); TreeMap<String, byte[]> parts = new TreeMap<>(); try (var z = new ZipInputStream(new ByteArrayInputStream(m.toByteArray()))) { for (ZipEntry e; (e = z.getNextEntry()) != null;) parts.put(e.getName(), z.readAllBytes()); }
+      for (var e : parts.entrySet()) { byte[] a = e.getValue(); String k = e.getKey(); String s = k.endsWith(".png") ? h(raw(a)) : k.endsWith(".ttf") ? h(a) : new String(a, StandardCharsets.UTF_8); if (s.startsWith("\uFEFF")) s = s.substring(1); t.append("=== ").append(k).append('\n').append(s).append('\n'); } }
+    catch (Throwable e) { t.append("xps ").append(err(name + " xps", e)).append('\n'); }
+    Files.writeString(Path.of(o, name + ".java"), t.toString()); }
+  public static void main(String[] a) throws Exception { try (ExecutorService ex = Executors.newFixedThreadPool(8, r -> new Thread(null, r, "w", 16 << 20))) { for (String f : Files.readAllLines(Path.of(a[1]))) ex.submit(() -> { try { one(a[0], f, Double.parseDouble(a[2])); } catch (Throwable e) { trace(f, e); } }); } }
+}

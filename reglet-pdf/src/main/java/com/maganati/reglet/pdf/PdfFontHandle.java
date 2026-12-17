@@ -1,6 +1,7 @@
 package com.maganati.reglet.pdf;
 
 import com.maganati.reglet.UnsupportedFeatureException;
+import com.maganati.reglet.pdf.internal.PdfFontMetrics;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.BiConsumer;

@@ -1,11 +1,10 @@
 package com.maganati.reglet.pdf;
 
-import com.maganati.reglet.WriteProgress;
-import java.util.function.Consumer;
 import com.maganati.reglet.DocumentMetadata;
 import com.maganati.reglet.ImageBlock;
 import com.maganati.reglet.ImageMediaType;
 import com.maganati.reglet.ReadWarning;
+import com.maganati.reglet.WriteProgress;
 import com.maganati.reglet.fonts.FontCollection;
 import com.maganati.reglet.fonts.FontFace;
 import com.maganati.reglet.internal.Cancellation;
@@ -13,6 +12,21 @@ import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.NetMath;
 import com.maganati.reglet.internal.NetText;
 import com.maganati.reglet.internal.UnsupportedFeatureHandler;
+import com.maganati.reglet.pdf.internal.PdfArray;
+import com.maganati.reglet.pdf.internal.PdfCrypto;
+import com.maganati.reglet.pdf.internal.PdfDictionary;
+import com.maganati.reglet.pdf.internal.PdfFile;
+import com.maganati.reglet.pdf.internal.PdfFontDecoder;
+import com.maganati.reglet.pdf.internal.PdfLexer;
+import com.maganati.reglet.pdf.internal.PdfName;
+import com.maganati.reglet.pdf.internal.PdfObjectParser;
+import com.maganati.reglet.pdf.internal.PdfPages;
+import com.maganati.reglet.pdf.internal.PdfStreamValue;
+import com.maganati.reglet.pdf.internal.PdfString;
+import com.maganati.reglet.pdf.internal.PdfToken;
+import com.maganati.reglet.pdf.internal.PdfTokenKind;
+import com.maganati.reglet.pdf.internal.PdfValue;
+import com.maganati.reglet.pdf.internal.TrueTypeSubsetter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -27,6 +41,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /** Draws the pages of a PDF as HTML: one element per page with an SVG of its graphics and its real text (ADR-0039). */
 final class PdfHtmlPages {
@@ -178,7 +193,7 @@ final class PdfHtmlPages {
             List<TextItem> texts = new ArrayList<>();
             State initial = new State();
             initial.ctm = flip;
-            run(PdfDocumentReader.readContents(file, page.page()), page.resources(), initial, graphics, texts, 0);
+            run(PdfPages.readContents(file, page.page()), page.resources(), initial, graphics, texts, 0);
             output.append("<div class=\"").append(prefix).append("page\" data-page=\"").append(pageNumber).append("\" style=\"width:").append(n(width)).append("pt;height:")
                     .append(n(height)).append("pt\">").append("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 ").append(n(width)).append(' ').append(n(height))
                     .append("\">\n").append(graphics);

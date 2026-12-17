@@ -1,6 +1,7 @@
 package com.maganati.reglet.pdf;
 
 import com.maganati.reglet.ImageException;
+import com.maganati.reglet.pdf.internal.PdfStreamFilters;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;

@@ -5,4 +5,5 @@ module com.maganati.reglet.pdf {
     requires java.net.http;
 
     exports com.maganati.reglet.pdf;
+    exports com.maganati.reglet.pdf.internal to com.maganati.reglet.imaging;
 }

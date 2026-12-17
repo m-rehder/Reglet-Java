@@ -1,6 +1,7 @@
 package com.maganati.reglet.pdf;
 
 import com.maganati.reglet.DocumentMetadata;
+import com.maganati.reglet.pdf.internal.PdfCrypto;
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;

@@ -1,0 +1,27 @@
+using System.IO.Compression; using System.Security.Cryptography; using System.Text; using Reglet;
+static class Cap { public static string Dir; static int n; static readonly HashSet<string> seen = [];
+  public static void Add(byte[] b) { if (Dir == null || b.Length > 3_000_000) return; lock (seen) if (seen.Add(Convert.ToHexString(SHA256.HashData(b)))) File.WriteAllBytes($"{Dir}/c{n++:D5}.pdf", b); }
+  static MemoryStream R(Stream s) { var m = new MemoryStream(); s.CopyTo(m); Add(m.ToArray()); m.Position = 0; return m; }
+  public static PdfPageImage RenderPage(Stream s, int p, PdfRasterOptions o = null, CancellationToken c = default) => PdfRasterizer.RenderPage(R(s), p, o, c);
+  public static IReadOnlyList<PdfPageImage> RenderPages(Stream s, PdfRasterOptions o = null, CancellationToken c = default) => PdfRasterizer.RenderPages(R(s), o, c);
+  public static int CountPages(Stream s, PdfRasterOptions o = null) => PdfRasterizer.CountPages(R(s), o);
+  public static PdfFile Load(byte[] b, string p = null) { Add(b); return PdfFile.Load(b, p); } }
+static class Jr {
+  static string H(byte[] b) => Convert.ToHexString(SHA256.HashData(b))[..16];
+  static string Err(Exception e) => "error " + (e is DocumentValidationException or ImageException ? e.Message : "other " + e.GetType().Name);
+  static void One(string o, string f, double dpi) { var name = Path.GetFileNameWithoutExtension(f); var b = File.ReadAllBytes(f); var t = new StringBuilder(); var opt = new PdfRasterOptions { Resolution = dpi, FontCollection = Fx };
+    try { var n = Math.Min(PdfRasterizer.CountPages(new MemoryStream(b)), 8); t.Append("pages ").Append(n).Append('\n');
+      for (var p = 1; p <= n; p++) try { var i = PdfRasterizer.RenderPage(new MemoryStream(b), p, opt); var px = Raw(i.Png); t.Append($"{p}: {i.Width}x{i.Height} {H(px)}\n"); foreach (var w in i.Warnings) t.Append("  ").Append(w.Message).Append('\n'); File.WriteAllBytes($"{o}/{name}-{p}.rawnet", px); } catch (Exception e) { t.Append($"{p}: {Err(e)}\n"); } }
+    catch (Exception e) { t.Append(Err(e)).Append('\n'); }
+    try { var m = new MemoryStream(); var w = new List<string>(); XpsDocumentWriter.Translate(PdfFile.Load(b, null), new DocumentMetadata { Title = "T & x", Language = "de-DE", Keywords = ["a", "b"] }, m, Fx ?? Fonts.Value, x => { if (!w.Contains(x)) w.Add(x); }, default);
+      foreach (var x in w) t.Append("xps ").Append(x).Append('\n'); using var z = new ZipArchive(new MemoryStream(m.ToArray())); foreach (var e in z.Entries.OrderBy(e => e.FullName, StringComparer.Ordinal)) { using var s = e.Open(); var d = new MemoryStream(); s.CopyTo(d); var a = d.ToArray(); t.Append("=== ").Append(e.FullName).Append('\n').Append(e.FullName.EndsWith(".png") ? H(Raw(a)) : e.FullName.EndsWith(".ttf") ? H(a) : Encoding.UTF8.GetString(a).TrimStart('\uFEFF')).Append('\n'); } }
+    catch (Exception e) { t.Append("xps ").Append(Err(e)).Append('\n'); }
+    File.WriteAllText($"{o}/{name}.net", t.ToString()); }
+  // the inflated IDAT: filter bytes included
+  static byte[] Raw(byte[] d) { var z = new MemoryStream(); var i = 8; while (i + 12 <= d.Length) { var l = d[i] << 24 | d[i+1] << 16 | d[i+2] << 8 | d[i+3]; if (d[i+4] == 'I' && d[i+5] == 'D') z.Write(d, i + 8, l); i += l + 12; } z.Position = 0; using var q = new ZLibStream(z, CompressionMode.Decompress); var r = new MemoryStream(); q.CopyTo(r); return r.ToArray(); }
+  static readonly Lazy<FontCollection> Fonts = new(FontCollection.FromSystem);
+  static void Fixture(string[] a) { var font = (byte[])typeof(RasterChecks).GetMethod("TestTrueType", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).Invoke(null, [false]); File.WriteAllBytes(a[1] + "/font.ttf", font); Fx = FontCollection.Empty.Add("Arimo", FontFace.Load(font)).Add("Tinos", FontFace.Load(font));
+    foreach (var f in File.ReadAllLines(a[2])) { File.Copy(f, a[1] + "/" + Path.GetFileName(f)); One(a[1], f, 72); } }
+  static FontCollection Fx;
+  static void Main(string[] a) { if (a[0] == "fixture") { Fixture(a); return; } if (a[0] == "capture") { Cap.Dir = a[1]; Environment.SetEnvironmentVariable("REGLET_PDFTOPPM", "/usr/bin/true"); Console.WriteLine("exit " + RasterChecks.Run()); return; }
+    Parallel.ForEach(File.ReadAllLines(a[1]), new ParallelOptions { MaxDegreeOfParallelism = 8 }, f => { var th = new Thread(() => One(a[0], f, double.Parse(a[2])), 16 << 20); th.Start(); th.Join(); }); } }
