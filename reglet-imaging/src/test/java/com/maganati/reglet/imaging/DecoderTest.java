@@ -1,5 +1,7 @@
 package com.maganati.reglet.imaging;
 
+import com.maganati.reglet.pdf.internal.JpegDecoder;
+import com.maganati.reglet.pdf.internal.JpegImage;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;

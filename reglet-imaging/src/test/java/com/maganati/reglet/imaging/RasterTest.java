@@ -170,4 +170,21 @@ class RasterTest {
         assertEquals(1, parts.keySet().stream().filter(name -> name.endsWith(".ttf")).count(), "one font, shared by the pages");
         assertThrows(NullPointerException.class, () -> new XpsDocumentWriter().write(null, output));
     }
+
+    /** PDF/A allows no DeviceCMYK with its sRGB output intent: a CMYK JPEG becomes RGB as the page is drawn (.NET WritesCmykJpeg). */
+    @Test
+    void writesCmykJpegInPdfAAsItIsDrawn() throws IOException {
+        byte[] cmyk = RasterTest.class.getResourceAsStream("/jpeg/cmyk.jpg").readAllBytes();
+        var document = new com.maganati.reglet.PortableDocument(new com.maganati.reglet.DocumentMetadata(),
+            new com.maganati.reglet.Section(new com.maganati.reglet.ImageBlock(cmyk, com.maganati.reglet.ImageMediaType.JPEG)));
+        var pdfA = new ByteArrayOutputStream();
+        var result = new PdfDocumentWriter().write(document, pdfA, com.maganati.reglet.pdf.PdfWriteOptions.DEFAULT.withPdfA(com.maganati.reglet.pdf.PdfAConformance.PDF_A2B));
+        var plain = new ByteArrayOutputStream();
+        new PdfDocumentWriter().write(document, plain);
+        var text = new String(pdfA.toByteArray(), StandardCharsets.ISO_8859_1);
+        var options = PdfRasterOptions.DEFAULT.withResolution(72);
+        assertTrue(!text.contains("/DeviceCMYK") && text.contains("/Width 61 /Height 45 /ColorSpace /DeviceRGB") && result.warnings().isEmpty()
+            && java.util.Arrays.equals(PdfRasterizer.renderPage(new ByteArrayInputStream(pdfA.toByteArray()), 1, options).png(),
+                PdfRasterizer.renderPage(new ByteArrayInputStream(plain.toByteArray()), 1, options).png()), "A CMYK JPEG in PDF/A is drawn as without PDF/A");
+    }
 }

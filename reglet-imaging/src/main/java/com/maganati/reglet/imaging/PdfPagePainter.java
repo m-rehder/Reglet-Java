@@ -1,5 +1,7 @@
 package com.maganati.reglet.imaging;
 
+import com.maganati.reglet.pdf.internal.JpegDecoder;
+import com.maganati.reglet.pdf.internal.JpegImage;
 import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.ImageException;
 import com.maganati.reglet.UnsupportedFeatureException;

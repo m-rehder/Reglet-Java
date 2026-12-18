@@ -1,4 +1,4 @@
-package com.maganati.reglet.imaging;
+package com.maganati.reglet.pdf.internal;
 
 import com.maganati.reglet.ImageException;
 import java.util.Arrays;
@@ -11,7 +11,7 @@ import java.util.function.IntUnaryOperator;
  * integer YCbCr conversion), so that pages match what poppler draws. Data cut short leaves the rest of the image
  * mid-grey, as libjpeg does; damaged headers, arithmetic coding, lossless and 12-bit JPEGs are refused.
  */
-final class JpegDecoder {
+public final class JpegDecoder {
     private static final int[] ZIG_ZAG = {
         0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21,
         28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61,
@@ -40,11 +40,11 @@ final class JpegDecoder {
         byte[] values = new byte[0];
     }
 
-    static JpegImage decode(byte[] data, Integer colorTransform, long maxSamples) {
+    public static JpegImage decode(byte[] data, Integer colorTransform, long maxSamples) {
         return decode(data, colorTransform, maxSamples, Long.MAX_VALUE);
     }
 
-    static JpegImage decode(byte[] data, Integer colorTransform, long maxSamples, long maxPixels) {
+    public static JpegImage decode(byte[] data, Integer colorTransform, long maxSamples, long maxPixels) {
         try {
             return new Reader(data, maxSamples, maxPixels).read(colorTransform);
         } catch (ImageException exception) {

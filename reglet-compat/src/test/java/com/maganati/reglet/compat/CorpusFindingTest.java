@@ -270,12 +270,23 @@ class CorpusFindingTest {
     }
 
     @Test
-    void writesCmykJpeg() {
+    void writesCmykJpeg() throws IOException {
         PortableDocument plain = new PortableDocument(new DocumentMetadata(), new Section(new ImageBlock(jpeg(false), ImageMediaType.JPEG)));
         PortableDocument adobe = new PortableDocument(new DocumentMetadata(), new Section(new ImageBlock(jpeg(true), ImageMediaType.JPEG)));
         assertTrue(new String(Packages.write(plain, DocumentFormat.PDF), StandardCharsets.ISO_8859_1).contains("/DeviceCMYK /BitsPerComponent"));
         assertTrue(new String(Packages.write(adobe, DocumentFormat.PDF), StandardCharsets.ISO_8859_1).contains("/DeviceCMYK /Decode [1 0 1 0 1 0 1 0]"), "Adobe's CMYK is inverted");
-        assertThrows(UnsupportedFeatureException.class, () -> new PdfDocumentWriter().write(plain, new ByteArrayOutputStream(), PdfWriteOptions.DEFAULT.withPdfA(PdfAConformance.PDF_A2B)));
+
+        // A JPEG of two components, or a CMYK one in PDF/A that cannot be decoded, leaves its place empty and is reported.
+        byte[] two = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xC0, 0, 14, 8, 0, 4, 0, 4, 2, 1, 0x11, 0, 2, 0x11, 0, (byte) 0xFF, (byte) 0xD9};
+        PortableDocument twoComponents = new PortableDocument(new DocumentMetadata(), new Section(new ImageBlock(two, ImageMediaType.JPEG)));
+        for (var pair : List.of(Map.entry(twoComponents, PdfWriteOptions.DEFAULT), Map.entry(plain, PdfWriteOptions.DEFAULT.withPdfA(PdfAConformance.PDF_A2B)))) {
+            var output = new ByteArrayOutputStream();
+            WriteResult result = new PdfDocumentWriter().write(pair.getKey(), output, pair.getValue());
+            assertTrue(result.warnings().stream().anyMatch(warning -> warning.message().startsWith("PDF: a JPEG image is left out"))
+                && new String(output.toByteArray(), StandardCharsets.ISO_8859_1).contains("/Subtype /Form /BBox [0 0 1 1]"), "a JPEG that cannot be written is left out: " + result.warnings());
+            assertThrows(UnsupportedFeatureException.class, () -> new PdfDocumentWriter().write(pair.getKey(), new ByteArrayOutputStream(),
+                pair.getValue().withUnsupportedContent(UnsupportedContentBehavior.FAIL)));
+        }
     }
 
     @Test

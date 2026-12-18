@@ -11,6 +11,9 @@ import com.maganati.reglet.internal.ImageLayout;
 import com.maganati.reglet.internal.ImageMetadata;
 import com.maganati.reglet.internal.ImageMetadataReader;
 import com.maganati.reglet.internal.UnsupportedFeatureHandler;
+import com.maganati.reglet.pdf.internal.JpegDecoder;
+import com.maganati.reglet.pdf.internal.JpegImage;
+import com.maganati.reglet.pdf.internal.PdfDeviceColors;
 import java.nio.ByteBuffer;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -77,18 +80,50 @@ final class PdfImageManager {
         String colorSpace = switch (metadata.components()) {
             case 1 -> "/DeviceGray";
             case 3 -> "/DeviceRGB";
-            case 4 -> {
-                // The output intent of PDF/A is sRGB, which allows no DeviceCMYK. Adobe's programs store CMYK inverted and
-                // mark it (APP14).
-                if (pdfA) {
-                    throw new UnsupportedFeatureException("A CMYK JPEG is not allowed in PDF/A with an sRGB output intent.");
-                }
-                yield "/DeviceCMYK" + (hasAdobeMarker(data) ? " /Decode [1 0 1 0 1 0 1 0]" : "");
-            }
-            default -> throw new UnsupportedFeatureException("Only grayscale, RGB and CMYK JPEG are supported (found: " + metadata.components() + " components).");
+            // Adobe's programs store CMYK inverted and mark it (APP14).
+            case 4 -> pdfA ? null : "/DeviceCMYK" + (hasAdobeMarker(data) ? " /Decode [1 0 1 0 1 0 1 0]" : "");
+            default -> null;
         };
+        if (colorSpace == null) {
+            writeDecodedJpeg(objectNumber, data, metadata);
+            return;
+        }
         file.writeStreamObject(objectNumber, data, "/Type /XObject /Subtype /Image /Width " + metadata.pixelWidth() + " /Height " + metadata.pixelHeight()
                 + " /ColorSpace " + colorSpace + " /BitsPerComponent 8 /Filter /DCTDecode");
+    }
+
+    /**
+     * A JPEG the PDF cannot take as it is: CMYK in PDF/A (its output intent is sRGB, which allows no DeviceCMYK) becomes RGB as
+     * the pages are drawn; one that cannot be decoded, or with another number of components, leaves its place empty.
+     */
+    private void writeDecodedJpeg(int objectNumber, byte[] data, ImageMetadata metadata) {
+        try {
+            if (metadata.components() != 4) {
+                throw new ImageException("only grayscale, RGB and CMYK JPEG are supported, found " + metadata.components() + " components");
+            }
+            JpegImage jpeg = JpegDecoder.decode(data, null, 4L * metadata.pixelWidth() * metadata.pixelHeight(), limits.maxImagePixels());
+            boolean inverted = hasAdobeMarker(data);
+            byte[] samples = jpeg.samples();
+            int pixels = jpeg.width() * jpeg.height();
+            byte[] rgb = new byte[pixels * 3];
+            for (int pixel = 0; pixel < pixels; pixel++) {
+                double[] ink = new double[4];
+                for (int component = 0; component < 4; component++) {
+                    int sample = samples[pixel * 4 + component] & 0xFF;
+                    ink[component] = (inverted ? 255 - sample : sample) / 255.0;
+                }
+                double[] color = PdfDeviceColors.cmykToRgb(ink[0], ink[1], ink[2], ink[3]);
+                for (int channel = 0; channel < 3; channel++) {
+                    rgb[pixel * 3 + channel] = (byte) (int) Math.clamp(color[channel] * 255, 0, 255);
+                }
+            }
+            file.writeStreamObject(objectNumber, PdfStreamCompressor.compress(rgb), "/Type /XObject /Subtype /Image /Width " + jpeg.width() + " /Height " + jpeg.height()
+                    + " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode");
+        } catch (ImageException | UnsupportedFeatureException exception) {
+            // As a damaged PNG: an empty form XObject keeps its place and alternative text.
+            handler.reportOnce("PDF: a JPEG image is left out (" + exception.getMessage() + ")");
+            file.writeStreamObject(objectNumber, new byte[0], "/Type /XObject /Subtype /Form /BBox [0 0 1 1]");
+        }
     }
 
     private static boolean hasAdobeMarker(byte[] data) {
