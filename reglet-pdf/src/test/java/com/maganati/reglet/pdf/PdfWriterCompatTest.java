@@ -597,6 +597,14 @@ class PdfWriterCompatTest {
         // The right limit is 10 + 180 = 190; ffff (24 pt) ends there, so it starts at 166.
         assertEquals(166, number(find(content, "([0-9.]+) ([0-9.]+) Td\\n\\(ffff\\) Tj").group(1)), 0.01, "Line 1 is justified up to the right limit.");
         assertEquals(10, number(find(content, "([0-9.]+) ([0-9.]+) Td\\n\\(gggg\\) Tj").group(1)), 0.01, "The last line remains left-aligned.");
+
+        // As in Word, a line with a tab widens only the gaps after it, from the tab stop (36 pt from the margin) to the limit:
+        // "aa", a tab to 46, then six words of 18 pt and five gaps of 6 pt, 1.2 pt wider each.
+        String tabbed = pdf(document(page(200, 200, 10, new Paragraph(new TextRun("aa\tbbb ccc ddd eee fff ggg hhh iii").withFontFamily("Courier New")
+                .withFontSize(Length.fromPoints(10))).withStyle(ParagraphStyle.DEFAULT.withAlignment(TextAlignment.JUSTIFY))))).content();
+        assertEquals(46, number(find(tabbed, "([0-9.]+) [0-9.]+ Td\\n\\(bbb\\) Tj").group(1)), 0.01, "The text after the tab starts at its stop.");
+        assertEquals(190, number(find(tabbed, "([0-9.]+) [0-9.]+ Td\\n\\(ggg\\) Tj").group(1)) + 18, 0.01, "A justified line with a tab ends at the limit.");
+        assertEquals(10, number(find(tabbed, "([0-9.]+) [0-9.]+ Td\\n\\(hhh\\) Tj").group(1)), 0.01, "The next line starts at the margin.");
     }
 
     private static Paragraph courierParagraph(TextAlignment alignment) {

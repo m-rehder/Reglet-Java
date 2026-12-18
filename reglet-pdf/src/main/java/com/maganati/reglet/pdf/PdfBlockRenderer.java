@@ -1166,8 +1166,7 @@ final class PdfBlockRenderer {
                 double lineWidth = lineWidth(line);
                 // justification (N07): all lines except the last fill the wrap width over the word gaps.
                 if (style.alignment() == TextAlignment.JUSTIFY && lineIndex < lines.size() - 1 && !line.isEmpty()) {
-                    int gaps = countSpaceGaps(line);
-                    double extra = gaps > 0 ? Math.max(0, lineAvailable - lineWidth) / gaps : 0;
+                    double extra = justification(line, lineStart, lineStart + lineAvailable, style.tabStops(), page.contentLeft());
                     writeAtoms(line, lineStart, baseline, extra, style.tabStops(), currentMirrorAxis, page.contentLeft());
                 } else {
                     double x = lineStart + alignmentOffset(style.alignment() != null ? style.alignment() : TextAlignment.LEFT, lineAvailable, lineWidth);
@@ -2222,8 +2221,7 @@ final class PdfBlockRenderer {
                     double lineX = cellX + cell.padX + line.indent + Math.max(0, alignmentOffset(alignment, lineAvailable, lineWidth));
                     double justifyExtra = 0.0;
                     if (alignment == TextAlignment.JUSTIFY && !line.lastOfParagraph) {
-                        int gaps = countSpaceGaps(atoms);
-                        justifyExtra = gaps > 0 ? Math.max(0, lineAvailable - lineWidth) / gaps : 0;
+                        justifyExtra = justification(atoms, lineX, lineX + lineAvailable, line.tabStops, cellX + cell.padX);
                     }
                     // Right to left the line is mirrored inside the cell's inner box.
                     Double cellMirror = !atoms.isEmpty() && atoms.get(0).rightToLeft ? (2 * (cellX + cell.padX)) + innerWidth : null;
@@ -3264,15 +3262,41 @@ final class PdfBlockRenderer {
         return width;
     }
 
-    private static int countSpaceGaps(List<TextAtom> line) {
-        int count = 0;
-        int end = textEnd(line);
-        for (int i = 0; i < end; i++) {
-            if (!line.get(i).text.isEmpty() && isWhiteSpace(line.get(i).text)) {
-                count++;
+    /**
+     * What each word gap of a justified line widens by so that it ends at {@code end}. As in Word, only the gaps after the line's
+     * last tab widen, from where that tab leads; text after a right, centre or decimal tab keeps its place.
+     */
+    private static double justification(List<TextAtom> line, double x, double end, List<TabStop> tabStops, double tabOrigin) {
+        int stop = textEnd(line);
+        int lastTab = lastTab(line);
+        for (int i = 0; i <= lastTab; i++) {
+            TextAtom atom = line.get(i);
+            if (!atom.isTab) {
+                x += measureAtom(atom);
+                continue;
+            }
+            Tab tab = nextTab(tabStops, tabOrigin, x, atom.fontSize * MIN_TAB_GAP_EM);
+            if (tab.alignment() != TabStopAlignment.LEFT) {
+                return 0;
+            }
+            x = Math.max(x, tab.x());
+        }
+        int gaps = 0;
+        for (int i = lastTab + 1; i < stop; i++) {
+            x += measureAtom(line.get(i));
+            gaps += !line.get(i).text.isEmpty() && isWhiteSpace(line.get(i).text) ? 1 : 0;
+        }
+        return gaps > 0 ? Math.max(0, end - x) / gaps : 0;
+    }
+
+    /** The index of the last tab of a line before its trailing spaces, -1 without one. */
+    private static int lastTab(List<TextAtom> line) {
+        for (int i = textEnd(line) - 1; i >= 0; i--) {
+            if (line.get(i).isTab) {
+                return i;
             }
         }
-        return count;
+        return -1;
     }
 
     private static int textEnd(List<TextAtom> line) {
@@ -3346,6 +3370,8 @@ final class PdfBlockRenderer {
                 page.beginActualText(actualText);
             }
             atoms = visualOrder(atoms, mirrorAxis != null);
+            // Only the gaps after the last tab widen (see justification).
+            int justifyFrom = justifyExtra > 0 ? lastTab(atoms) : -1;
             double lineStart = tabOrigin != null ? tabOrigin : x;
             for (int atomIndex = 0; atomIndex < atoms.size(); atomIndex++) {
                 TextAtom atom = atoms.get(atomIndex);
@@ -3474,7 +3500,7 @@ final class PdfBlockRenderer {
                 }
                 page.writeLine(atom.font, atom.text, atom.fontSize, atom.color, mirrorX(x, width), atomBaseline, atom.characterSpacing, atom.horizontalScaling, atom.bidiLevels);
                 x += width;
-                if (justifyExtra > 0 && !atom.text.isEmpty() && isWhiteSpace(atom.text)) {
+                if (justifyExtra > 0 && !atom.text.isEmpty() && isWhiteSpace(atom.text) && atomIndex > justifyFrom) {
                     x += justifyExtra;
                 }
             }
