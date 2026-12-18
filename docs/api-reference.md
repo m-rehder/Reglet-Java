@@ -625,7 +625,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `new DrawingShape(ShapeKind kind, Length width, Length height)` — Creates a shape without content or path (line, rectangle, round rectangle, ellipse).
 - `new DrawingShape(ShapeKind kind, Length width, Length height, Collection<? extends Block> content, Collection<ShapePathStep> path)` — Creates a shape.
 - `String altText()` — Alternative text for accessibility.
-- `List<Block> content()` — The paragraphs of a text box; null for another kind.
+- `List<Block> content()` — The paragraphs of a text box, or the label of a line or freeform: text centred on the middle of its bounding box, as LibreOffice draws the text of a connector. Null for a shape without text.
 - `ShapeDash dash()` — The dash pattern of the outline.
 - `ShapeArrow endArrow()` — The mark at the end of a line (its bottom right end) or of an open freeform (its last point).
 - `Color fill()` — The fill color; null means no fill.
@@ -633,6 +633,10 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `HorizontalFloatAlignment horizontalAlignment()` — Aligns a floating object within `horizontalRelativeTo()`; when set, `offsetX()` is ignored.
 - `HorizontalAnchor horizontalRelativeTo()` — What `offsetX()` or `horizontalAlignment()` of a floating object counts from; the column by default.
 - `ShapeKind kind()` — The kind of the shape.
+- `HorizontalFloatAlignment labelHorizontalAlignment()` — Where the label (`content()` of a line or freeform) stands across its bounding box: centred by default.
+- `Length labelOffsetX()` — Moves the label from its aligned place to the right (negative: to the left), as the padding of LibreOffice's text area does; it may move the label outside the box.
+- `Length labelOffsetY()` — Moves the label from its aligned place down (negative: up).
+- `VerticalFloatAlignment labelVerticalAlignment()` — Where the label stands up and down its bounding box: centred by default.
 - `Length offsetX()` — Horizontal offset of an anchored shape; null means 0.
 - `Length offsetY()` — Vertical offset of an anchored shape; null means 0.
 - `Color outline()` — The outline color; null means no outline.
@@ -649,6 +653,10 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `DrawingShape withFill(Color value)` — Returns a copy with `fill()` set.
 - `DrawingShape withHorizontalAlignment(HorizontalFloatAlignment value)` — Returns a copy with `horizontalAlignment()` set.
 - `DrawingShape withHorizontalRelativeTo(HorizontalAnchor value)` — Returns a copy with `horizontalRelativeTo()` set.
+- `DrawingShape withLabelHorizontalAlignment(HorizontalFloatAlignment value)` — Returns a copy with `labelHorizontalAlignment()` set.
+- `DrawingShape withLabelOffsetX(Length value)` — Returns a copy with `labelOffsetX()` set.
+- `DrawingShape withLabelOffsetY(Length value)` — Returns a copy with `labelOffsetY()` set.
+- `DrawingShape withLabelVerticalAlignment(VerticalFloatAlignment value)` — Returns a copy with `labelVerticalAlignment()` set.
 - `DrawingShape withOffsetX(Length value)` — Returns a copy with `offsetX()` set.
 - `DrawingShape withOffsetY(Length value)` — Returns a copy with `offsetY()` set.
 - `DrawingShape withOutline(Color value)` — Returns a copy with `outline()` set.

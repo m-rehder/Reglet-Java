@@ -18,16 +18,19 @@ import com.maganati.reglet.ShapePathStep;
 import com.maganati.reglet.TableBlock;
 import com.maganati.reglet.TableCell;
 import com.maganati.reglet.TableRow;
+import com.maganati.reglet.VerticalFloatAlignment;
 import com.maganati.reglet.internal.BlockScan;
 import com.maganati.reglet.internal.FloatPlacement;
 import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.NetMath;
 import com.maganati.reglet.internal.PlacedShape;
 import com.maganati.reglet.internal.ShapeGroup;
+import com.maganati.reglet.internal.TextBoxContent;
 import com.maganati.reglet.internal.xml.XmlWriter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -92,7 +95,11 @@ final class OdtShapes {
         String kind = shape.kind() == ShapeKind.TEXT_BOX ? "B" : "G";
         // Arrowheads only add to the name, so a shape without them keeps the name it always had.
         String arrows = hasArrows(shape) ? "_A" + shape.startArrow().ordinal() + shape.endArrow().ordinal() : "";
-        return "PDShape_" + kind + "_" + fill + "_" + outline + "_" + dash + "_" + wrapName(shape.wrap(), FloatPlacement.of(shape)) + arrows + (centered ? "_M" : "");
+        String label = TextBoxContent.hasLabelPlacement(shape)
+                ? "_L" + shape.labelHorizontalAlignment().ordinal() + shape.labelVerticalAlignment().ordinal()
+                    + "_" + (long) NetMath.round(shape.labelOffsetX().points() * 100) + "_" + (long) NetMath.round(shape.labelOffsetY().points() * 100)
+                : "";
+        return "PDShape_" + kind + "_" + fill + "_" + outline + "_" + dash + "_" + wrapName(shape.wrap(), FloatPlacement.of(shape)) + arrows + label + (centered ? "_M" : "");
     }
 
     /** The graphic style name of a floating group; it holds only the wrapping and the position. */
@@ -146,6 +153,20 @@ final class OdtShapes {
             }
 
             writer.writeAttributeString("draw", "shadow", OdtNamespaces.DRAW, "hidden");
+            if (TextBoxContent.hasLabelPlacement(shape)) {
+                // The text area is the box less the padding, so an offset is padding on the aligned side (half on each side when centred).
+                writer.writeAttributeString("draw", "textarea-horizontal-align", OdtNamespaces.DRAW, shape.labelHorizontalAlignment().name().toLowerCase(Locale.ROOT));
+                writer.writeAttributeString("draw", "textarea-vertical-align", OdtNamespaces.DRAW,
+                        shape.labelVerticalAlignment() == VerticalFloatAlignment.CENTER ? "middle" : shape.labelVerticalAlignment().name().toLowerCase(Locale.ROOT));
+                double dx = shape.labelOffsetX().points();
+                double dy = shape.labelOffsetY().points();
+                double[] across = switch (shape.labelHorizontalAlignment()) { case LEFT -> new double[] {dx, 0}; case RIGHT -> new double[] {0, -dx}; default -> new double[] {dx, -dx}; };
+                double[] down = switch (shape.labelVerticalAlignment()) { case TOP -> new double[] {dy, 0}; case BOTTOM -> new double[] {0, -dy}; default -> new double[] {dy, -dy}; };
+                writer.writeAttributeString("fo", "padding-left", OdtNamespaces.FO, cm(across[0]));
+                writer.writeAttributeString("fo", "padding-right", OdtNamespaces.FO, cm(across[1]));
+                writer.writeAttributeString("fo", "padding-top", OdtNamespaces.FO, cm(down[0]));
+                writer.writeAttributeString("fo", "padding-bottom", OdtNamespaces.FO, cm(down[1]));
+            }
             if (shape.kind() == ShapeKind.TEXT_BOX) {
                 writer.writeAttributeString("draw", "auto-grow-height", OdtNamespaces.DRAW, "false");
                 writer.writeAttributeString("fo", "padding", OdtNamespaces.FO, "0.14cm");

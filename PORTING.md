@@ -221,6 +221,12 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   page is drawn as the one with DeviceCMYK, pixel for pixel
 - [x] Arrowheads on lines and open paths (.NET `8f4784a`): `ShapeArrow`, `DrawingShape.startArrow()`/`endArrow()` with
   `withStartArrow`/`withEndArrow`; DOCX, ODT (markers), PDF, HTML report; test `DrawingShapeTest.keepsArrowheads`
+- [x] Labels on lines and connectors (.NET `e38b129`, `4295bc1`, `abb6c8c`): `DrawingShape.content()` of a line or freeform is
+  its label (ODT text of lines, connectors, measure lines and paths; DOCX text of a line or custom path), the PDF measures it,
+  HTML places it beside the line in a positioned area; `labelHorizontalAlignment`/`labelVerticalAlignment`/`labelOffsetX`/`Y`
+  from ODT's text area alignment and padding, DOCX reports them (`TextBoxContent.hasLabelPlacement` stands in for .NET's
+  internal `HasLabelPlacement`); test `DrawingShapeTest.keepsLabels`. The test fix `d765ded` was not needed: the Java test
+  already counts the operators by line
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

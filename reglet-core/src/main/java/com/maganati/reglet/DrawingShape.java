@@ -12,6 +12,10 @@ public final class DrawingShape extends Block implements Cloneable {
     private ShapeDash dash = ShapeDash.SOLID;
     private ShapeArrow startArrow = ShapeArrow.NONE;
     private ShapeArrow endArrow = ShapeArrow.NONE;
+    private HorizontalFloatAlignment labelHorizontalAlignment = HorizontalFloatAlignment.CENTER;
+    private VerticalFloatAlignment labelVerticalAlignment = VerticalFloatAlignment.CENTER;
+    private Length labelOffsetX = Length.ZERO;
+    private Length labelOffsetY = Length.ZERO;
     private double rotation;
     private ImageWrap wrap = ImageWrap.NONE;
     private HorizontalAnchor horizontalRelativeTo = HorizontalAnchor.COLUMN;
@@ -36,7 +40,7 @@ public final class DrawingShape extends Block implements Cloneable {
     /**
      * Creates a shape.
      *
-     * @param content the paragraphs, headings and form fields of a text box, otherwise null
+     * @param content the paragraphs, headings and form fields of a text box; the label of a line or freeform, or null; otherwise null
      * @param path the path of a freeform, otherwise null
      * @throws IllegalArgumentException both sizes are zero (or one is zero for a kind other than a line), content or a
      *     path is given for the wrong kind or missing, or the content has a block other than a paragraph, heading or form field
@@ -49,8 +53,8 @@ public final class DrawingShape extends Block implements Cloneable {
         if (width.points() == 0 && height.points() == 0 || flat && kind != ShapeKind.LINE) {
             throw new IllegalArgumentException("Only a line may have a size of zero in one direction.");
         }
-        if ((content != null) != (kind == ShapeKind.TEXT_BOX)) {
-            throw new IllegalArgumentException("Only a text box has content, and a text box needs it.");
+        if (kind == ShapeKind.TEXT_BOX ? content == null : content != null && kind != ShapeKind.LINE && kind != ShapeKind.FREEFORM) {
+            throw new IllegalArgumentException("A text box needs content; only a line or freeform may have it as a label.");
         }
         if ((path != null) != (kind == ShapeKind.FREEFORM)) {
             throw new IllegalArgumentException("Only a freeform has a path, and a freeform needs it.");
@@ -61,7 +65,7 @@ public final class DrawingShape extends Block implements Cloneable {
         this.content = content == null ? null : List.copyOf(content);
         // A form field in a text box places it in a positioned area (ADR-0051).
         if (this.content != null && this.content.stream().anyMatch(block -> !(block instanceof Paragraph || block instanceof Heading || block instanceof FormField))) {
-            throw new IllegalArgumentException("A text box holds paragraphs, headings and form fields only.");
+            throw new IllegalArgumentException("A text box or label holds paragraphs, headings and form fields only.");
         }
         this.path = path == null ? null : List.copyOf(path);
         if (this.path != null && (this.path.isEmpty() || this.path.get(0).command() != ShapePathCommand.MOVE_TO
@@ -87,7 +91,10 @@ public final class DrawingShape extends Block implements Cloneable {
         return height;
     }
 
-    /** The paragraphs of a text box; null for another kind. */
+    /**
+     * The paragraphs of a text box, or the label of a line or freeform: text centred on the middle of its bounding box, as
+     * LibreOffice draws the text of a connector. Null for a shape without text.
+     */
     public List<Block> content() {
         return content;
     }
@@ -183,6 +190,67 @@ public final class DrawingShape extends Block implements Cloneable {
         DrawingShape copy = copy();
         copy.endArrow = value;
         return copy;
+    }
+
+    /** Where the label ({@link #content()} of a line or freeform) stands across its bounding box: centred by default. */
+    public HorizontalFloatAlignment labelHorizontalAlignment() {
+        return labelHorizontalAlignment;
+    }
+
+    /** Returns a copy with {@link #labelHorizontalAlignment()} set. */
+    public DrawingShape withLabelHorizontalAlignment(HorizontalFloatAlignment value) {
+        Objects.requireNonNull(value, "labelHorizontalAlignment");
+        DrawingShape copy = copy();
+        copy.labelHorizontalAlignment = value;
+        return copy;
+    }
+
+    /** Where the label stands up and down its bounding box: centred by default. */
+    public VerticalFloatAlignment labelVerticalAlignment() {
+        return labelVerticalAlignment;
+    }
+
+    /** Returns a copy with {@link #labelVerticalAlignment()} set. */
+    public DrawingShape withLabelVerticalAlignment(VerticalFloatAlignment value) {
+        Objects.requireNonNull(value, "labelVerticalAlignment");
+        DrawingShape copy = copy();
+        copy.labelVerticalAlignment = value;
+        return copy;
+    }
+
+    /**
+     * Moves the label from its aligned place to the right (negative: to the left), as the padding of LibreOffice's text area
+     * does; it may move the label outside the box.
+     */
+    public Length labelOffsetX() {
+        return labelOffsetX;
+    }
+
+    /** Returns a copy with {@link #labelOffsetX()} set. */
+    public DrawingShape withLabelOffsetX(Length value) {
+        DrawingShape copy = copy();
+        copy.labelOffsetX = finite(value, "labelOffsetX");
+        return copy;
+    }
+
+    /** Moves the label from its aligned place down (negative: up). */
+    public Length labelOffsetY() {
+        return labelOffsetY;
+    }
+
+    /** Returns a copy with {@link #labelOffsetY()} set. */
+    public DrawingShape withLabelOffsetY(Length value) {
+        DrawingShape copy = copy();
+        copy.labelOffsetY = finite(value, "labelOffsetY");
+        return copy;
+    }
+
+    private static Length finite(Length value, String name) {
+        Objects.requireNonNull(value, name);
+        if (!Double.isFinite(value.points())) {
+            throw new IllegalArgumentException("The " + name + " must be finite.");
+        }
+        return value;
     }
 
     /** Rotation in degrees, clockwise. */

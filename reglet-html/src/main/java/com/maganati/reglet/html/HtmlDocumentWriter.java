@@ -455,6 +455,7 @@ final class HtmlBuilder {
                 css.append(item.height().points() == 0 ? ";border-top:" : ";border-left:").append(border != null ? border : "1pt solid #000");
             } else if (item.kind() == ShapeKind.LINE || item.kind() == ShapeKind.FREEFORM) {
                 report("A slanted line or a freeform shape in a positioned area");
+                writeLabel(item);
                 continue;
             } else {
                 if (border != null) {
@@ -471,12 +472,31 @@ final class HtmlBuilder {
             }
 
             out.append("<div style=\"").append(css).append("\">");
-            if (item.content() != null) {
+            if (item.kind() == ShapeKind.TEXT_BOX) {
                 out.append('\n');
                 blocks(item.content());
             }
             out.append("</div>\n");
+            writeLabel(item);
         }
+        out.append("</div>\n");
+    }
+
+    /** The label of a line or freeform in a positioned area: aligned in its box as in the PDF, outside the box so that it is not clipped. */
+    private void writeLabel(DrawingShape item) {
+        if (item.kind() == ShapeKind.TEXT_BOX || item.content() == null) {
+            return;
+        }
+        // The aligned edge or middle of the label at the same place in the box, moved by its offsets.
+        double across = switch (item.labelHorizontalAlignment()) { case LEFT -> 0; case RIGHT -> 1; default -> 0.5; };
+        String shiftX = switch (item.labelHorizontalAlignment()) { case LEFT -> "0"; case RIGHT -> "-100%"; default -> "-50%"; };
+        double down = switch (item.labelVerticalAlignment()) { case TOP -> 0; case BOTTOM -> 1; default -> 0.5; };
+        String shiftY = switch (item.labelVerticalAlignment()) { case TOP -> "0"; case BOTTOM -> "-100%"; default -> "-50%"; };
+        double left = (item.offsetX() == null ? 0 : item.offsetX().points()) + item.width().points() * across + item.labelOffsetX().points();
+        double top = (item.offsetY() == null ? 0 : item.offsetY().points()) + item.height().points() * down + item.labelOffsetY().points();
+        out.append("<div style=\"position:absolute;transform:translate(").append(shiftX).append(',').append(shiftY)
+            .append(");white-space:nowrap;left:").append(pt(Length.fromPoints(left))).append(";top:").append(pt(Length.fromPoints(top))).append("\">\n");
+        blocks(item.content());
         out.append("</div>\n");
     }
 

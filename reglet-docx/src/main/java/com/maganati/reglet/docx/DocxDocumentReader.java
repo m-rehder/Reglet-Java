@@ -2443,7 +2443,9 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             String preset = attr(a(spPr, "prstGeom"), "prst");
             XElement custom = a(a(a(spPr, "custGeom"), "pathLst"), "path");
 
-            ShapeKind kind = content != null ? ShapeKind.TEXT_BOX : custom != null ? ShapeKind.FREEFORM : preset == null ? null : switch (preset) {
+            // The text of a line or a custom path is its label.
+            ShapeKind kind = content != null && custom == null && !"line".equals(preset) && !"straightConnector1".equals(preset) ? ShapeKind.TEXT_BOX
+                : custom != null ? ShapeKind.FREEFORM : preset == null ? null : switch (preset) {
                 case "rect" -> ShapeKind.RECTANGLE;
                 case "roundRect" -> ShapeKind.ROUND_RECTANGLE;
                 case "ellipse" -> ShapeKind.ELLIPSE;
@@ -2505,7 +2507,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             Long rot = integerLong(attr(a(spPr, "xfrm"), "rot"));
             double rotation = rot != null ? rot / 60000.0 : 0;
             FloatPlacement placement = imagePlacement(anchor);
-            if (blocks != null && fill.color() == null && outline.color() == null && rotation == 0 && placement.offsetX() != null
+            if (kind == ShapeKind.TEXT_BOX && fill.color() == null && outline.color() == null && rotation == 0 && placement.offsetX() != null
                     && "none".equals(attr(wsp.element(WPS.name("bodyPr")), "wrap"))) {
                 Fitted fitted = fitUnwrapped(blocks, width, placement.offsetX().points(), placement);
                 width = fitted.width();

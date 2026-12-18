@@ -370,8 +370,24 @@ final class PdfBlockRenderer {
             page.beginRotation(x + width / 2, y + height / 2, shape.rotation());
         }
         page.drawShape(shape, width, height, x, y);
-        if (shape.content() != null) {
+        if (shape.kind() == ShapeKind.TEXT_BOX) {
             drawTextBoxContent(shape.content(), width, height, x, y, inset);
+        } else if (shape.content() != null) {
+            // The label of a line, as wide as its longest line, aligned in the box as LibreOffice aligns it (also on a bent
+            // connector); its offsets shrink with a shape drawn smaller.
+            double[] label = measureLabel(shape.content(), 2);
+            double scale = shape.width().points() > 0 ? width / shape.width().points() : shape.height().points() > 0 ? height / shape.height().points() : 1;
+            double left = x + shape.labelOffsetX().points() * scale + switch (shape.labelHorizontalAlignment()) {
+                case LEFT -> 0;
+                case RIGHT -> width - label[0];
+                default -> (width - label[0]) / 2;
+            };
+            double bottom = y - shape.labelOffsetY().points() * scale + switch (shape.labelVerticalAlignment()) {
+                case TOP -> height - label[1];
+                case BOTTOM -> 0;
+                default -> (height - label[1]) / 2;
+            };
+            drawTextBoxContent(shape.content(), label[0], label[1], left, bottom, 2);
         }
         if (shape.rotation() != 0) {
             page.endRotation();
@@ -569,6 +585,29 @@ final class PdfBlockRenderer {
         drawRowSlice(rows.get(0), x, y + height, height, new int[] {0}, new int[] {cell.lines.size()}, false, true, "Div", TableCorners.NONE, 0);
         page.endClip();
         page.endContainer();
+    }
+
+    /** The size a label needs (width, height): its lines laid out at most as wide as the column, the longest one and the padding. */
+    private double[] measureLabel(List<Block> content, double padding) {
+        double available = Math.max(1, page.contentWidth());
+        TableBlock table = new TableBlock(List.of(new TableRow(new TableCell(content).withPadding(Length.fromPoints(padding)))))
+                .withColumnWidths(List.of(Length.fromPoints(available))).withBorder(new ParagraphBorder(BorderStyle.NONE));
+        int savedHeadingIndex = headingIndex;
+        List<RowLayout> rows = layoutTable(table, available, 0);
+        headingIndex = savedHeadingIndex;
+        if (rows.isEmpty()) {
+            return new double[] {1, 1};
+        }
+        RowLayout row = rows.get(0);
+        CellLayout cell = row.cells.get(0);
+        double width = 0;
+        double height = 0;
+        for (CellLine line : cell.lines) {
+            width = Math.max(width, line.indent + (line.atoms != null ? lineWidth(line.atoms) : line.width));
+            height += row.heightOf(line);
+        }
+        // A point to spare so that the same lines come out again at this width.
+        return new double[] {Math.min(available, width + 2 * cell.padX + 1), height + 2 * cell.padY + 1};
     }
 
     private void drawCropped(ImageCrop crop, double width, double height, double x, double y, BoxDrawer draw) {
@@ -1810,7 +1849,7 @@ final class PdfBlockRenderer {
                     double shapeHeight = shape.height().points() * shapeScale;
                     CellLine line = new CellLine(null, shapeWidth, Math.max(1, shapeHeight),
                             (x, top) -> drawTurnedShape(shape, shapeWidth, shapeHeight, x, top - shapeHeight, 4));
-                    line.figure = shape.content() == null;
+                    line.figure = shape.kind() != ShapeKind.TEXT_BOX;
                     line.altText = shape.altText();
                     lines.add(line);
                 }

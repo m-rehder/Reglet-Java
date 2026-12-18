@@ -1474,6 +1474,10 @@ final class DocxPackageBuilder {
         writer.writeEndElement();
         writer.writeEndElement();
 
+        if (TextBoxContent.hasLabelPlacement(shape)) {
+            context.handler.report("DOCX: the alignment and offset of the label of a line are not written; Word draws no text on a line.");
+        }
+
         List<Block> content = shape.content();
         if (content != null) {
             writer.writeStartElement("wps", "txbx", WPS);

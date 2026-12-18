@@ -4,6 +4,7 @@ import com.maganati.reglet.Block;
 import com.maganati.reglet.DrawingShape;
 import com.maganati.reglet.FormField;
 import com.maganati.reglet.Heading;
+import com.maganati.reglet.HorizontalFloatAlignment;
 import com.maganati.reglet.ImageBlock;
 import com.maganati.reglet.Inline;
 import com.maganati.reglet.InlineImage;
@@ -13,10 +14,12 @@ import com.maganati.reglet.ListItem;
 import com.maganati.reglet.Paragraph;
 import com.maganati.reglet.ParagraphStyle;
 import com.maganati.reglet.PositionedArea;
+import com.maganati.reglet.ShapeKind;
 import com.maganati.reglet.TableBlock;
 import com.maganati.reglet.TableCell;
 import com.maganati.reglet.TableRow;
 import com.maganati.reglet.TextRun;
+import com.maganati.reglet.VerticalFloatAlignment;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -97,5 +100,12 @@ public final class TextBoxContent {
                 + (style.spaceBefore() != null ? style.spaceBefore().points() : 0) + (style.spaceAfter() != null ? style.spaceAfter().points() : 0);
         }
         return height;
+    }
+
+    /** Whether the shape is a line or freeform with a label that stands elsewhere than on the middle of its box. */
+    public static boolean hasLabelPlacement(DrawingShape shape) {
+        return shape.kind() != ShapeKind.TEXT_BOX && shape.content() != null
+            && (shape.labelHorizontalAlignment() != HorizontalFloatAlignment.CENTER || shape.labelVerticalAlignment() != VerticalFloatAlignment.CENTER
+                || shape.labelOffsetX().points() != 0 || shape.labelOffsetY().points() != 0);
     }
 }

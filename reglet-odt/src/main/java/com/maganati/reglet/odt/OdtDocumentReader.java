@@ -2308,7 +2308,8 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         String type = attr(geometry, DRAW, "type");
         List<XElement> shapeText = element.elements().stream().filter(child -> child.name().namespace() == TEXT).toList();
         boolean hasText = shapeText.stream().anyMatch(child -> !child.value().isEmpty());
-        if (shape.equals("frame") || hasText && !isLine(shape) && hasArea) {
+        // The text of a line or a path is its label (a path of the model has no text box).
+        if (shape.equals("frame") || hasText && !isLine(shape) && !Set.of("path", "polyline", "polygon").contains(shape) && hasArea) {
             // A shape with text is a text box, as in DOCX; the model has text in no other outline.
             kind = ShapeKind.TEXT_BOX;
             if (type != null && type.startsWith("fontwork") || "true".equals(attr(geometry, DRAW, "text-path"))) {
@@ -2320,23 +2321,8 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                 warn(warnings, "ODT: a shape with text is read as a rectangular text box.");
             }
 
-            List<Block> blocks = new ArrayList<>();
             XElement box = element.element(DRAW.name("text-box"));
-            for (XElement child : box != null ? box.elements() : shapeText) {
-                List<Block> read = new ArrayList<>();
-                readBlock(context, child, read, null);
-                // A picture at the start of a paragraph, as in a frame with a caption, stands above the text.
-                if (child.firstNode() instanceof XElement first && (isDrawing(first) || first.name() == DRAW.name("a"))) {
-                    read.sort(java.util.Comparator.comparingInt(block -> block instanceof ImageBlock ? 0 : 1));
-                }
-                blocks.addAll(read);
-            }
-
-            TextBoxContent.Flat flat = TextBoxContent.flatten(blocks);
-            content = flat.blocks();
-            if (flat.simplified()) {
-                warn(warnings, "ODT: a text box holds only paragraphs when read; lists, tables and boxes in it give their paragraphs, other content is not mapped.");
-            }
+            content = readShapeText(context, box != null ? box.elements() : shapeText);
 
             if (shape.equals("frame") && attr(element, SVG, "width") == null) {
                 width = Length.fromPoints(Math.min(context.availableWidth, Math.max(width.points(), naturalWidth(context, content))));
@@ -2345,10 +2331,6 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                 height = Length.fromPoints(Math.max(height.points(), TextBoxContent.estimateHeight(content, width.points(), context.defaultFontSize)));
             }
         } else {
-            if (hasText) {
-                warn(warnings, "ODT: the text of a line is not mapped when reading.");
-            }
-
             OdtShapeGeometry.Route route = hasArea ? OdtShapeGeometry.connector(element) : null;
             if (shape.equals("ellipse") || shape.equals("circle")) {
                 kind = ShapeKind.ELLIPSE;
@@ -2395,6 +2377,33 @@ public final class OdtDocumentReader implements DocumentFormatReader {
             }
         }
 
+        HorizontalFloatAlignment labelX = HorizontalFloatAlignment.CENTER;
+        VerticalFloatAlignment labelY = VerticalFloatAlignment.CENTER;
+        double labelOffsetX = 0;
+        double labelOffsetY = 0;
+        if (hasText && kind != ShapeKind.TEXT_BOX) {
+            if (kind == ShapeKind.LINE || kind == ShapeKind.FREEFORM) {
+                content = readShapeText(context, shapeText);
+                // The text area is the box less its padding (negative: more); the label is aligned in it.
+                double left = padding(properties, defaults, "left");
+                double right = padding(properties, defaults, "right");
+                double top = padding(properties, defaults, "top");
+                double bottom = padding(properties, defaults, "bottom");
+                switch (orElse(look(properties, defaults, DRAW, "textarea-horizontal-align"), "")) {
+                    case "left" -> { labelX = HorizontalFloatAlignment.LEFT; labelOffsetX = left; }
+                    case "right" -> { labelX = HorizontalFloatAlignment.RIGHT; labelOffsetX = -right; }
+                    default -> labelOffsetX = (left - right) / 2;
+                }
+                switch (orElse(look(properties, defaults, DRAW, "textarea-vertical-align"), "")) {
+                    case "top" -> { labelY = VerticalFloatAlignment.TOP; labelOffsetY = top; }
+                    case "bottom" -> { labelY = VerticalFloatAlignment.BOTTOM; labelOffsetY = -bottom; }
+                    default -> labelOffsetY = (top - bottom) / 2;
+                }
+            } else {
+                warn(warnings, "ODT: the text of a shape without a size is not mapped when reading.");
+            }
+        }
+
         // The markers of a line or an open path; a line drawn from right to left (or upwards) runs the other way than the model's.
         ShapeArrow startArrow = ShapeArrow.NONE;
         ShapeArrow endArrow = ShapeArrow.NONE;
@@ -2421,6 +2430,10 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                     .withDash(dash)
                     .withStartArrow(startArrow)
                     .withEndArrow(endArrow)
+                    .withLabelHorizontalAlignment(labelX)
+                    .withLabelOffsetX(Length.fromPoints(labelOffsetX))
+                    .withLabelVerticalAlignment(labelY)
+                    .withLabelOffsetY(Length.fromPoints(labelOffsetY))
                     .withRotation(place.rotation())
                     .withWrap(wrapping.wrap())
                     .withOffsetX(hasOffset ? Length.fromPoints(place.x()) : null)
@@ -2434,6 +2447,32 @@ public final class OdtDocumentReader implements DocumentFormatReader {
             warn(warnings, "ODT: a shape with an invalid size or path is not mapped when reading.");
             return null;
         }
+    }
+
+    /** The paragraphs of a text box or of the label of a line, as the model holds them. */
+    private static List<Block> readShapeText(ReadContext context, List<XElement> children) {
+        List<Block> blocks = new ArrayList<>();
+        for (XElement child : children) {
+            List<Block> read = new ArrayList<>();
+            readBlock(context, child, read, null);
+            // A picture at the start of a paragraph, as in a frame with a caption, stands above the text.
+            if (child.firstNode() instanceof XElement first && (isDrawing(first) || first.name() == DRAW.name("a"))) {
+                read.sort(java.util.Comparator.comparingInt(block -> block instanceof ImageBlock ? 0 : 1));
+            }
+            blocks.addAll(read);
+        }
+
+        TextBoxContent.Flat flat = TextBoxContent.flatten(blocks);
+        if (flat.simplified()) {
+            warn(context.warnings, "ODT: a text box holds only paragraphs when read; lists, tables and boxes in it give their paragraphs, other content is not mapped.");
+        }
+        return flat.blocks();
+    }
+
+    /** One side of the padding of a shape's text area, in points. */
+    private static double padding(XElement properties, XElement defaults, String side) {
+        Length value = parseLength(orElse(look(properties, defaults, FO, "padding-" + side), look(properties, defaults, FO, "padding")));
+        return value != null ? value.points() : 0;
     }
 
     /** The width a frame that grows with its text needs: its widest picture or longest paragraph (0.6 em a character). */

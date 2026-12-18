@@ -12,11 +12,13 @@ import com.maganati.reglet.DrawingShape;
 import com.maganati.reglet.HeaderFooter;
 import com.maganati.reglet.Heading;
 import com.maganati.reglet.HeadingLevel;
+import com.maganati.reglet.HorizontalFloatAlignment;
 import com.maganati.reglet.ImageWrap;
 import com.maganati.reglet.Length;
 import com.maganati.reglet.PageBreak;
 import com.maganati.reglet.Paragraph;
 import com.maganati.reglet.PortableDocument;
+import com.maganati.reglet.PositionedArea;
 import com.maganati.reglet.ReadResult;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.ShapeArrow;
@@ -25,6 +27,7 @@ import com.maganati.reglet.ShapeKind;
 import com.maganati.reglet.ShapePathCommand;
 import com.maganati.reglet.ShapePathStep;
 import com.maganati.reglet.TextRun;
+import com.maganati.reglet.VerticalFloatAlignment;
 import com.maganati.reglet.WriteResult;
 import com.maganati.reglet.facade.DocumentFormat;
 import com.maganati.reglet.facade.DocumentReader;
@@ -91,6 +94,7 @@ class DrawingShapeTest {
         assertThrows(IllegalArgumentException.class, () -> new DrawingShape(ShapeKind.TEXT_BOX, pt(10), pt(10), List.of(new PageBreak()), null));
         assertThrows(IllegalArgumentException.class, () -> new DrawingShape(ShapeKind.FREEFORM, pt(10), pt(10), null, List.of(new ShapePathStep(ShapePathCommand.LINE_TO, pt(1), pt(1)))));
         assertThrows(IllegalArgumentException.class, () -> new DrawingShape(ShapeKind.RECTANGLE, pt(10), pt(10)).withOutlineWidth(pt(0)));
+        assertThrows(IllegalArgumentException.class, () -> new DrawingShape(ShapeKind.ELLIPSE, pt(10), pt(10), List.of(new Paragraph(new TextRun("No label"))), null));
     }
 
     @Test
@@ -237,6 +241,77 @@ class DrawingShapeTest {
         // Filled heads (oval, triangle, stealth, diamond) and the open one stroked.
         assertEquals(4, count(with, "f") - count(without, "f"), with);
         assertEquals(1, count(with, "S") - count(without, "S"), with);
+    }
+
+    /** The label of a line or an open path (the text of an ODT connector): DOCX, ODT, the PDF and HTML (.NET e38b129, 4295bc1, abb6c8c). */
+    @Test
+    void keepsLabels() throws IOException {
+        List<ShapePathStep> bentPath = List.of(new ShapePathStep(ShapePathCommand.MOVE_TO, pt(0), pt(0)),
+                new ShapePathStep(ShapePathCommand.LINE_TO, pt(60), pt(0)), new ShapePathStep(ShapePathCommand.LINE_TO, pt(60), pt(30)));
+        DrawingShape yes = new DrawingShape(ShapeKind.LINE, pt(0), pt(40), List.of(new Paragraph(new TextRun("Yes"))), null)
+                .withOutline(Color.BLACK).withEndArrow(ShapeArrow.TRIANGLE);
+        DrawingShape bent = new DrawingShape(ShapeKind.FREEFORM, pt(60), pt(30), List.of(new Paragraph(new TextRun("No"))), bentPath).withOutline(Color.BLACK);
+        PortableDocument document = new PortableDocument(new DocumentMetadata(), new Section(List.of(yes, bent, new Paragraph(new TextRun("After")))));
+        java.util.function.Function<ReadResult, List<String>> labels = read -> shapesOf(read.document().sections().get(0).blocks()).stream()
+                .map(shape -> shape.kind() + ":" + (shape.content() == null ? "" : shape.content().stream().filter(Paragraph.class::isInstance)
+                        .flatMap(paragraph -> ((Paragraph) paragraph).inlines().stream()).filter(TextRun.class::isInstance)
+                        .map(run -> ((TextRun) run).text()).collect(Collectors.joining()))).toList();
+        for (DocumentFormat format : List.of(DocumentFormat.DOCX, DocumentFormat.ODT)) {
+            ReadResult read = read(write(document, format), format);
+            assertEquals(List.of("LINE:Yes", "FREEFORM:No"), labels.apply(read), format + "");
+            assertTrue(read.warnings().isEmpty(), format + ": " + read.warnings());
+        }
+
+        String longLabel = "A label that is much longer than the line it belongs to";
+        PortableDocument labelled = new PortableDocument(new DocumentMetadata(), new Section(List.of(yes, bent,
+                new DrawingShape(ShapeKind.LINE, pt(0), pt(30), List.of(new Paragraph(new TextRun(longLabel))), null).withOutline(Color.BLACK))));
+        String text = String.join("\n", DocumentReader.readPdfPages(new ByteArrayInputStream(write(labelled, DocumentFormat.PDF))));
+        assertTrue(text.contains("Yes") && text.contains("No") && text.contains(longLabel), "PDF: the labels are drawn whole: " + text);
+
+        // Alignment and offset, as LibreOffice's text area: kept by ODT, reported by DOCX, applied by the PDF and HTML.
+        DrawingShape placed = placed(HorizontalFloatAlignment.LEFT, VerticalFloatAlignment.BOTTOM, -3, 2.5);
+        PortableDocument placedDocument = new PortableDocument(new DocumentMetadata(), new Section(List.of(placed)));
+        DrawingShape odt = shapesOf(read(write(placedDocument, DocumentFormat.ODT), DocumentFormat.ODT).document().sections().get(0).blocks()).get(0);
+        assertEquals(HorizontalFloatAlignment.LEFT, odt.labelHorizontalAlignment());
+        assertEquals(VerticalFloatAlignment.BOTTOM, odt.labelVerticalAlignment());
+        assertEquals(-3, odt.labelOffsetX().points(), 0.05);
+        assertEquals(2.5, odt.labelOffsetY().points(), 0.05);
+        WriteResult docxResult = DocumentWriter.write(placedDocument, new ByteArrayOutputStream(), DocumentFormat.DOCX);
+        assertTrue(docxResult.warnings().stream().anyMatch(warning -> warning.message().contains("label")), docxResult.warnings().toString());
+
+        // In the PDF the label starts at the left end of the line (plus 2 pt padding, minus the offset) or ends at its right end.
+        double leftX = labelX(placed(HorizontalFloatAlignment.LEFT, VerticalFloatAlignment.CENTER, 0, 0));
+        double movedX = labelX(placed);
+        double rightX = labelX(placed(HorizontalFloatAlignment.RIGHT, VerticalFloatAlignment.CENTER, 0, 0));
+        assertTrue(Math.abs(leftX - 74) < 0.5 && Math.abs(movedX - 71) < 0.5 && rightX > 140 && rightX < 172, leftX + " " + movedX + " " + rightX);
+
+        // In HTML the label stands in its own box beside the line, aligned as in the PDF, not clipped by the line's box.
+        String placedHtml = html(new PositionedArea(pt(120), pt(20), List.of(new DrawingShape(ShapeKind.LINE, pt(100), pt(0), placed.content(), null)
+                .withOutline(Color.BLACK).withOffsetX(pt(10)).withOffsetY(pt(10)).withLabelHorizontalAlignment(HorizontalFloatAlignment.RIGHT).withLabelOffsetY(pt(-5)))));
+        assertTrue(placedHtml.contains("translate(-100%,-50%);white-space:nowrap;left:110pt;top:5pt"), placedHtml);
+        String bentHtml = html(new PositionedArea(pt(100), pt(50), List.of(bent.withOffsetX(pt(10)).withOffsetY(pt(5)))));
+        assertTrue(bentHtml.contains("left:40pt;top:20pt") && bentHtml.contains(">No<"), bentHtml);
+    }
+
+    private static DrawingShape placed(HorizontalFloatAlignment across, VerticalFloatAlignment down, double dx, double dy) {
+        return new DrawingShape(ShapeKind.LINE, pt(100), pt(0), List.of(new Paragraph(new TextRun("Lbl"))), null).withOutline(Color.BLACK)
+                .withLabelHorizontalAlignment(across).withLabelVerticalAlignment(down).withLabelOffsetX(pt(dx)).withLabelOffsetY(pt(dy));
+    }
+
+    private static double labelX(DrawingShape shape) throws IOException {
+        String stream = PdfStreams.decompress(write(new PortableDocument(new DocumentMetadata(), new Section(List.of(shape))), DocumentFormat.PDF));
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("([\\d.]+) [\\d.]+ Td").matcher(stream.substring(0, stream.indexOf("(Lbl) Tj")));
+        String last = null;
+        while (matcher.find()) {
+            last = matcher.group(1);
+        }
+        return Double.parseDouble(last);
+    }
+
+    private static String html(PositionedArea area) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        DocumentWriter.write(new PortableDocument(new DocumentMetadata(), new Section(List.of(area))), buffer, DocumentFormat.HTML);
+        return buffer.toString(java.nio.charset.StandardCharsets.UTF_8);
     }
 
     private static long count(String content, String operator) {

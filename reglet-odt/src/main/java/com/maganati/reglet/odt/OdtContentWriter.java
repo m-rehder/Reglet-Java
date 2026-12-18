@@ -1065,8 +1065,7 @@ final class OdtContentWriter {
             writer.writeAttributeString("svg", "d", OdtNamespaces.SVG, path[1]);
         }
 
-        if (shape.kind() == ShapeKind.TEXT_BOX) {
-            writer.writeStartElement("draw", "text-box", OdtNamespaces.DRAW);
+        Runnable writeContent = () -> {
             int listDepth = state.listDepth;
             state.listDepth = 0; // the lists of a box are its own
             try (ParagraphSpacing.Scope scope = paragraphStyles.spacing.enterCompact()) {
@@ -1075,10 +1074,18 @@ final class OdtContentWriter {
                 }
             }
             state.listDepth = listDepth;
+        };
+        if (shape.kind() == ShapeKind.TEXT_BOX) {
+            writer.writeStartElement("draw", "text-box", OdtNamespaces.DRAW);
+            writeContent.run();
             writer.writeEndElement();
         }
 
         writeAltText(writer, shape.altText(), xmlBehavior);
+        // The label of a line or path is its own text, after the title (ODF 10.3.1).
+        if (shape.kind() != ShapeKind.TEXT_BOX && shape.content() != null) {
+            writeContent.run();
+        }
         writer.writeEndElement();
     }
 
