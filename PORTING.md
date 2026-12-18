@@ -235,6 +235,9 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   fields of constant value is cached per pass (links and widgets added again on each page); a band taller than its third of
   the page stops drawing table rows and cell lines at the cut (`PdfPageRenderer.bandBottom()`/`isBelowBand()`); tests
   `MalformedInputTest.cachedBandKeepsItsLinksAndFields` and `tallBandTableStopsAtTheClip`
+- [x] A paragraph in a band is wrapped and drawn only as far as it can show (.NET `77e4a1b`): `bandVisibleAtoms` cuts the
+  atoms (also inside a run) after the lines that fit above the clip, the lines below it are not drawn; test
+  `MalformedInputTest.longPageNumberFooterStopsAtTheClip`
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

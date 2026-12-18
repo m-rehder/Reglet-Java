@@ -672,6 +672,22 @@ class MalformedInputTest {
                 "PDF: a header table shows its top on every page and draws nothing below the clip.");
     }
 
+    @Test
+    void longPageNumberFooterStopsAtTheClip() throws IOException {
+        // A footer with a page number is laid out on every page; a long text in it was wrapped whole each time (.NET 77e4a1b).
+        HeaderFooter footer = new HeaderFooter(new Paragraph(List.<Inline>of(
+                new PageNumberField(), new TextRun(" FOOT " + "ab ".repeat(20_000) + "TAIL"), new PageCountField())));
+        List<Block> blocks = new ArrayList<>();
+        for (int index = 0; index < 50; index++) {
+            blocks.add(new Paragraph(new TextRun("page " + index)));
+            blocks.add(new PageBreak());
+        }
+        byte[] pdf = write(new PortableDocument(new DocumentMetadata(), new Section(blocks).withFooter(footer)), DocumentFormat.PDF);
+        List<String> pages = new PdfDocumentReader().readPageTexts(new ByteArrayInputStream(pdf));
+        assertTrue(pages.size() >= 50 && pages.stream().allMatch(page -> page.contains("FOOT") && !page.contains("TAIL")),
+                "PDF: a long footer shows its top on every page and draws nothing below the clip.");
+    }
+
     private static PortableDocument pagesWith(HeaderFooter header, int pages) {
         List<Block> blocks = new ArrayList<>();
         for (int index = 0; index < pages; index++) {

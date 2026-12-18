@@ -1127,6 +1127,15 @@ final class PdfBlockRenderer {
             segmentHeight = 0.0;
             int breakAt = planBreak(0);
             for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
+                // A band is clipped there: the lines below it would be drawn on every page for nothing (its height still counts).
+                if (page.isBelowBand()) {
+                    double rest = 0;
+                    for (int index = lineIndex; index < lineHeights.length; index++) {
+                        rest += lineHeights[index];
+                    }
+                    page.advance(rest);
+                    break;
+                }
                 if (lineIndex == breakAt) {
                     closeSegment();
                     page.nextColumn();
@@ -1250,15 +1259,16 @@ final class PdfBlockRenderer {
                 }
             }
             double firstLineWidth = Math.max(1, available - firstLineOffset);
+            List<TextAtom> visible = band ? bandVisibleAtoms(atoms, available) : atoms;
             if (floatZones.isEmpty()) {
                 lineMargins = null;
-                lines = wrapAtoms(atoms, available, style.tabStops(), firstLineWidth, null, indent + leftIndent, indent + leftIndent + firstLineOffset);
+                lines = wrapAtoms(visible, available, style.tabStops(), firstLineWidth, null, indent + leftIndent, indent + leftIndent + firstLineOffset);
             } else {
                 plannedTop = page.cursorY();
                 plannedLimit = page.contentBottom();
                 maximumHeight = scaledLineHeight(atoms.isEmpty() ? List.of() : atoms);
                 lineMargins = new ArrayList<>();
-                lines = wrapAtoms(atoms, available, style.tabStops(), firstLineWidth, this::widthForLine, indent + leftIndent, indent + leftIndent + firstLineOffset);
+                lines = wrapAtoms(visible, available, style.tabStops(), firstLineWidth, this::widthForLine, indent + leftIndent, indent + leftIndent + firstLineOffset);
             }
             lineHeights = new double[lines.size()];
             for (int i = 0; i < lines.size(); i++) {
@@ -1333,6 +1343,45 @@ final class PdfBlockRenderer {
             List<TextAtom> visibleAtoms = measured(line);
             return !visibleAtoms.isEmpty() ? visibleAtoms.stream().mapToDouble(PdfBlockRenderer::atomLineHeight).max().orElseThrow()
                     : defaultFont.metrics().lineHeightEm() * fontSize;
+        }
+
+        /**
+         * The atoms of a band paragraph that can show above its clip: as many as fill the lines that fit at the smallest line
+         * height of the text, and two more lines; the text after them would be wrapped on every page for nothing. What is
+         * kept still fills at least that many lines, so the band stays taller than its clip and is reported.
+         */
+        private List<TextAtom> bandVisibleAtoms(List<TextAtom> atoms, double width) {
+            TextAtom smallest = atoms.stream().filter(atom -> !atom.text.isEmpty()).min(java.util.Comparator.comparingDouble(atom -> atom.fontSize)).orElse(null);
+            double minLine = smallest == null ? 0 : scaledLineHeight(List.of(smallest));
+            if (minLine <= 0) {
+                return atoms;
+            }
+            double budget = (Math.ceil(Math.max(0, page.cursorY() - page.bandBottom()) / minLine) + 2) * width;
+            double used = 0;
+            for (int index = 0; index < atoms.size(); index++) {
+                TextAtom atom = atoms.get(index);
+                double atomWidth = Math.max(0, atom.font.measure(atom.text, atom.fontSize) * atom.horizontalScaling / 100
+                        + atom.characterSpacing * atom.text.length());
+                if (used + atomWidth > budget) {
+                    // A run is one atom: keep the share of its text that fills the budget, and a little more.
+                    int cut = (int) Math.min(atom.text.length(), Math.ceil(atom.text.length() * (budget - used) / atomWidth) + 16);
+                    if (cut < atom.text.length() && Character.isHighSurrogate(atom.text.charAt(cut - 1))) {
+                        cut++;
+                    }
+                    List<TextAtom> kept = new ArrayList<>(atoms.subList(0, index));
+                    if (cut == atom.text.length()) {
+                        kept.add(atom);
+                    } else {
+                        TextAtom piece = atom.copy();
+                        piece.text = atom.text.substring(0, cut);
+                        piece.bidiLevels = atom.bidiLevels == null ? null : Arrays.copyOf(atom.bidiLevels, Math.min(cut, atom.bidiLevels.length));
+                        kept.add(piece);
+                    }
+                    return kept;
+                }
+                used += atomWidth;
+            }
+            return atoms;
         }
 
         private double scaledLineHeight(List<TextAtom> line) {
