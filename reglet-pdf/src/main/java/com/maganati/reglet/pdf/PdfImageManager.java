@@ -11,6 +11,8 @@ import com.maganati.reglet.internal.ImageLayout;
 import com.maganati.reglet.internal.ImageMetadata;
 import com.maganati.reglet.internal.ImageMetadataReader;
 import com.maganati.reglet.internal.UnsupportedFeatureHandler;
+import java.nio.ByteBuffer;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -25,8 +27,12 @@ final class PdfImageManager {
     private final ResourceLimits limits;
     private final UnsupportedFeatureHandler handler;
     private final boolean pdfA;
-    // shortcut: C# keys by record value equality, here by instance; equal but distinct ImageBlocks are embedded twice.
     private final Map<ImageBlock, PdfImageHandle> images = new IdentityHashMap<>();
+
+    // The resource of each picture written, by its type and bytes: two blocks of one picture (an image that stands twice in an
+    // HTML document) share it.
+    private record Picture(ImageMediaType type, ByteBuffer data) {}
+    private final Map<Picture, String> written = new HashMap<>();
 
     PdfImageManager(PdfFileWriter file, PdfResourceManager resources, ResourceLimits limits, UnsupportedFeatureHandler handler, boolean pdfA) {
         this.pdfA = pdfA;
@@ -44,14 +50,19 @@ final class PdfImageManager {
         }
         ImageLayout.Size size = ImageLayout.resolve(image);
         check(image);
-        int objectNumber = file.reserveObject();
         byte[] data = image.rawData();
-        if (image.mediaType() == ImageMediaType.JPEG) {
-            writeJpeg(objectNumber, data);
-        } else {
-            writePng(objectNumber, data);
+        var picture = new Picture(image.mediaType(), ByteBuffer.wrap(data));
+        String resourceName = written.get(picture);
+        if (resourceName == null) {
+            int objectNumber = file.reserveObject();
+            if (image.mediaType() == ImageMediaType.JPEG) {
+                writeJpeg(objectNumber, data);
+            } else {
+                writePng(objectNumber, data);
+            }
+            resourceName = resources.addImage("image:" + (written.size() + 1), objectNumber);
+            written.put(picture, resourceName);
         }
-        String resourceName = resources.addImage("image:" + (images.size() + 1), objectNumber);
         PdfImageHandle handle = new PdfImageHandle(resourceName, size.width().points(), size.height().points());
         images.put(image, handle);
         return handle;

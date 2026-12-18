@@ -213,6 +213,9 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   vertical-align, float, flex-flow, display, `currentcolor`), links take their defaults in `contextual`. Against .NET: 4,000 random
   documents with rules and `style`, often invalid and repeated, 1,696 valid/invalid pairs and the 1,017 documents of its checks
   (`css.zip` renewed): the same PDF and the same warnings
+- [x] A picture is written once into the PDF, by its type and bytes (.NET `f361bb3`): `PdfImageManager.written`. The
+  references `pdf-sample.net.pdf` (with its HTML), `pdf-svg.net.pdf`, `ops-*.net.pdf`, `ops-inspect.net.txt` and `css.zip` are made
+  again with .NET; the reader outputs (`*.net.txt`) did not change. Against .NET: 6,716 HTML files, the same PDF and warnings
 - [x] Guide, feature matrix, README and `llms.txt` for the new formats and options (the matrix sections from .NET, identifiers converted)
 
 In Java: `ImageConversion.ForReading`/`Decode` → `internal.ImageReading`, `ReaderGuard.Warn` → `internal.WarningList.addOnce` (the
