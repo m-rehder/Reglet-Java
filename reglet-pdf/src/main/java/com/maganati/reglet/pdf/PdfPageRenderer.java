@@ -90,7 +90,7 @@ final class PdfPageRenderer {
 
     private record BandKey(double top, double maxHeight, boolean measureOnly, double left, double width, double pageHeight) {}
 
-    private record BandCacheEntry(BandKey key, byte[] bytes, double height) {}
+    private record BandCacheEntry(BandKey key, byte[] bytes, double height, List<LinkAnnotation> links, List<Widget> widgets) {}
 
     /** The page box: size and the content margins measured from the lower left corner. */
     record PageBox(double width, double height, double marginLeft, double marginRight, double marginTop, double marginBottom) {}
@@ -211,6 +211,16 @@ final class PdfPageRenderer {
 
     double bandMaxHeight() {
         return bandMaxHeight;
+    }
+
+    /** Where a header or footer being drawn is clipped (negative infinity outside a band). */
+    double bandBottom() {
+        return inBand ? contentTop - bandMaxHeight : Double.NEGATIVE_INFINITY;
+    }
+
+    /** Whether a header or footer being drawn has reached the height it is clipped to. */
+    boolean isBelowBand() {
+        return cursorY < bandBottom();
     }
 
     List<Integer> pageObjects() {
@@ -1782,6 +1792,8 @@ final class PdfPageRenderer {
             if (hit != null && hit.bytes() != null) {
                 if (!measureOnly) {
                     content.appendBytes(hit.bytes());
+                    annotations.addAll(hit.links());
+                    replayWidgets(hit.widgets());
                 }
                 return hit.height();
             }
@@ -1792,6 +1804,8 @@ final class PdfPageRenderer {
         }
         double height;
         byte[] drawn = new byte[0];
+        int firstLink = annotations.size();
+        int firstWidget = widgets.size();
         try {
             height = renderBandCore(band, top, maxHeight, measureOnly, bandRenderer);
             if (cacheable && !measureOnly) {
@@ -1802,14 +1816,43 @@ final class PdfPageRenderer {
         }
         if (cacheable) {
             content.appendBytes(measureOnly ? new byte[0] : drawn);
-            bandCache.computeIfAbsent(band, ignored -> new ArrayList<>()).add(new BandCacheEntry(key, drawn, height));
+            // The links of the band (no structure element: a band is an artifact) are added again with its bytes, and its
+            // form fields get a widget on each page, tagged where the page's reading order stands.
+            bandCache.computeIfAbsent(band, ignored -> new ArrayList<>()).add(new BandCacheEntry(key, drawn, height,
+                    List.copyOf(annotations.subList(firstLink, annotations.size())), List.copyOf(widgets.subList(firstWidget, widgets.size()))));
         }
         return height;
     }
 
+    private void replayWidgets(List<Widget> items) {
+        boolean wasInBand = inBand;
+        inBand = true;
+        try {
+            for (Widget widget : items) {
+                addFormWidget(widget.field(), widget.x(), widget.y(), widget.width(), widget.height());
+            }
+        } finally {
+            inBand = wasInBand;
+        }
+    }
+
+    /** PAGE, NUMPAGES and SECTIONPAGES change with the page or the pass; SEQ counts on. */
+    private static boolean isPageDependentField(String instruction) {
+        String upper = instruction.toUpperCase(java.util.Locale.ROOT);
+        return upper.contains("PAGE") || upper.contains("SEQ");
+    }
+
     private static boolean inlinesIndependent(List<Inline> inlines) {
-        return inlines.stream().allMatch(inline -> inline instanceof TextRun || inline instanceof Footnote || inline instanceof AlignmentTab
-                || inline instanceof IndexEntry || inline instanceof DateField || inline instanceof DocPropertyField || inline instanceof DocVariableField);
+        return inlines.stream().allMatch(inline -> switch (inline) {
+            case com.maganati.reglet.Hyperlink link -> inlinesIndependent(link.inlines());
+            case com.maganati.reglet.Field field -> field.result() != null || !isPageDependentField(field.instruction());
+            default -> inline instanceof Comment || inline instanceof com.maganati.reglet.CommentEnd || inline instanceof TextRun
+                    || inline instanceof Footnote || inline instanceof AlignmentTab || inline instanceof IndexEntry || inline instanceof DateField
+                    || inline instanceof DocPropertyField || inline instanceof DocVariableField || inline instanceof com.maganati.reglet.PageCountField
+                    || inline instanceof com.maganati.reglet.PageRefField || inline instanceof com.maganati.reglet.Bookmark
+                    || inline instanceof com.maganati.reglet.BookmarkEnd || inline instanceof com.maganati.reglet.InlineImage
+                    || inline instanceof com.maganati.reglet.TrackedChange || inline instanceof com.maganati.reglet.TrackedChangeEnd;
+        });
     }
 
     private static boolean blocksIndependent(List<Block> blocks) {
@@ -1835,6 +1878,12 @@ final class PdfPageRenderer {
                 }
                 case ImageBlock image -> true;
                 case Chart chart -> true;
+                case FormField field -> true;
+                case com.maganati.reglet.PageBreak pageBreak -> true;
+                case com.maganati.reglet.ColumnBreak columnBreak -> true;
+                case com.maganati.reglet.TableOfContents toc -> true;
+                case com.maganati.reglet.TableOfFigures figures -> true;
+                case com.maganati.reglet.AlphabeticalIndex index -> true;
                 default -> false;
             };
             if (!independent) {
@@ -1844,6 +1893,11 @@ final class PdfPageRenderer {
         return true;
     }
 
+    /**
+     * Whether a band draws the same on every page of a layout pass: text, images, charts, links and form fields (cached
+     * with the bytes and added again), comments, bookmarks, and fields of constant value; not page numbers, SECTIONPAGES or
+     * SEQ. Blocks a band does not draw (breaks, tables of contents and indexes) do not count.
+     */
     private static boolean isPageIndependent(HeaderFooter band) {
         return blocksIndependent(band.blocks());
     }

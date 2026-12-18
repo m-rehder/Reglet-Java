@@ -647,6 +647,40 @@ class MalformedInputTest {
         return read(pdf, DocumentFormat.PDF);
     }
 
+    @Test
+    void cachedBandKeepsItsLinksAndFields() throws IOException {
+        // A link or a form field made a header page-dependent (.NET 1a7cf27); cached, it keeps both on every page.
+        HeaderFooter header = new HeaderFooter(List.<Block>of(
+                new com.maganati.reglet.FormField(com.maganati.reglet.FormFieldKind.TEXT, "name"),
+                new Paragraph(List.<Inline>of(new com.maganati.reglet.Hyperlink("https://example.org/", "Link"), new TextRun(" HEAD")))));
+        byte[] pdf = write(pagesWith(header, 50), DocumentFormat.PDF);
+        String text = new String(pdf, java.nio.charset.StandardCharsets.ISO_8859_1);
+        int pages = new PdfDocumentReader().readPageTexts(new ByteArrayInputStream(pdf)).size();
+        long links = java.util.regex.Pattern.compile("/Subtype\\s*/Link\\b").matcher(text).results().count();
+        long widgets = java.util.regex.Pattern.compile("/Subtype\\s*/Widget\\b").matcher(text).results().count();
+        assertTrue(pages >= 50 && links == pages && widgets == pages, "PDF: " + pages + " pages, " + links + " links, " + widgets + " widgets.");
+    }
+
+    @Test
+    void tallBandTableStopsAtTheClip() throws IOException {
+        // A table in a header taller than its third of the page was drawn whole on every page and clipped (.NET 1a7cf27).
+        HeaderFooter header = new HeaderFooter(new com.maganati.reglet.TableBlock(List.of(
+                new com.maganati.reglet.TableRow(new com.maganati.reglet.TableCell("HEAD " + "ab ".repeat(20_000) + "TAIL")),
+                new com.maganati.reglet.TableRow(new com.maganati.reglet.TableCell("LASTROW")))));
+        List<String> pages = new PdfDocumentReader().readPageTexts(new ByteArrayInputStream(write(pagesWith(header, 50), DocumentFormat.PDF)));
+        assertTrue(pages.size() >= 50 && pages.stream().allMatch(page -> page.contains("HEAD") && !page.contains("TAIL") && !page.contains("LASTROW")),
+                "PDF: a header table shows its top on every page and draws nothing below the clip.");
+    }
+
+    private static PortableDocument pagesWith(HeaderFooter header, int pages) {
+        List<Block> blocks = new ArrayList<>();
+        for (int index = 0; index < pages; index++) {
+            blocks.add(new Paragraph(new TextRun("page " + index)));
+            blocks.add(new PageBreak());
+        }
+        return new PortableDocument(new DocumentMetadata(), new Section(blocks).withHeader(header));
+    }
+
     private static PortableDocument bandDocument(int pages) {
         HeaderFooter header = new HeaderFooter(new Paragraph(new TextRun("HEAD " + "ab ".repeat(10_000))));
         List<Block> blocks = new ArrayList<>();

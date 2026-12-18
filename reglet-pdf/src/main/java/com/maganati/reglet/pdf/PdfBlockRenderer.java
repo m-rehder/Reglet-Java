@@ -1529,6 +1529,10 @@ final class PdfBlockRenderer {
         double radius = lengthOrZero(table.cornerRadius());
         page.beginContainer("Table");
         for (int index = 0; index < rows.size(); index++) {
+            // A band is clipped there: the rows below it would be drawn on every page for nothing.
+            if (page.isBelowBand()) {
+                break;
+            }
             if (rows.get(index).keepHeight > page.cursorY() - page.contentBottom() && !page.isAtPageTop()) {
                 newTablePage(repeatHeader && index >= headerCount ? header : null);
             }
@@ -2242,7 +2246,7 @@ final class PdfBlockRenderer {
             };
             double y = top - borderBand - cell.padY - verticalOffset;
             double innerWidth = cell.width - 2 * cell.padX;
-            for (int lineIndex = from[index]; lineIndex < to[index]; lineIndex++) {
+            for (int lineIndex = from[index]; lineIndex < to[index] && y >= page.bandBottom(); lineIndex++) {
                 CellLine line = cell.lines.get(lineIndex);
                 if (!repeatingTableHeader && !band && line.heading != null && line.heading.index() != null) {
                     int index2 = line.heading.index();
