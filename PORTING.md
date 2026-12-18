@@ -238,6 +238,10 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
 - [x] A paragraph in a band is wrapped and drawn only as far as it can show (.NET `77e4a1b`): `bandVisibleAtoms` cuts the
   atoms (also inside a run) after the lines that fit above the clip, the lines below it are not drawn; test
   `MalformedInputTest.longPageNumberFooterStopsAtTheClip`
+- [x] RTF writes text boxes, ODT reads a damaged meta.xml, DOCX wrap polygon valid (.NET `6164c66`): a `DrawingShape` with
+  content is written as `\shp` with `\shptxt`, anchored in the next paragraph (other shapes with text as text boxes, reported);
+  a damaged `meta.xml` is reported instead of refusing the ODT; the closing point of a `wrapThrough` polygon is a `wp:lineTo`;
+  tests `RtfTest.writesTextBoxes`, `CorpusFindingTest.readsOdtWithDamagedMeta`, `ImageLayoutTest.keepsTheWrapKind`
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

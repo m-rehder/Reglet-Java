@@ -3983,8 +3983,10 @@ final class DocxPackageBuilder {
                 writer.writeStartElement("wp", "wrapPolygon", WP);
                 writer.writeAttributeString("edited", "0");
                 int[][] points = { { 0, 0 }, { 21600, 0 }, { 21600, 21600 }, { 0, 21600 }, { 0, 0 } };
-                for (int[] point : points) {
-                    writer.writeStartElement("wp", point[0] == 0 && point[1] == 0 ? "start" : "lineTo", WP);
+                // The polygon closes on its start point: only the first point is wp:start.
+                for (int index = 0; index < points.length; index++) {
+                    int[] point = points[index];
+                    writer.writeStartElement("wp", index == 0 ? "start" : "lineTo", WP);
                     writer.writeAttributeString("x", Integer.toString(point[0]));
                     writer.writeAttributeString("y", Integer.toString(point[1]));
                     writer.writeEndElement();

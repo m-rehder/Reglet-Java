@@ -161,6 +161,15 @@ class CorpusFindingTest {
     }
 
     @Test
+    void readsOdtWithDamagedMeta() throws IOException {
+        // LibreOffice's tdf112122.odt: a meta.xml cut off after its first tag refused the whole document (.NET 6164c66).
+        byte[] odt = Packages.replacePart(Packages.write(lists(item("kept", 1)), DocumentFormat.ODT), "meta.xml", "<office:document-meta");
+        ReadResult read = read(odt, DocumentFormat.ODT);
+        assertTrue(new String(Packages.write(read.document(), DocumentFormat.TEXT), StandardCharsets.UTF_8).contains("kept"), "an ODT with a damaged meta.xml is read");
+        assertTrue(read.warnings().stream().anyMatch(warning -> warning.message().contains("meta.xml")), "the damaged meta.xml is reported");
+    }
+
+    @Test
     void readsStrictDocuments() throws IOException {
         PortableDocument read = read(zip("word/document.xml", "<w:document xmlns:w='http://purl.oclc.org/ooxml/wordprocessingml/main' w:conformance='strict'><w:body>"
                 + "<w:p><w:pPr><w:ind w:start='36pt'/><w:jc w:val='end'/></w:pPr><w:r><w:rPr><w:sz w:val='14pt'/></w:rPr><w:t>Strict</w:t></w:r></w:p>"

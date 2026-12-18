@@ -111,7 +111,14 @@ public final class OdtDocumentReader implements DocumentFormatReader {
     }
 
     private static PortableDocument parse(ZipReader zip, WarningList warnings, byte[] sourcePackage) throws IOException {
-        DocumentMetadata metadata = readMetadata(zip);
+        DocumentMetadata metadata;
+        try {
+            metadata = readMetadata(zip);
+        } catch (XmlException exception) {
+            // LibreOffice opens a document whose meta.xml is damaged; only the properties are lost.
+            warn(warnings, "ODT: meta.xml is damaged; the document properties are not read.");
+            metadata = new DocumentMetadata();
+        }
         XElement content = readXml(zip, "content.xml");
         if (content == null) {
             throw new DocumentValidationException("The ODT package contains no content.xml.");

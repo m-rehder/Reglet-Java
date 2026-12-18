@@ -143,6 +143,8 @@ final class RtfBuilder {
     private int listLevel;
     private boolean inBody = true;
     private String pendingBreak;
+    // Text boxes wait for the next paragraph, which anchors them as in Word.
+    private final List<com.maganati.reglet.DrawingShape> pendingShapes = new ArrayList<>();
 
     // Where the last paragraph's \par ends, so a cell's last paragraph can end with \cell instead.
     private int lastParagraphEnd = -1;
@@ -461,6 +463,12 @@ final class RtfBuilder {
             }
             case ImageBlock image -> paragraph(ParagraphStyle.DEFAULT, List.of(new InlineImage(image)), spacing.isCompact(PROBE), null);
             case TableOfContents contents -> contents(contents);
+            case com.maganati.reglet.DrawingShape shape when shape.content() != null && !shape.content().isEmpty() -> {
+                if (shape.kind() != com.maganati.reglet.ShapeKind.TEXT_BOX) {
+                    notice("a shape with text is written as a text box.");
+                }
+                pendingShapes.add(shape);
+            }
             case PageBreak pageBreak -> {
                 flushBreak();
                 pendingBreak = "\\page";
@@ -500,7 +508,7 @@ final class RtfBuilder {
 
     /** A break the model holds as a block is written at the start of the next paragraph, as Word does. */
     private void flushBreak() {
-        if (pendingBreak != null) {
+        if (pendingBreak != null || !pendingShapes.isEmpty()) {
             emptyLine();
         }
     }
@@ -571,6 +579,13 @@ final class RtfBuilder {
         if (pendingBreak != null) {
             out.append(pendingBreak).append(' ');
             pendingBreak = null;
+        }
+        if (!pendingShapes.isEmpty()) {
+            List<com.maganati.reglet.DrawingShape> shapes = List.copyOf(pendingShapes);
+            pendingShapes.clear();
+            for (com.maganati.reglet.DrawingShape shape : shapes) {
+                shape(shape);
+            }
         }
         if (before != null) {
             out.append(before);
@@ -920,7 +935,77 @@ final class RtfBuilder {
         inBody = outerBody;
         lastParagraphEnd = outerEnd;
         pendingBreak = null;
+        if (!pendingShapes.isEmpty()) {
+            report("a text box at the end of a note");
+            pendingShapes.clear();
+        }
         out.append('}');
+    }
+
+    /**
+     * A text box as Word writes it: a shape group with its position, wrap, fill and outline, and its blocks in \shptxt.
+     * The RTF reader reads it back as a floating text box.
+     */
+    private void shape(com.maganati.reglet.DrawingShape shape) {
+        int left = twips(shape.offsetX() != null ? shape.offsetX() : Length.ZERO);
+        int top = twips(shape.offsetY() != null ? shape.offsetY() : Length.ZERO);
+        out.append("{\\shp{\\*\\shpinst\\shpleft").append(left).append("\\shptop").append(top)
+                .append("\\shpright").append(left + twips(shape.width())).append("\\shpbottom").append(top + twips(shape.height()))
+                .append(switch (shape.horizontalRelativeTo()) {
+                    case PAGE -> "\\shpbxpage";
+                    case MARGIN -> "\\shpbxmargin";
+                    case null, default -> "\\shpbxcolumn";
+                })
+                .append(switch (shape.verticalRelativeTo()) {
+                    case PAGE -> "\\shpbypage";
+                    case MARGIN -> "\\shpbymargin";
+                    case null, default -> "\\shpbypara";
+                })
+                .append("\\shpwr").append(switch (shape.wrap()) {
+                    case TOP_AND_BOTTOM -> 1;
+                    case THROUGH -> 4;
+                    case BEHIND, IN_FRONT -> 3;
+                    case null, default -> 2;
+                })
+                .append("\\shpfblwtxt").append(shape.wrap() == ImageWrap.BEHIND ? 1 : 0);
+        if (shape.horizontalAlignment() != null || shape.verticalAlignment() != null) {
+            notice("the alignment of a text box is written as its offset.");
+        }
+        shapeProperty("shapeType", 202);
+        shapeProperty("fFilled", shape.fill() == null ? 0 : 1);
+        if (shape.fill() != null) {
+            shapeProperty("fillColor", bgr(shape.fill()));
+        }
+        shapeProperty("fLine", shape.outline() == null ? 0 : 1);
+        if (shape.outline() != null) {
+            shapeProperty("lineColor", bgr(shape.outline()));
+            shapeProperty("lineWidth", Math.round(shape.outlineWidth().points() * 12700));
+        }
+        out.append("{\\shptxt ");
+
+        // The box's paragraphs are not in the table or list around its anchor.
+        int outerDepth = tableDepth;
+        boolean outerBody = inBody;
+        int outerEnd = lastParagraphEnd;
+        String outerBreak = pendingBreak;
+        tableDepth = 0;
+        pendingBreak = null;
+        blocks(shape.content(), shape.width().points());
+        flushBreak();
+        tableDepth = outerDepth;
+        inBody = outerBody;
+        lastParagraphEnd = outerEnd;
+        pendingBreak = outerBreak;
+        out.append("}}}");
+    }
+
+    /** Colours are 0x00BBGGRR. */
+    private static int bgr(Color color) {
+        return color.red() | (color.green() << 8) | (color.blue() << 16);
+    }
+
+    private void shapeProperty(String name, long value) {
+        out.append("{\\sp{\\sn ").append(name).append("}{\\sv ").append(value).append("}}");
     }
 
     private void noteParagraph(ParagraphStyle style, List<Inline> inlines) {

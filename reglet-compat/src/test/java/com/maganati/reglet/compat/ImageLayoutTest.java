@@ -205,6 +205,8 @@ class ImageLayoutTest {
             assertTrue(body.contains(wrap == ImageWrap.THROUGH ? "<wp:wrapThrough" : "<wp:wrapNone"), "DOCX: " + wrap);
             assertTrue(body.contains(wrap == ImageWrap.BEHIND ? "behindDoc=\"1\"" : "behindDoc=\"0\""), "DOCX: " + wrap + " writes its layer.");
             assertFalse(body.contains("<wp:wrapTopAndBottom"));
+            // The closing point of the wrap polygon was written as a second wp:start (invalid; .NET 6164c66).
+            assertTrue(body.split("<wp:start ", -1).length - 1 == (wrap == ImageWrap.THROUGH ? 1 : 0), "DOCX: " + wrap + " has one polygon start.");
 
             byte[] odt = Packages.write(document, DocumentFormat.ODT);
             String styles = Packages.readText(odt, "styles.xml") + Packages.readText(odt, "content.xml");

@@ -418,6 +418,30 @@ class RtfTest {
         assertTrue(boxed.warnings().isEmpty(), boxed.warnings().toString());
     }
 
+    /** The writer writes a text box the same way (it was left out and reported; .NET 6164c66). */
+    @Test
+    void writesTextBoxes() throws IOException {
+        DrawingShape shape = new DrawingShape(ShapeKind.TEXT_BOX, Length.fromPoints(144), Length.fromPoints(72),
+                List.of(new Paragraph(new TextRun("Boxed")), new Paragraph(new TextRun("Twice"))), null)
+                .withFill(Color.fromRgb(255, 0, 0)).withOutline(Color.fromRgb(0, 0, 255)).withOutlineWidth(Length.fromPoints(2))
+                .withWrap(ImageWrap.TOP_AND_BOTTOM).withOffsetX(Length.fromPoints(72)).withOffsetY(Length.fromPoints(36))
+                .withHorizontalRelativeTo(HorizontalAnchor.PAGE);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        WriteResult result = new RtfDocumentWriter().write(new PortableDocument(new DocumentMetadata(), new Section(List.of(shape, new Paragraph(new TextRun("Anchor"))))), output);
+        assertTrue(result.warnings().isEmpty(), result.warnings().toString());
+        List<Block> blocks = read(output.toByteArray()).document().sections().get(0).blocks();
+        assertEquals(2, blocks.size(), "the box and its anchor paragraph, no empty paragraph");
+        DrawingShape again = assertInstanceOf(DrawingShape.class, blocks.get(0));
+        assertEquals(List.of(144.0, 72.0, 72.0, 36.0), List.of(again.width().points(), again.height().points(), again.offsetX().points(), again.offsetY().points()));
+        assertEquals(List.of(HorizontalAnchor.PAGE, ImageWrap.TOP_AND_BOTTOM), List.of(again.horizontalRelativeTo(), again.wrap()));
+        assertEquals(List.of(Color.fromRgb(255, 0, 0), Color.fromRgb(0, 0, 255)), List.of(again.fill(), again.outline()));
+        assertEquals(2.0, again.outlineWidth().points());
+        assertEquals(List.of("Boxed", "Twice"), again.content().stream().map(block -> ((Paragraph) block).inlines().stream()
+                .filter(TextRun.class::isInstance).map(inline -> ((TextRun) inline).text()).collect(Collectors.joining())).toList());
+        Paragraph anchor = assertInstanceOf(Paragraph.class, blocks.get(1));
+        assertEquals("Anchor", anchor.inlines().stream().filter(TextRun.class::isInstance).map(inline -> ((TextRun) inline).text()).collect(Collectors.joining()));
+    }
+
     @Test
     void refusesWhatIsNotRtf() {
         for (String bad : List.of("hello", "", "{\\rt", "{{", "{\\rtf1" + "{".repeat(5000))) {
