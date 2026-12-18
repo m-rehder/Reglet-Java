@@ -161,6 +161,27 @@ class CorpusFindingTest {
     }
 
     @Test
+    void readsBodyOutlineLevelAsBodyText() throws IOException {
+        // Word's "TOC Heading" is based on "heading 1" but states outline level 9 (body text): read as a heading, an ODT table
+        // of contents listed the title of the contents itself (.NET cc12610).
+        String styles = "<w:styles xmlns:w='" + W + "'>"
+                + "<w:style w:type='paragraph' w:styleId='Heading1'><w:name w:val='heading 1'/><w:pPr><w:outlineLvl w:val='0'/></w:pPr></w:style>"
+                + "<w:style w:type='paragraph' w:styleId='TOCHeading'><w:name w:val='TOC Heading'/><w:basedOn w:val='Heading1'/><w:pPr><w:outlineLvl w:val='9'/></w:pPr></w:style>"
+                + "</w:styles>";
+        String body = body("<w:p><w:pPr><w:pStyle w:val='TOCHeading'/></w:pPr><w:r><w:t>Contents</w:t></w:r></w:p>"
+                + "<w:p><w:pPr><w:pStyle w:val='Heading1'/></w:pPr><w:r><w:t>Chapter</w:t></w:r></w:p>"
+                + "<w:p><w:pPr><w:pStyle w:val='Heading1'/><w:outlineLvl w:val='9'/></w:pPr><w:r><w:t>Plain</w:t></w:r></w:p>"
+                + "<w:p><w:pPr><w:outlineLvl w:val='1'/></w:pPr><w:r><w:t>Direct</w:t></w:r></w:p>");
+        String rels = "<Relationships xmlns='http://schemas.openxmlformats.org/package/2006/relationships'>"
+                + "<Relationship Id='rS' Type='http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles' Target='styles.xml'/></Relationships>";
+        List<Block> blocks = read(zip("word/document.xml", body, "word/styles.xml", styles, "word/_rels/document.xml.rels", rels), DocumentFormat.DOCX)
+                .document().sections().get(0).blocks();
+        assertEquals(List.of("Paragraph", "H1", "Paragraph", "H2"), blocks.stream()
+                .map(block -> block instanceof Heading heading ? "H" + (heading.level().ordinal() + 1) : block.getClass().getSimpleName()).toList(),
+                "outline level 9 is body text, also against the base style, and a paragraph's own level comes first");
+    }
+
+    @Test
     void readsOdtWithDamagedMeta() throws IOException {
         // LibreOffice's tdf112122.odt: a meta.xml cut off after its first tag refused the whole document (.NET 6164c66).
         byte[] odt = Packages.replacePart(Packages.write(lists(item("kept", 1)), DocumentFormat.ODT), "meta.xml", "<office:document-meta");

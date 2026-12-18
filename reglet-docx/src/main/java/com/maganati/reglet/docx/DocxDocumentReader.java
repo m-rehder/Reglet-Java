@@ -645,7 +645,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                     return own != null ? own : inherited;
                 });
         for (Map.Entry<String, Integer> entry : levels.entrySet()) {
-            if (entry.getValue() != null) {
+            if (entry.getValue() != null && entry.getValue() > 0) {
                 result.put(entry.getKey(), entry.getValue());
             }
         }
@@ -661,8 +661,15 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             }
         }
 
-        Integer outline = digitsInt(wval(child(style, "pPr"), "outlineLvl"));
-        return outline != null && outline >= 0 && outline <= 5 ? outline + 1 : null;
+        // 0 marks a style that states body text (Word's "TOC Heading" is based on "heading 1" with level 9): it does not
+        // take the level of its base.
+        return outlineLevel(child(style, "pPr"));
+    }
+
+    /** The heading level of a w:outlineLvl: 1 to 6, 0 for body text and levels Reglet has no heading for, null without one. */
+    private static Integer outlineLevel(XElement pPr) {
+        Integer outline = digitsInt(wval(pPr, "outlineLvl"));
+        return outline == null ? null : outline >= 0 && outline <= 5 ? outline + 1 : 0;
     }
 
     /** Reads the internal relationships of a document part. */
@@ -1488,6 +1495,12 @@ public final class DocxDocumentReader implements DocumentFormatReader {
 
     /** Heading level from the paragraph style (styles.xml, or the "HeadingN" id) or a direct outline level. */
     private static Integer headingLevel(String styleName, XElement pPr, DocxResources resources) {
+        // The paragraph's own outline level comes before its style's, as in Word.
+        Integer direct = outlineLevel(pPr);
+        if (direct != null) {
+            return direct > 0 ? direct : null;
+        }
+
         if (styleName != null) {
             Integer fromStyles = resources.headingStyles.get(styleName);
             if (fromStyles != null) {
@@ -1502,8 +1515,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             }
         }
 
-        Integer outline = digitsInt(wval(pPr, "outlineLvl"));
-        return outline != null && outline >= 0 && outline <= 5 ? outline + 1 : null;
+        return null;
     }
 
     /** Joins the pieces of a paragraph that cannot carry a page break. */

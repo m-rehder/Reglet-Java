@@ -440,6 +440,21 @@ class RtfTest {
                 .filter(TextRun.class::isInstance).map(inline -> ((TextRun) inline).text()).collect(Collectors.joining())).toList());
         Paragraph anchor = assertInstanceOf(Paragraph.class, blocks.get(1));
         assertEquals("Anchor", anchor.inlines().stream().filter(TextRun.class::isInstance).map(inline -> ((TextRun) inline).text()).collect(Collectors.joining()));
+
+        // A positioned area (a shape group) has no RTF form: its text boxes are written one by one at their place in it (.NET cc12610).
+        PositionedArea area = new PositionedArea(Length.fromPoints(200), Length.fromPoints(100), List.of(
+                new DrawingShape(ShapeKind.TEXT_BOX, Length.fromPoints(80), Length.fromPoints(40), List.of(new Paragraph(new TextRun("Left"))), null)
+                        .withOffsetX(Length.fromPoints(0)).withOffsetY(Length.fromPoints(10)),
+                new DrawingShape(ShapeKind.TEXT_BOX, Length.fromPoints(80), Length.fromPoints(40), List.of(new Paragraph(new TextRun("Right"))), null)
+                        .withOffsetX(Length.fromPoints(100)).withOffsetY(Length.fromPoints(10))))
+                .withOffsetX(Length.fromPoints(20)).withWrap(ImageWrap.SQUARE);
+        ByteArrayOutputStream grouped = new ByteArrayOutputStream();
+        new RtfDocumentWriter().write(new PortableDocument(new DocumentMetadata(), new Section(List.of(area, new Paragraph(new TextRun("Below"))))), grouped);
+        List<DrawingShape> boxes = read(grouped.toByteArray()).document().sections().get(0).blocks().stream()
+                .filter(DrawingShape.class::isInstance).map(DrawingShape.class::cast).toList();
+        assertEquals(List.of("Left", "Right"), boxes.stream().map(box -> box.content().stream().map(block -> ((Paragraph) block).inlines().stream()
+                .filter(TextRun.class::isInstance).map(inline -> ((TextRun) inline).text()).collect(Collectors.joining())).collect(Collectors.joining())).toList());
+        assertEquals(List.of(120.0, 10.0), List.of(boxes.get(1).offsetX().points(), boxes.get(1).offsetY().points()), "the text boxes of a positioned area, at their place");
     }
 
     @Test

@@ -144,7 +144,10 @@ final class RtfBuilder {
     private boolean inBody = true;
     private String pendingBreak;
     // Text boxes wait for the next paragraph, which anchors them as in Word.
-    private final List<com.maganati.reglet.DrawingShape> pendingShapes = new ArrayList<>();
+    private final List<PendingShape> pendingShapes = new ArrayList<>();
+
+    private record PendingShape(com.maganati.reglet.DrawingShape shape, com.maganati.reglet.PositionedArea area) {
+    }
 
     // Where the last paragraph's \par ends, so a cell's last paragraph can end with \cell instead.
     private int lastParagraphEnd = -1;
@@ -467,7 +470,18 @@ final class RtfBuilder {
                 if (shape.kind() != com.maganati.reglet.ShapeKind.TEXT_BOX) {
                     notice("a shape with text is written as a text box.");
                 }
-                pendingShapes.add(shape);
+                pendingShapes.add(new PendingShape(shape, null));
+            }
+            case com.maganati.reglet.PositionedArea area -> {
+                // RTF has no groups: each text box of the area floats on its own at its place in the area.
+                notice("a positioned area is written as separate text boxes.");
+                for (com.maganati.reglet.DrawingShape item : area.items()) {
+                    if (item.content() != null && !item.content().isEmpty()) {
+                        pendingShapes.add(new PendingShape(item, area));
+                    } else {
+                        report("a shape without text in a positioned area");
+                    }
+                }
             }
             case PageBreak pageBreak -> {
                 flushBreak();
@@ -581,10 +595,10 @@ final class RtfBuilder {
             pendingBreak = null;
         }
         if (!pendingShapes.isEmpty()) {
-            List<com.maganati.reglet.DrawingShape> shapes = List.copyOf(pendingShapes);
+            List<PendingShape> shapes = List.copyOf(pendingShapes);
             pendingShapes.clear();
-            for (com.maganati.reglet.DrawingShape shape : shapes) {
-                shape(shape);
+            for (PendingShape pending : shapes) {
+                shape(pending.shape(), pending.area());
             }
         }
         if (before != null) {
@@ -946,29 +960,38 @@ final class RtfBuilder {
      * A text box as Word writes it: a shape group with its position, wrap, fill and outline, and its blocks in \shptxt.
      * The RTF reader reads it back as a floating text box.
      */
-    private void shape(com.maganati.reglet.DrawingShape shape) {
-        int left = twips(shape.offsetX() != null ? shape.offsetX() : Length.ZERO);
-        int top = twips(shape.offsetY() != null ? shape.offsetY() : Length.ZERO);
+    private void shape(com.maganati.reglet.DrawingShape shape, com.maganati.reglet.PositionedArea area) {
+        // An item of a positioned area is placed in the area, and the area by its own anchors and wrap.
+        int left = twips(shape.offsetX() != null ? shape.offsetX() : Length.ZERO)
+                + (area == null || area.offsetX() == null ? 0 : twips(area.offsetX()));
+        int top = twips(shape.offsetY() != null ? shape.offsetY() : Length.ZERO)
+                + (area == null || area.offsetY() == null ? 0 : twips(area.offsetY()));
+        com.maganati.reglet.HorizontalAnchor horizontal = area != null ? area.horizontalRelativeTo() : shape.horizontalRelativeTo();
+        com.maganati.reglet.VerticalAnchor vertical = area != null ? area.verticalRelativeTo() : shape.verticalRelativeTo();
+        ImageWrap wrap = area == null ? shape.wrap() : area.wrap() == ImageWrap.NONE ? ImageWrap.TOP_AND_BOTTOM : area.wrap();
         out.append("{\\shp{\\*\\shpinst\\shpleft").append(left).append("\\shptop").append(top)
                 .append("\\shpright").append(left + twips(shape.width())).append("\\shpbottom").append(top + twips(shape.height()))
-                .append(switch (shape.horizontalRelativeTo()) {
+                .append(switch (horizontal) {
                     case PAGE -> "\\shpbxpage";
                     case MARGIN -> "\\shpbxmargin";
                     case null, default -> "\\shpbxcolumn";
                 })
-                .append(switch (shape.verticalRelativeTo()) {
+                .append(switch (vertical) {
                     case PAGE -> "\\shpbypage";
                     case MARGIN -> "\\shpbymargin";
                     case null, default -> "\\shpbypara";
                 })
-                .append("\\shpwr").append(switch (shape.wrap()) {
+                .append("\\shpwr").append(switch (wrap) {
                     case TOP_AND_BOTTOM -> 1;
                     case THROUGH -> 4;
                     case BEHIND, IN_FRONT -> 3;
                     case null, default -> 2;
                 })
-                .append("\\shpfblwtxt").append(shape.wrap() == ImageWrap.BEHIND ? 1 : 0);
-        if (shape.horizontalAlignment() != null || shape.verticalAlignment() != null) {
+                .append("\\shpfblwtxt").append(wrap == ImageWrap.BEHIND ? 1 : 0);
+        boolean aligned = area == null
+                ? shape.horizontalAlignment() != null || shape.verticalAlignment() != null
+                : area.horizontalAlignment() != null || area.verticalAlignment() != null;
+        if (aligned) {
             notice("the alignment of a text box is written as its offset.");
         }
         shapeProperty("shapeType", 202);

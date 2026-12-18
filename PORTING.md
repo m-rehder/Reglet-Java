@@ -242,6 +242,11 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   content is written as `\shp` with `\shptxt`, anchored in the next paragraph (other shapes with text as text boxes, reported);
   a damaged `meta.xml` is reported instead of refusing the ODT; the closing point of a `wrapThrough` polygon is a `wp:lineTo`;
   tests `RtfTest.writesTextBoxes`, `CorpusFindingTest.readsOdtWithDamagedMeta`, `ImageLayoutTest.keepsTheWrapKind`
+- [x] RTF writes the text boxes of a positioned area, DOCX outline level 9 is body text (.NET `cc12610`): each text box of a
+  `PositionedArea` is written at the area's offset plus its own, with the area's anchors and wrap (none becomes top and bottom),
+  shapes without text are reported; a style's `w:outlineLvl` 6–9 states body text and does not inherit the base's heading
+  level, and a paragraph's own outline level comes before its style's; tests `RtfTest.writesTextBoxes`,
+  `CorpusFindingTest.readsBodyOutlineLevelAsBodyText`
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The
