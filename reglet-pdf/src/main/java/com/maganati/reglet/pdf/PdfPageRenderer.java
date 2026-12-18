@@ -35,6 +35,7 @@ import com.maganati.reglet.ResourceLimits;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.SectionStartType;
 import com.maganati.reglet.ShapeArrow;
+import com.maganati.reglet.ShapeArrowSize;
 import com.maganati.reglet.ShapeDash;
 import com.maganati.reglet.ShapeKind;
 import com.maganati.reglet.ShapePathCommand;
@@ -514,7 +515,10 @@ final class PdfPageRenderer {
             }
         }
         switch (shape.kind()) {
-            case LINE -> content.moveTo(x, top).lineTo(x + width, y);
+            case LINE -> {
+                double[][] ends = shortened(shape, new double[] {x, top}, new double[] {x + width, y}, new double[] {x + width, y}, new double[] {x, top}, width);
+                content.moveTo(ends[0][0], ends[0][1]).lineTo(ends[1][0], ends[1][1]);
+            }
             case ELLIPSE -> {
                 double rx = width / 2;
                 double ry = height / 2;
@@ -528,10 +532,39 @@ final class PdfPageRenderer {
             case FREEFORM -> {
                 double scaleX = shape.width().points() > 0 ? width / shape.width().points() : 1;
                 double scaleY = shape.height().points() > 0 ? height / shape.height().points() : 1;
-                for (ShapePathStep step : shape.path()) {
+                List<ShapePathStep> path = shape.path();
+                // A straight first and last segment end under a filled head; a curve keeps its ends.
+                // shortcut: a curve that ends in a filled head is not shortened; cut it when thick curved arrows show the line.
+                double[] firstPoint = {x + path.get(0).x().points() * scaleX, top - path.get(0).y().points() * scaleY};
+                ShapePathStep lastStep = path.get(path.size() - 1);
+                double[] lastPoint = {x + lastStep.x().points() * scaleX, top - lastStep.y().points() * scaleY};
+                if (path.size() > 1 && path.get(1).command() == ShapePathCommand.LINE_TO && lastStep.command() == ShapePathCommand.LINE_TO
+                        && path.stream().noneMatch(step -> step.command() == ShapePathCommand.CLOSE)) {
+                    ShapePathStep second = path.get(1);
+                    ShapePathStep beforeLast = path.get(path.size() - 2);
+                    double[][] ends = shortened(shape, firstPoint, lastPoint,
+                            new double[] {x + second.x().points() * scaleX, top - second.y().points() * scaleY},
+                            new double[] {x + beforeLast.x().points() * scaleX, top - beforeLast.y().points() * scaleY}, width);
+                    firstPoint = ends[0];
+                    lastPoint = ends[1];
+                }
+                for (int index = 0; index < path.size(); index++) {
+                    ShapePathStep step = path.get(index);
                     switch (step.command()) {
-                        case MOVE_TO -> content.moveTo(x + step.x().points() * scaleX, top - step.y().points() * scaleY);
-                        case LINE_TO -> content.lineTo(x + step.x().points() * scaleX, top - step.y().points() * scaleY);
+                        case MOVE_TO -> {
+                            if (index == 0) {
+                                content.moveTo(firstPoint[0], firstPoint[1]);
+                            } else {
+                                content.moveTo(x + step.x().points() * scaleX, top - step.y().points() * scaleY);
+                            }
+                        }
+                        case LINE_TO -> {
+                            if (index == path.size() - 1) {
+                                content.lineTo(lastPoint[0], lastPoint[1]);
+                            } else {
+                                content.lineTo(x + step.x().points() * scaleX, top - step.y().points() * scaleY);
+                            }
+                        }
                         case CUBIC_TO -> content.curveTo(x + step.x1().points() * scaleX, top - step.y1().points() * scaleY, x + step.x2().points() * scaleX,
                                 top - step.y2().points() * scaleY, x + step.x().points() * scaleX, top - step.y().points() * scaleY);
                         default -> content.closePath();
@@ -558,18 +591,63 @@ final class PdfPageRenderer {
     }
 
     /**
-     * The arrowheads of a line or an open path, in the outline colour: three times the line as Word draws a medium one, at
-     * least 0.2 cm; a diamond and a circle sit centred on the end, the others end at it.
+     * How long and wide an arrowhead is: two, three or five times the line as Word draws a small, medium or large one, and at
+     * least 0.2 cm for a medium one (in proportion for the others).
      */
-    // shortcut: the line runs on to the tip under a filled head instead of stopping at its base; shorten it when thick lines show it.
+    private static double arrowSize(ShapeArrowSize size, double lineWidth) {
+        double factor = size == ShapeArrowSize.SMALL ? 2.0 : size == ShapeArrowSize.LARGE ? 5.0 : 3.0;
+        return Math.max(factor * lineWidth, 0.2 * 72 / 2.54 * factor / 3);
+    }
+
+    /** The line width an arrowhead of the shape scales with, drawn at this width. */
+    private static double arrowLineWidth(DrawingShape shape, double width) {
+        double scale = shape.width().points() > 0 ? width / shape.width().points() : 1;
+        return shape.outlineWidth().points() * (scale > 0 ? scale : 1);
+    }
+
+    /**
+     * The ends of a line moved back under a filled head that ends at the tip (triangle, stealth), so that a thick line does
+     * not show past the head's point: the head covers the line there, being wider than it.
+     */
+    private static double[][] shortened(DrawingShape shape, double[] start, double[] end, double[] afterStart, double[] beforeEnd, double width) {
+        if (shape.outline() == null) {
+            return new double[][] {start, end};
+        }
+        double lineWidth = arrowLineWidth(shape, width);
+        double startBack = back(shape.startArrow(), shape.startArrowLength(), lineWidth);
+        double endBack = back(shape.endArrow(), shape.endArrowLength(), lineWidth);
+        // A single segment too short for both cuts stays as it is, so that its ends do not cross.
+        double span = Math.sqrt((end[0] - start[0]) * (end[0] - start[0]) + (end[1] - start[1]) * (end[1] - start[1]));
+        if (afterStart[0] == end[0] && afterStart[1] == end[1] && span <= startBack + endBack) {
+            return new double[][] {start, end};
+        }
+        return new double[][] {startBack > 0 ? toward(start, afterStart, startBack) : start, endBack > 0 ? toward(end, beforeEnd, endBack) : end};
+    }
+
+    private static double back(ShapeArrow arrow, ShapeArrowSize length, double lineWidth) {
+        return switch (arrow) {
+            case TRIANGLE -> 0.8 * arrowSize(length, lineWidth);
+            case STEALTH -> 0.5 * arrowSize(length, lineWidth);
+            default -> 0;
+        };
+    }
+
+    private static double[] toward(double[] from, double[] to, double by) {
+        double length = Math.sqrt((to[0] - from[0]) * (to[0] - from[0]) + (to[1] - from[1]) * (to[1] - from[1]));
+        return length <= by || length == 0 ? from : new double[] {from[0] + (to[0] - from[0]) * by / length, from[1] + (to[1] - from[1]) * by / length};
+    }
+
+    /**
+     * The arrowheads of a line or an open path, in the outline colour, sized as Word sizes them ({@link #arrowSize}); a
+     * diamond and a circle sit centred on the end, the others end at it.
+     */
     private void drawArrows(DrawingShape shape, double width, double height, double x, double y) {
         Color color = shape.outline();
         if (color == null || (shape.kind() != ShapeKind.LINE && shape.kind() != ShapeKind.FREEFORM)) {
             return;
         }
         double top = y + height;
-        double scale = shape.width().points() > 0 ? width / shape.width().points() : 1;
-        double lineWidth = shape.outlineWidth().points() * (scale > 0 ? scale : 1);
+        double lineWidth = arrowLineWidth(shape, width);
         List<double[]> points = new ArrayList<>();
         if (shape.kind() == ShapeKind.LINE) {
             points.add(new double[] {x, top});
@@ -589,7 +667,6 @@ final class PdfPageRenderer {
                 points.add(new double[] {x + step.x().points() * scaleX, top - step.y().points() * scaleY});
             }
         }
-        double size = Math.max(3 * lineWidth, 0.2 * 72 / 2.54);
         content.setDash(List.of()).setFillColor(color).setStrokeColor(color).setLineWidth(lineWidth);
         if (points.size() < 2) {
             return;
@@ -598,13 +675,13 @@ final class PdfPageRenderer {
         double[] last = points.get(points.size() - 1);
         double[] afterStart = toward(points.subList(1, points.size()), first);
         if (afterStart != null) {
-            drawArrow(shape.startArrow(), first, afterStart, size);
+            drawArrow(shape.startArrow(), first, afterStart, arrowSize(shape.startArrowLength(), lineWidth), arrowSize(shape.startArrowWidth(), lineWidth));
         }
         List<double[]> reversed = new ArrayList<>(points.subList(0, points.size() - 1));
         java.util.Collections.reverse(reversed);
         double[] beforeEnd = toward(reversed, last);
         if (beforeEnd != null) {
-            drawArrow(shape.endArrow(), last, beforeEnd, size);
+            drawArrow(shape.endArrow(), last, beforeEnd, arrowSize(shape.endArrowLength(), lineWidth), arrowSize(shape.endArrowWidth(), lineWidth));
         }
     }
 
@@ -617,7 +694,7 @@ final class PdfPageRenderer {
         return null;
     }
 
-    private void drawArrow(ShapeArrow arrow, double[] tip, double[] from, double size) {
+    private void drawArrow(ShapeArrow arrow, double[] tip, double[] from, double size, double breadth) {
         if (arrow == ShapeArrow.NONE) {
             return;
         }
@@ -628,7 +705,8 @@ final class PdfPageRenderer {
         double ny = ux;
         java.util.function.BiFunction<Double, Double, double[]> p = (along, across) ->
                 new double[] {tip[0] + ux * along + nx * across, tip[1] + uy * along + ny * across};
-        double half = size / 2;
+        // size runs along the line, across it the head is as wide as its own width.
+        double half = breadth / 2;
         switch (arrow) {
             case TRIANGLE -> polygon(tip, p.apply(-size, half), p.apply(-size, -half));
             case STEALTH -> polygon(tip, p.apply(-size, half), p.apply(-size * 0.6, 0.0), p.apply(-size, -half));

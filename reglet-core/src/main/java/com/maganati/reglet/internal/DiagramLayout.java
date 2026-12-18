@@ -205,6 +205,8 @@ public final class DiagramLayout {
                 .withFill(shape.fill()).withOutline(shape.outline())
                 .withOutlineWidth(Length.fromPoints(Math.max(0.1, shape.outlineWidth().points() * scale)))
                 .withDash(shape.dash()).withStartArrow(shape.startArrow()).withEndArrow(shape.endArrow())
+                .withStartArrowWidth(shape.startArrowWidth()).withStartArrowLength(shape.startArrowLength())
+                .withEndArrowWidth(shape.endArrowWidth()).withEndArrowLength(shape.endArrowLength())
                 .withLabelHorizontalAlignment(shape.labelHorizontalAlignment()).withLabelVerticalAlignment(shape.labelVerticalAlignment())
                 .withLabelOffsetX(s(shape.labelOffsetX(), scale)).withLabelOffsetY(s(shape.labelOffsetY(), scale))
                 .withRotation(shape.rotation()).withAltText(shape.altText());

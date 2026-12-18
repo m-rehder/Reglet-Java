@@ -12,6 +12,7 @@ import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.PositionedArea;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.ShapeArrow;
+import com.maganati.reglet.ShapeArrowSize;
 import com.maganati.reglet.ShapeDash;
 import com.maganati.reglet.ShapeKind;
 import com.maganati.reglet.ShapePathStep;
@@ -95,6 +96,10 @@ final class OdtShapes {
         String kind = shape.kind() == ShapeKind.TEXT_BOX ? "B" : "G";
         // Arrowheads only add to the name, so a shape without them keeps the name it always had.
         String arrows = hasArrows(shape) ? "_A" + shape.startArrow().ordinal() + shape.endArrow().ordinal() : "";
+        // Sizes only add to the name too; ODT writes the width of a marker, the length follows it.
+        if (hasArrows(shape) && (shape.startArrowWidth() != ShapeArrowSize.MEDIUM || shape.endArrowWidth() != ShapeArrowSize.MEDIUM)) {
+            arrows += "_W" + shape.startArrowWidth().ordinal() + shape.endArrowWidth().ordinal();
+        }
         String label = TextBoxContent.hasLabelPlacement(shape)
                 ? "_L" + shape.labelHorizontalAlignment().ordinal() + shape.labelVerticalAlignment().ordinal()
                     + "_" + (long) NetMath.round(shape.labelOffsetX().points() * 100) + "_" + (long) NetMath.round(shape.labelOffsetY().points() * 100)
@@ -145,8 +150,8 @@ final class OdtShapes {
                 writer.writeAttributeString("svg", "stroke-color", OdtNamespaces.SVG, shape.outline().toString());
                 writer.writeAttributeString("svg", "stroke-width", OdtNamespaces.SVG, cm(shape.outlineWidth().points()));
                 if (hasArrows(shape)) {
-                    writeArrow(writer, "start", shape.startArrow(), shape.outlineWidth().points());
-                    writeArrow(writer, "end", shape.endArrow(), shape.outlineWidth().points());
+                    writeArrow(writer, "start", shape.startArrow(), shape.startArrowWidth(), shape.outlineWidth().points());
+                    writeArrow(writer, "end", shape.endArrow(), shape.endArrowWidth(), shape.outlineWidth().points());
                 }
             } else {
                 writer.writeAttributeString("draw", "stroke", OdtNamespaces.DRAW, "none");
@@ -240,14 +245,32 @@ final class OdtShapes {
             new Marker(ShapeArrow.OVAL, "Circle", "0 0 20 20", "M10 0c5.5 0 10 4.5 10 10s-4.5 10-10 10-10-4.5-10-10 4.5-10 10-10z"),
             new Marker(ShapeArrow.OPEN, "Line_20_Arrow", "0 0 20 30", "M10 0l10 28-3 2-7-20-7 20-3-2z"));
 
-    private static void writeArrow(XmlWriter writer, String end, ShapeArrow arrow, double lineWidth) {
+    private static void writeArrow(XmlWriter writer, String end, ShapeArrow arrow, ShapeArrowSize size, double lineWidth) {
         if (arrow == ShapeArrow.NONE) {
             return;
         }
         String name = MARKERS.stream().filter(marker -> marker.arrow() == arrow).findFirst().orElseThrow().name();
         writer.writeAttributeString("draw", "marker-" + end, OdtNamespaces.DRAW, name);
-        // Three times the line, as Word draws a medium arrowhead, and no smaller than LibreOffice's default.
-        writer.writeAttributeString("draw", "marker-" + end + "-width", OdtNamespaces.DRAW, cm(Math.max(3 * lineWidth, 0.2 * 72 / 2.54)));
+        // Two, three or five times the line, as Word draws a small, medium or large arrowhead, and a medium one no smaller
+        // than LibreOffice's default.
+        double factor = arrowFactor(size);
+        writer.writeAttributeString("draw", "marker-" + end + "-width", OdtNamespaces.DRAW, cm(Math.max(factor * lineWidth, 0.2 * 72 / 2.54 * factor / 3)));
+    }
+
+    private static double arrowFactor(ShapeArrowSize size) {
+        return size == ShapeArrowSize.SMALL ? 2.0 : size == ShapeArrowSize.LARGE ? 5.0 : 3.0;
+    }
+
+    /**
+     * The size of an arrowhead from the width of its marker: the nearest of Word's two, three and five times the line, with
+     * the least width the writer gives a medium one. Medium without a width.
+     */
+    static ShapeArrowSize arrowSizeOf(Double markerWidth, double lineWidth) {
+        if (markerWidth == null || !(markerWidth > 0)) {
+            return ShapeArrowSize.MEDIUM;
+        }
+        double factor = markerWidth / Math.max(lineWidth, 0.2 * 72 / 2.54 / 3);
+        return factor < 2.5 ? ShapeArrowSize.SMALL : factor >= 4 ? ShapeArrowSize.LARGE : ShapeArrowSize.MEDIUM;
     }
 
     /** The markers the shapes of a document use, in {@code office:styles}; none when no shape has an arrowhead. */

@@ -227,6 +227,10 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   from ODT's text area alignment and padding, DOCX reports them (`TextBoxContent.hasLabelPlacement` stands in for .NET's
   internal `HasLabelPlacement`); test `DrawingShapeTest.keepsLabels`. The test fix `d765ded` was not needed: the Java test
   already counts the operators by line
+- [x] Arrowhead sizes (.NET `f5e6f60`): `ShapeArrowSize`, `DrawingShape.startArrowWidth()`/`startArrowLength()`/
+  `endArrowWidth()`/`endArrowLength()`; DOCX `w`/`len`, ODT marker width (a length of its own is reported), the PDF sizes
+  heads at two, three or five times the line and stops a straight line under a filled triangle or stealth head; the DOCX
+  reader reads `v:line` with its `v:stroke`; test `DrawingShapeTest.keepsArrowSizes`
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

@@ -2412,6 +2412,10 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             return wrap;
         }
 
+        private static ShapeArrowSize arrowSize(String value) {
+            return "sm".equals(value) ? ShapeArrowSize.SMALL : "lg".equals(value) ? ShapeArrowSize.LARGE : ShapeArrowSize.MEDIUM;
+        }
+
         private static ShapeArrow arrow(XElement end) {
             String type = attr(end, "type");
             return type == null ? ShapeArrow.NONE : switch (type) {
@@ -2495,12 +2499,19 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             };
             // a:headEnd is the start of the path, a:tailEnd its end; a line flipped horizontally runs the other way than the model's.
             boolean marked = kind == ShapeKind.LINE || kind == ShapeKind.FREEFORM;
-            ShapeArrow startArrow = marked ? arrow(a(line, "headEnd")) : ShapeArrow.NONE;
-            ShapeArrow endArrow = marked ? arrow(a(line, "tailEnd")) : ShapeArrow.NONE;
+            XElement head = a(line, "headEnd");
+            XElement tail = a(line, "tailEnd");
+            ShapeArrow startArrow = marked ? arrow(head) : ShapeArrow.NONE;
+            ShapeArrow endArrow = marked ? arrow(tail) : ShapeArrow.NONE;
+            ShapeArrowSize[] startSize = {arrowSize(attr(head, "w")), arrowSize(attr(head, "len"))};
+            ShapeArrowSize[] endSize = {arrowSize(attr(tail, "w")), arrowSize(attr(tail, "len"))};
             if (custom == null && flipped(spPr, "flipH")) {
                 ShapeArrow swap = startArrow;
                 startArrow = endArrow;
                 endArrow = swap;
+                ShapeArrowSize[] swapSize = startSize;
+                startSize = endSize;
+                endSize = swapSize;
             }
             Long lineEmu = integerLong(attr(line, "w"));
             Length outlineWidth = lineEmu != null && lineEmu > 0 ? Length.fromPoints(lineEmu / 12700.0) : Length.fromPoints(1);
@@ -2522,6 +2533,10 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                         .withDash(dash)
                         .withStartArrow(startArrow)
                         .withEndArrow(endArrow)
+                        .withStartArrowWidth(startSize[0])
+                        .withStartArrowLength(startSize[1])
+                        .withEndArrowWidth(endSize[0])
+                        .withEndArrowLength(endSize[1])
                         .withRotation(rotation)
                         .withWrap(readWrap(anchor))
                         .withOffsetX(placement.offsetX())
@@ -2763,6 +2778,11 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                 return readVmlGroup(pict, group);
             }
 
+            List<XElement> vmlLines = pict.elements(VML.name("line"));
+            if (vmlLines.size() == 1 && pict.elements().stream().filter(element -> element.name().namespace().equals(VML)).count() == 1) {
+                return readVmlLine(pict, vmlLines.get(0));
+            }
+
             List<XElement> shapes = pict.elements().stream().filter(element -> vmlText(element) != null).toList();
             if (shapes.size() != 1) {
                 return false;
@@ -2802,6 +2822,95 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             } catch (IllegalArgumentException exception) {
                 return false;
             }
+        }
+
+        /**
+         * Reads a line as Word 2007 and older write it ({@code v:line} from one point to another): its outline, dash and
+         * arrowheads ({@code v:stroke}), placed by its ends. False without both ends.
+         */
+        private boolean readVmlLine(XElement pict, XElement line) {
+            double[] from = vmlPoint(attr(line, "from") != null ? attr(line, "from") : "0,0");
+            double[] to = vmlPoint(attr(line, "to") != null ? attr(line, "to") : "0,0");
+            if (from == null || to == null || (from[0] == to[0] && from[1] == to[1])) {
+                return false;
+            }
+            Map<String, String> style = vmlStyle(line);
+            ShapeColor outline = vmlOff(attr(line, "stroked")) ? new ShapeColor(null, true) : vmlColor(attr(line, "strokecolor"), "black");
+            if (!outline.ok()) {
+                warn(warnings, "DOCX: a shape color that is not a plain RGB value is not mapped when reading.");
+            }
+            XElement stroke = line.element(VML.name("stroke"));
+            String dashStyle = attr(stroke, "dashstyle");
+            ShapeDash dash = dashStyle == null || "solid".equals(dashStyle) ? ShapeDash.SOLID
+                    : "dot".equals(dashStyle) || "shortdot".equals(dashStyle) || "1 1".equals(dashStyle) ? ShapeDash.DOT : ShapeDash.DASH;
+
+            // A line of the model falls to the right from its start; one drawn the other way swaps its ends, one that rises is a path.
+            boolean backwards = to[0] < from[0] || (to[0] == from[0] && to[1] < from[1]);
+            double[] start = backwards ? to : from;
+            double[] end = backwards ? from : to;
+            double width = Math.abs(to[0] - from[0]);
+            double height = Math.abs(to[1] - from[1]);
+            boolean rises = end[1] < start[1];
+            List<ShapePathStep> steps = rises
+                    ? List.of(new ShapePathStep(ShapePathCommand.MOVE_TO, Length.ZERO, Length.fromPoints(height)),
+                            new ShapePathStep(ShapePathCommand.LINE_TO, Length.fromPoints(width), Length.ZERO))
+                    : null;
+            String startEnd = backwards ? "end" : "start";
+            String endEnd = backwards ? "start" : "end";
+            FloatPlacement placement = vmlPlacement(pict, line, style);
+            boolean floating = "absolute".equals(style.get("position"));
+            Double weight = vmlLength(attr(line, "strokeweight"));
+            try {
+                images.add(new DrawingShape(rises ? ShapeKind.FREEFORM : ShapeKind.LINE, Length.fromPoints(width), Length.fromPoints(height), null, steps)
+                        .withOutline(outline.color())
+                        .withOutlineWidth(Length.fromPoints(weight != null && weight > 0 ? weight : 0.75))
+                        .withDash(dash)
+                        .withStartArrow(vmlArrow(attr(stroke, startEnd + "arrow")))
+                        .withStartArrowWidth(vmlArrowSize(attr(stroke, startEnd + "arrowwidth")))
+                        .withStartArrowLength(vmlArrowSize(attr(stroke, startEnd + "arrowlength")))
+                        .withEndArrow(vmlArrow(attr(stroke, endEnd + "arrow")))
+                        .withEndArrowWidth(vmlArrowSize(attr(stroke, endEnd + "arrowwidth")))
+                        .withEndArrowLength(vmlArrowSize(attr(stroke, endEnd + "arrowlength")))
+                        .withWrap(inGroup ? ImageWrap.NONE : vmlWrap(line, style))
+                        // The ends place a floating line: they count from its anchor.
+                        .withOffsetX(floating ? Length.fromPoints(Math.min(from[0], to[0]) + (placement.offsetX() != null ? placement.offsetX().points() : 0)) : null)
+                        .withOffsetY(floating ? Length.fromPoints(Math.min(from[1], to[1]) + (placement.offsetY() != null ? placement.offsetY().points() : 0)) : null)
+                        .withHorizontalRelativeTo(placement.horizontalRelativeTo())
+                        .withVerticalRelativeTo(placement.verticalRelativeTo())
+                        .withAltText(attr(line, "alt")));
+                return true;
+            } catch (IllegalArgumentException exception) {
+                return false;
+            }
+        }
+
+        private static double[] vmlPoint(String value) {
+            String[] parts = value.split(",");
+            if (parts.length != 2) {
+                return null;
+            }
+            Double x = vmlLength(parts[0].trim());
+            Double y = vmlLength(parts[1].trim());
+            return x == null || y == null ? null : new double[] {x, y};
+        }
+
+        private static ShapeArrow vmlArrow(String value) {
+            return value == null ? ShapeArrow.NONE : switch (value) {
+                case "block" -> ShapeArrow.TRIANGLE;
+                case "classic" -> ShapeArrow.STEALTH;
+                case "diamond" -> ShapeArrow.DIAMOND;
+                case "oval" -> ShapeArrow.OVAL;
+                case "open" -> ShapeArrow.OPEN;
+                default -> ShapeArrow.NONE;
+            };
+        }
+
+        private static ShapeArrowSize vmlArrowSize(String value) {
+            return value == null ? ShapeArrowSize.MEDIUM : switch (value) {
+                case "narrow", "short" -> ShapeArrowSize.SMALL;
+                case "wide", "long" -> ShapeArrowSize.LARGE;
+                default -> ShapeArrowSize.MEDIUM;
+            };
         }
 
         private static boolean vmlOff(String value) {

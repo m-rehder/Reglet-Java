@@ -628,6 +628,8 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `List<Block> content()` — The paragraphs of a text box, or the label of a line or freeform: text centred on the middle of its bounding box, as LibreOffice draws the text of a connector. Null for a shape without text.
 - `ShapeDash dash()` — The dash pattern of the outline.
 - `ShapeArrow endArrow()` — The mark at the end of a line (its bottom right end) or of an open freeform (its last point).
+- `ShapeArrowSize endArrowLength()` — The length of the end mark along the line.
+- `ShapeArrowSize endArrowWidth()` — The width of the end mark across the line.
 - `Color fill()` — The fill color; null means no fill.
 - `Length height()` — The height of the bounding box.
 - `HorizontalFloatAlignment horizontalAlignment()` — Aligns a floating object within `horizontalRelativeTo()`; when set, `offsetX()` is ignored.
@@ -644,12 +646,16 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `List<ShapePathStep> path()` — The path of a freeform; null for another kind.
 - `double rotation()` — Rotation in degrees, clockwise.
 - `ShapeArrow startArrow()` — The mark at the start of a `ShapeKind.LINE` (its top left end) or of an open `ShapeKind.FREEFORM` (its first point); other kinds draw none.
+- `ShapeArrowSize startArrowLength()` — The length of the start mark along the line.
+- `ShapeArrowSize startArrowWidth()` — The width of the start mark across the line.
 - `VerticalFloatAlignment verticalAlignment()` — Aligns a floating object within `verticalRelativeTo()`; when set, `offsetY()` is ignored.
 - `VerticalAnchor verticalRelativeTo()` — What `offsetY()` or `verticalAlignment()` of a floating object counts from; the paragraph by default.
 - `Length width()` — The width of the bounding box.
 - `DrawingShape withAltText(String value)` — Returns a copy with `altText()` set.
 - `DrawingShape withDash(ShapeDash value)` — Returns a copy with `dash()` set.
 - `DrawingShape withEndArrow(ShapeArrow value)` — Returns a copy with `endArrow()` set.
+- `DrawingShape withEndArrowLength(ShapeArrowSize value)` — Returns a copy with `endArrowLength()` set.
+- `DrawingShape withEndArrowWidth(ShapeArrowSize value)` — Returns a copy with `endArrowWidth()` set.
 - `DrawingShape withFill(Color value)` — Returns a copy with `fill()` set.
 - `DrawingShape withHorizontalAlignment(HorizontalFloatAlignment value)` — Returns a copy with `horizontalAlignment()` set.
 - `DrawingShape withHorizontalRelativeTo(HorizontalAnchor value)` — Returns a copy with `horizontalRelativeTo()` set.
@@ -663,6 +669,8 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `DrawingShape withOutlineWidth(Length value)` — Returns a copy with `outlineWidth()` set.
 - `DrawingShape withRotation(double value)` — Returns a copy with `rotation()` set.
 - `DrawingShape withStartArrow(ShapeArrow value)` — Returns a copy with `startArrow()` set.
+- `DrawingShape withStartArrowLength(ShapeArrowSize value)` — Returns a copy with `startArrowLength()` set.
+- `DrawingShape withStartArrowWidth(ShapeArrowSize value)` — Returns a copy with `startArrowWidth()` set.
 - `DrawingShape withVerticalAlignment(VerticalFloatAlignment value)` — Returns a copy with `verticalAlignment()` set.
 - `DrawingShape withVerticalRelativeTo(VerticalAnchor value)` — Returns a copy with `verticalRelativeTo()` set.
 - `DrawingShape withWrap(ImageWrap value)` — Returns a copy with `wrap()` set.
@@ -1848,6 +1856,14 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `DIAMOND` — A filled diamond.
 - `OVAL` — A filled circle.
 - `OPEN` — An open arrowhead: two strokes.
+
+#### ShapeArrowSize
+
+`enum ShapeArrowSize` — The width or length of an arrowhead relative to the line, as Word's `w` and `len` (`sm`, `med`, `lg`): two, three or five times the line width.
+
+- `MEDIUM` — Medium: three times the line width (the default).
+- `SMALL` — Small: twice the line width.
+- `LARGE` — Large: five times the line width.
 
 #### ShapeDash
 

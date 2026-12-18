@@ -1464,8 +1464,8 @@ final class DocxPackageBuilder {
             }
             // After the dash, as CT_LineProperties orders them.
             if (shape.kind() == ShapeKind.LINE || shape.kind() == ShapeKind.FREEFORM) {
-                writeArrow(writer, "headEnd", shape.startArrow());
-                writeArrow(writer, "tailEnd", shape.endArrow());
+                writeArrow(writer, "headEnd", shape.startArrow(), shape.startArrowWidth(), shape.startArrowLength());
+                writeArrow(writer, "tailEnd", shape.endArrow(), shape.endArrowWidth(), shape.endArrowLength());
             }
         } else {
             writer.writeStartElement("a", "noFill", A);
@@ -1573,7 +1573,7 @@ final class DocxPackageBuilder {
         writer.writeEndElement();
     }
 
-    private static void writeArrow(XmlWriter writer, String name, ShapeArrow arrow) {
+    private static void writeArrow(XmlWriter writer, String name, ShapeArrow arrow, ShapeArrowSize width, ShapeArrowSize length) {
         if (arrow == ShapeArrow.NONE) {
             return;
         }
@@ -1585,6 +1585,13 @@ final class DocxPackageBuilder {
             case OVAL -> "oval";
             default -> "arrow";
         });
+        // Medium is Word's default and left out (CT_LineEndProperties: type, w, len).
+        if (width != ShapeArrowSize.MEDIUM) {
+            writer.writeAttributeString("w", width == ShapeArrowSize.SMALL ? "sm" : "lg");
+        }
+        if (length != ShapeArrowSize.MEDIUM) {
+            writer.writeAttributeString("len", length == ShapeArrowSize.SMALL ? "sm" : "lg");
+        }
         writer.writeEndElement();
     }
 

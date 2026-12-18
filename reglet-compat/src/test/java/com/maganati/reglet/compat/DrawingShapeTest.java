@@ -22,6 +22,7 @@ import com.maganati.reglet.PositionedArea;
 import com.maganati.reglet.ReadResult;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.ShapeArrow;
+import com.maganati.reglet.ShapeArrowSize;
 import com.maganati.reglet.ShapeDash;
 import com.maganati.reglet.ShapeKind;
 import com.maganati.reglet.ShapePathCommand;
@@ -291,6 +292,54 @@ class DrawingShapeTest {
         assertTrue(placedHtml.contains("translate(-100%,-50%);white-space:nowrap;left:110pt;top:5pt"), placedHtml);
         String bentHtml = html(new PositionedArea(pt(100), pt(50), List.of(bent.withOffsetX(pt(10)).withOffsetY(pt(5)))));
         assertTrue(bentHtml.contains("left:40pt;top:20pt") && bentHtml.contains(">No<"), bentHtml);
+    }
+
+    /** Arrowhead sizes (Word's w and len), the line cut back under a filled head in the PDF, and the arrows of a VML line (.NET f5e6f60). */
+    @Test
+    void keepsArrowSizes() throws IOException {
+        DrawingShape sized = new DrawingShape(ShapeKind.LINE, pt(100), pt(0)).withOutline(Color.BLACK).withOutlineWidth(pt(2))
+                .withStartArrow(ShapeArrow.TRIANGLE).withStartArrowWidth(ShapeArrowSize.LARGE).withStartArrowLength(ShapeArrowSize.SMALL)
+                .withEndArrow(ShapeArrow.STEALTH).withEndArrowWidth(ShapeArrowSize.SMALL).withEndArrowLength(ShapeArrowSize.SMALL);
+        PortableDocument document = new PortableDocument(new DocumentMetadata(), new Section(List.of(sized)));
+        java.util.function.Function<DrawingShape, String> sizes = shape ->
+                shape.startArrowWidth() + "/" + shape.startArrowLength() + " " + shape.endArrowWidth() + "/" + shape.endArrowLength();
+
+        byte[] docx = write(document, DocumentFormat.DOCX);
+        String body = entry(docx, "word/document.xml");
+        assertTrue(body.contains("<a:headEnd type=\"triangle\" w=\"lg\" len=\"sm\""), body);
+        assertEquals("LARGE/SMALL SMALL/SMALL", sizes.apply(shapesOf(read(docx, DocumentFormat.DOCX).document().sections().get(0).blocks()).get(0)));
+
+        // ODT has the width of a marker only; the length follows it, and a length of its own is reported.
+        ByteArrayOutputStream odt = new ByteArrayOutputStream();
+        WriteResult odtResult = DocumentWriter.write(document, odt, DocumentFormat.ODT);
+        assertTrue(odtResult.warnings().stream().anyMatch(warning -> warning.message().contains("length of an arrowhead")), odtResult.warnings().toString());
+        assertEquals("LARGE/LARGE SMALL/SMALL", sizes.apply(shapesOf(read(odt.toByteArray(), DocumentFormat.ODT).document().sections().get(0).blocks()).get(0)));
+
+        // In the PDF a filled head covers the end of the line: the line stops short of the tips.
+        String stream = PdfStreams.decompress(write(document, DocumentFormat.PDF));
+        java.util.regex.Matcher stroke = java.util.regex.Pattern.compile("([\\d.]+) ([\\d.]+) m\n([\\d.]+) ([\\d.]+) l\nS").matcher(stream);
+        assertTrue(stroke.find(), stream);
+        // Both heads are small along the line: 2 x 2 pt (more than the least 0.2 cm x 2/3); a triangle cuts 0.8 of it, a stealth 0.5.
+        assertEquals(72 + 0.8 * 4, Double.parseDouble(stroke.group(1)), 0.05, stream);
+        assertEquals(172 - 0.5 * 4, Double.parseDouble(stroke.group(3)), 0.05, stream);
+
+        // A VML line (Word 2007 and older): its ends, outline and arrows, drawn backwards so that its ends swap.
+        byte[] plain = write(new PortableDocument(new DocumentMetadata(), new Section(List.of(new Paragraph(new TextRun("VMLLINE"))))), DocumentFormat.DOCX);
+        String xml = entry(plain, "word/document.xml").replaceAll("<w:r>(?:(?!<w:r>).)*?VMLLINE</w:t></w:r>",
+                "<w:r><w:pict><v:line xmlns:v=\"urn:schemas-microsoft-com:vml\" from=\"120pt,10pt\" to=\"20pt,10pt\" strokecolor=\"#FF0000\" strokeweight=\"1.5pt\">"
+                        + "<v:stroke dashstyle=\"dash\" startarrow=\"block\" startarrowwidth=\"wide\" endarrow=\"oval\" endarrowlength=\"short\"/></v:line></w:pict></w:r>");
+        ReadResult vmlRead = read(rezip(plain, "word/document.xml", xml), DocumentFormat.DOCX);
+        List<DrawingShape> vml = shapesOf(vmlRead.document().sections().get(0).blocks());
+        assertEquals(1, vml.size(), vmlRead.warnings().toString());
+        DrawingShape line = vml.get(0);
+        assertEquals(ShapeKind.LINE, line.kind());
+        assertEquals(ShapeDash.DASH, line.dash());
+        assertEquals(List.of(ShapeArrow.OVAL, ShapeArrow.TRIANGLE), List.of(line.startArrow(), line.endArrow()));
+        assertEquals("MEDIUM/SMALL LARGE/MEDIUM", sizes.apply(line));
+        assertEquals(100, line.width().points(), 1e-9);
+        assertEquals(0, line.height().points(), 1e-9);
+        assertEquals(Color.fromHex("#FF0000"), line.outline());
+        assertEquals(1.5, line.outlineWidth().points(), 1e-9);
     }
 
     private static DrawingShape placed(HorizontalFloatAlignment across, VerticalFloatAlignment down, double dx, double dy) {

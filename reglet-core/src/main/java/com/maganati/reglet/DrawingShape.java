@@ -12,6 +12,10 @@ public final class DrawingShape extends Block implements Cloneable {
     private ShapeDash dash = ShapeDash.SOLID;
     private ShapeArrow startArrow = ShapeArrow.NONE;
     private ShapeArrow endArrow = ShapeArrow.NONE;
+    private ShapeArrowSize startArrowWidth = ShapeArrowSize.MEDIUM;
+    private ShapeArrowSize startArrowLength = ShapeArrowSize.MEDIUM;
+    private ShapeArrowSize endArrowWidth = ShapeArrowSize.MEDIUM;
+    private ShapeArrowSize endArrowLength = ShapeArrowSize.MEDIUM;
     private HorizontalFloatAlignment labelHorizontalAlignment = HorizontalFloatAlignment.CENTER;
     private VerticalFloatAlignment labelVerticalAlignment = VerticalFloatAlignment.CENTER;
     private Length labelOffsetX = Length.ZERO;
@@ -189,6 +193,58 @@ public final class DrawingShape extends Block implements Cloneable {
         Objects.requireNonNull(value, "endArrow");
         DrawingShape copy = copy();
         copy.endArrow = value;
+        return copy;
+    }
+
+    /** The width of the start mark across the line. */
+    public ShapeArrowSize startArrowWidth() {
+        return startArrowWidth;
+    }
+
+    /** Returns a copy with {@link #startArrowWidth()} set. */
+    public DrawingShape withStartArrowWidth(ShapeArrowSize value) {
+        Objects.requireNonNull(value, "startArrowWidth");
+        DrawingShape copy = copy();
+        copy.startArrowWidth = value;
+        return copy;
+    }
+
+    /** The length of the start mark along the line. */
+    public ShapeArrowSize startArrowLength() {
+        return startArrowLength;
+    }
+
+    /** Returns a copy with {@link #startArrowLength()} set. */
+    public DrawingShape withStartArrowLength(ShapeArrowSize value) {
+        Objects.requireNonNull(value, "startArrowLength");
+        DrawingShape copy = copy();
+        copy.startArrowLength = value;
+        return copy;
+    }
+
+    /** The width of the end mark across the line. */
+    public ShapeArrowSize endArrowWidth() {
+        return endArrowWidth;
+    }
+
+    /** Returns a copy with {@link #endArrowWidth()} set. */
+    public DrawingShape withEndArrowWidth(ShapeArrowSize value) {
+        Objects.requireNonNull(value, "endArrowWidth");
+        DrawingShape copy = copy();
+        copy.endArrowWidth = value;
+        return copy;
+    }
+
+    /** The length of the end mark along the line. */
+    public ShapeArrowSize endArrowLength() {
+        return endArrowLength;
+    }
+
+    /** Returns a copy with {@link #endArrowLength()} set. */
+    public DrawingShape withEndArrowLength(ShapeArrowSize value) {
+        Objects.requireNonNull(value, "endArrowLength");
+        DrawingShape copy = copy();
+        copy.endArrowLength = value;
         return copy;
     }
 

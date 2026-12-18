@@ -2407,9 +2407,16 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         // The markers of a line or an open path; a line drawn from right to left (or upwards) runs the other way than the model's.
         ShapeArrow startArrow = ShapeArrow.NONE;
         ShapeArrow endArrow = ShapeArrow.NONE;
+        ShapeArrowSize startSize = ShapeArrowSize.MEDIUM;
+        ShapeArrowSize endSize = ShapeArrowSize.MEDIUM;
         if ((kind == ShapeKind.LINE || kind == ShapeKind.FREEFORM) && fill == null) {
             startArrow = OdtShapes.arrowOf(look(properties, defaults, DRAW, "marker-start"));
             endArrow = OdtShapes.arrowOf(look(properties, defaults, DRAW, "marker-end"));
+            // A marker has one width; LibreOffice keeps its proportions, so the length follows it.
+            Length startMarker = parseLength(look(properties, defaults, DRAW, "marker-start-width"));
+            Length endMarker = parseLength(look(properties, defaults, DRAW, "marker-end-width"));
+            startSize = OdtShapes.arrowSizeOf(startMarker != null ? startMarker.points() : null, outlineWidth.points());
+            endSize = OdtShapes.arrowSizeOf(endMarker != null ? endMarker.points() : null, outlineWidth.points());
             if ((shape.equals("line") || shape.equals("measure") || shape.equals("connector")) && (steps == null || steps.size() == 2)) {
                 double x = signed(element, "x1", "x2");
                 double y = signed(element, "y1", "y2");
@@ -2417,6 +2424,9 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                     ShapeArrow swap = startArrow;
                     startArrow = endArrow;
                     endArrow = swap;
+                    ShapeArrowSize swapSize = startSize;
+                    startSize = endSize;
+                    endSize = swapSize;
                 }
             }
         }
@@ -2430,6 +2440,10 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                     .withDash(dash)
                     .withStartArrow(startArrow)
                     .withEndArrow(endArrow)
+                    .withStartArrowWidth(startSize)
+                    .withStartArrowLength(startSize)
+                    .withEndArrowWidth(endSize)
+                    .withEndArrowLength(endSize)
                     .withLabelHorizontalAlignment(labelX)
                     .withLabelOffsetX(Length.fromPoints(labelOffsetX))
                     .withLabelVerticalAlignment(labelY)

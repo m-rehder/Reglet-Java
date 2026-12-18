@@ -14,6 +14,8 @@ import com.maganati.reglet.PageBreak;
 import com.maganati.reglet.Paragraph;
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.Section;
+import com.maganati.reglet.ShapeArrow;
+import com.maganati.reglet.ShapeKind;
 import com.maganati.reglet.TableBlock;
 import com.maganati.reglet.TableCell;
 import com.maganati.reglet.TableRow;
@@ -738,6 +740,14 @@ final class OdtPackageBuilder {
 
         if (TableScan.enumerate(document).stream().anyMatch(TableLayout::usesAutoFit)) {
             handler.report("ODT: column widths by content (AutoFit) are not supported; the columns are written equally wide.");
+        }
+
+        // A marker has one width and keeps its proportions: an arrowhead longer or shorter than wide loses that.
+        if (OdtShapes.enumerate(document).stream().map(OdtShapes.Entry::shape).anyMatch(shape -> shape.outline() != null
+                && (shape.kind() == ShapeKind.LINE || shape.kind() == ShapeKind.FREEFORM)
+                && ((shape.startArrow() != ShapeArrow.NONE && shape.startArrowLength() != shape.startArrowWidth())
+                        || (shape.endArrow() != ShapeArrow.NONE && shape.endArrowLength() != shape.endArrowWidth())))) {
+            handler.report("ODT: the length of an arrowhead is written as its width; a LibreOffice marker keeps its proportions.");
         }
 
         // OF-B04: a table cell has no rounded corners in ODF.
