@@ -14,15 +14,19 @@ import com.maganati.reglet.DocVariableField;
 import com.maganati.reglet.DocumentDefaults;
 import com.maganati.reglet.DocumentMetadata;
 import com.maganati.reglet.DocumentValidationException;
+import com.maganati.reglet.DrawingShape;
 import com.maganati.reglet.Field;
 import com.maganati.reglet.Footnote;
+import com.maganati.reglet.FormField;
 import com.maganati.reglet.HeaderFooter;
 import com.maganati.reglet.Heading;
 import com.maganati.reglet.HeadingLevel;
+import com.maganati.reglet.HorizontalAnchor;
 import com.maganati.reglet.Hyperlink;
 import com.maganati.reglet.ImageConversion;
 import com.maganati.reglet.ImageException;
 import com.maganati.reglet.ImageMediaType;
+import com.maganati.reglet.ImageWrap;
 import com.maganati.reglet.IndexEntry;
 import com.maganati.reglet.Inline;
 import com.maganati.reglet.InlineImage;
@@ -30,6 +34,7 @@ import com.maganati.reglet.Length;
 import com.maganati.reglet.LineNumberRestart;
 import com.maganati.reglet.LineNumbering;
 import com.maganati.reglet.LineSpacing;
+import com.maganati.reglet.ListBlock;
 import com.maganati.reglet.ListItem;
 import com.maganati.reglet.ListKind;
 import com.maganati.reglet.ListNumberFormat;
@@ -54,6 +59,7 @@ import com.maganati.reglet.ReadWarning;
 import com.maganati.reglet.ResourceLimits;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.SectionStartType;
+import com.maganati.reglet.ShapeKind;
 import com.maganati.reglet.TabStop;
 import com.maganati.reglet.TabStopAlignment;
 import com.maganati.reglet.TabStopLeader;
@@ -69,6 +75,7 @@ import com.maganati.reglet.TextUnderlineStyle;
 import com.maganati.reglet.TrackedChange;
 import com.maganati.reglet.TrackedChangeEnd;
 import com.maganati.reglet.TrackedChangeKind;
+import com.maganati.reglet.VerticalAnchor;
 import com.maganati.reglet.internal.BlockCollector;
 import com.maganati.reglet.internal.Cancellation;
 import com.maganati.reglet.internal.Charsets;
@@ -130,10 +137,10 @@ final class RtfReader {
         BODY, SKIP, FONT_TABLE, COLOR_TABLE, STYLE_SHEET, INFO, INFO_TEXT, CREATION_TIME, USER_PROPERTIES, PROPERTY_NAME, PROPERTY_VALUE, PARTS, PART,
         LIST_TABLE, LIST, LIST_LEVEL, LEVEL_TEXT, LIST_OVERRIDE_TABLE, LIST_OVERRIDE, DEFAULT_CHARACTER, FIELD_GROUP, FIELD_INSTRUCTION, PICTURE, SHAPE_INSTANCE,
         NEST_TABLE_PROPERTIES, BOOKMARK_START, BOOKMARK_END, INDEX_ENTRY, ANNOTATION_ID, ANNOTATION_AUTHOR, ANNOTATION, ANNOTATION_REFERENCE, ANNOTATION_DATE,
-        RANGE_START, RANGE_END, OLD_LIST
+        RANGE_START, RANGE_END, OLD_LIST, SHAPE_NAME, SHAPE_VALUE
     }
 
-    private enum ContextKind { BODY, NOTE, BAND }
+    private enum ContextKind { BODY, NOTE, BAND, TEXT_BOX }
 
     private enum BorderTarget { TOP, LEFT, BOTTOM, RIGHT, BOX, CHARACTER, CELL_TOP, CELL_LEFT, CELL_BOTTOM, CELL_RIGHT }
 
@@ -182,6 +189,21 @@ final class RtfReader {
             start = context.inlines.size();
             paragraphs = context.paragraphs;
         }
+    }
+
+    /** A shape ({@code \shp}): its place in twips, wrapping, properties ({@code \sp}) and the text of a text box. */
+    private static final class ShapeBuilder {
+        int left;
+        int top;
+        int right;
+        int bottom;
+        int wrap = 2;
+        boolean behind;
+        HorizontalAnchor horizontal = HorizontalAnchor.COLUMN;
+        VerticalAnchor vertical = VerticalAnchor.PARAGRAPH;
+        String name;
+        final Map<String, String> properties = new HashMap<>();
+        List<Block> content;
     }
 
     private static final class PictureBuilder {
@@ -271,11 +293,15 @@ final class RtfReader {
         FieldBuilder field;
         PictureBuilder picture;
         Annotation annotation;
+        // The shape a \shp group builds; shapeOwner marks the group that finishes it.
+        ShapeBuilder shape;
+        boolean shapeOwner;
 
         State copy() {
             try {
                 State copy = (State) clone();
                 copy.opened = false;
+                copy.shapeOwner = false;
                 copy.entry = false;
                 copy.starred = false;
                 copy.openedContext = null;
@@ -642,6 +668,10 @@ final class RtfReader {
             closeContext(closing, closing.openedContext);
             return;
         }
+        if (closing.shapeOwner && closing.shape != null) {
+            finishShape(closing.shape);
+            return;
+        }
         if (closing.field != null && closing.destination == Destination.FIELD_GROUP) {
             finishField(closing.field);
             return;
@@ -726,6 +756,16 @@ final class RtfReader {
                     }
                 }
             }
+            case SHAPE_NAME -> {
+                if (closing.shape != null) {
+                    closing.shape.name = trimmed;
+                }
+            }
+            case SHAPE_VALUE -> {
+                if (closing.shape != null && closing.shape.name != null) {
+                    closing.shape.properties.put(closing.shape.name, trimmed);
+                }
+            }
             case ANNOTATION_ID -> annotationInitials = trimmed;
             case ANNOTATION_AUTHOR -> annotationAuthor = trimmed;
             case ANNOTATION_REFERENCE -> {
@@ -781,7 +821,7 @@ final class RtfReader {
         if ((word.equals("up") || word.equals("dn")) && parameter == null) {
             value = 6;
         }
-        if (picture(word, value) || headerWord(word, value) || characterWord(word, value, on) || paragraphWord(word, value) || tableWord(word, value) || sectionWord(word, value)) {
+        if (shapeWord(word, value) || picture(word, value) || headerWord(word, value) || characterWord(word, value, on) || paragraphWord(word, value) || tableWord(word, value) || sectionWord(word, value)) {
             return;
         }
         switch (word) {
@@ -1017,7 +1057,18 @@ final class RtfReader {
             case "shppict", "result", "ud" -> state.ignoreText = false;
             case "upr" -> state.ignoreText = true;
             case "object" -> warn("RTF: an embedded object is read as its picture.");
-            case "shp" -> warn("RTF: a floating picture is read in line; shapes and text boxes are left out.");
+            case "shp" -> {
+                // Finished in finishShape: a text box becomes a DrawingShape, a picture stays in line.
+                state.shape = new ShapeBuilder();
+                state.shapeOwner = true;
+                state.opened = true;
+            }
+            case "sn", "sv" -> {
+                if (state.shape == null) {
+                    return false;
+                }
+                open(word.equals("sn") ? Destination.SHAPE_NAME : Destination.SHAPE_VALUE);
+            }
             case "shpinst" -> state.destination = Destination.SHAPE_INSTANCE;
             case "nesttableprops" -> state.destination = Destination.NEST_TABLE_PROPERTIES;
             case "bkmkstart" -> open(Destination.BOOKMARK_START);
@@ -1065,8 +1116,12 @@ final class RtfReader {
                     "company", "manager", "category", "hlinkbase", "revtim", "printim", "buptim", "private", "atnparent", "atntime", "atnicn", "mmathPr", "generator" ->
                     state.destination = Destination.SKIP;
             case "shptxt" -> {
-                warn("RTF: a text box is left out.");
-                state.destination = Destination.SKIP;
+                if (state.shape != null && state.shape.content == null && state.destination == Destination.SHAPE_INSTANCE) {
+                    openTextBox();
+                } else {
+                    warn("RTF: a text box is left out.");
+                    state.destination = Destination.SKIP;
+                }
             }
             default -> {
                 return false;
@@ -1306,6 +1361,32 @@ final class RtfReader {
         return true;
     }
 
+    /** The place and wrapping of a shape ({@code \shpinst}), in twips. */
+    private boolean shapeWord(String word, int value) {
+        ShapeBuilder shape = state.shape;
+        if (state.destination != Destination.SHAPE_INSTANCE || shape == null) {
+            return false;
+        }
+        switch (word) {
+            case "shpleft" -> shape.left = value;
+            case "shptop" -> shape.top = value;
+            case "shpright" -> shape.right = value;
+            case "shpbottom" -> shape.bottom = value;
+            case "shpwr" -> shape.wrap = value;
+            case "shpfblwtxt" -> shape.behind = value != 0;
+            case "shpbxpage" -> shape.horizontal = HorizontalAnchor.PAGE;
+            case "shpbxmargin" -> shape.horizontal = HorizontalAnchor.MARGIN;
+            case "shpbxcolumn" -> shape.horizontal = HorizontalAnchor.COLUMN;
+            case "shpbypage" -> shape.vertical = VerticalAnchor.PAGE;
+            case "shpbymargin" -> shape.vertical = VerticalAnchor.MARGIN;
+            case "shpbypara" -> shape.vertical = VerticalAnchor.PARAGRAPH;
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private boolean picture(String word, int value) {
         PictureBuilder picture = state.picture;
         if (state.destination != Destination.PICTURE || picture == null) {
@@ -1446,7 +1527,7 @@ final class RtfReader {
                 state.picture.addHex(bytes, 0, bytes.length);
             }
             case STYLE_SHEET, INFO_TEXT, PROPERTY_NAME, PROPERTY_VALUE, PART, LEVEL_TEXT, FIELD_INSTRUCTION, BOOKMARK_START, BOOKMARK_END, INDEX_ENTRY, ANNOTATION_ID,
-                    ANNOTATION_AUTHOR, ANNOTATION_REFERENCE, ANNOTATION_DATE, RANGE_START, RANGE_END -> {
+                    ANNOTATION_AUTHOR, ANNOTATION_REFERENCE, ANNOTATION_DATE, RANGE_START, RANGE_END, SHAPE_NAME, SHAPE_VALUE -> {
                 if (state.text != null && state.text.length() < ReaderGuard.maxTextLength()) {
                     state.text.append(text);
                 }
@@ -2162,10 +2243,90 @@ final class RtfReader {
         state.para = ParaFormat.EMPTY;
     }
 
+    /** The text of a text box ({@code \shptxt}): a context of its own, like a note. */
+    private void openTextBox() {
+        flushRun(state.context);
+        row = null;
+        state.context = new Context(ContextKind.TEXT_BOX);
+        state.openedContext = state.context;
+        state.opened = true;
+        state.destination = Destination.BODY;
+        state.para = ParaFormat.EMPTY;
+    }
+
+    /**
+     * A text box becomes a floating {@link DrawingShape} before the paragraph it is anchored in, as in DOCX; a shape without
+     * text (a picture, a line) stays as before.
+     */
+    private void finishShape(ShapeBuilder shape) {
+        if (shape.content == null) {
+            warn("RTF: a floating picture is read in line; shapes and text boxes are left out.");
+            return;
+        }
+        double width = (shape.right - shape.left) / 20.0;
+        double height = (shape.bottom - shape.top) / 20.0;
+        List<Block> blocks = new ArrayList<>();
+        for (Block block : shape.content) {
+            if (block instanceof Paragraph || block instanceof Heading || block instanceof FormField) {
+                blocks.add(block);
+            } else if (block instanceof ListBlock list) {
+                list.items().stream().flatMap(item -> item.blocks().stream())
+                        .filter(inner -> inner instanceof Paragraph || inner instanceof Heading).forEach(blocks::add);
+            } else {
+                warn("RTF: a table or picture block in a text box is left out.");
+            }
+        }
+        if (width <= 0 || height <= 0) {
+            warn("RTF: a text box without a size is left out.");
+            return;
+        }
+        // Colours are 0x00BBGGRR; a shape is filled white and outlined black unless fFilled or fLine say 0 (Word's defaults).
+        Integer filled = shapeNumber(shape, "fFilled");
+        Integer line = shapeNumber(shape, "fLine");
+        Integer fill = shapeNumber(shape, "fillColor");
+        Integer lineColor = shapeNumber(shape, "lineColor");
+        Integer lineWidth = shapeNumber(shape, "lineWidth");
+        ImageWrap wrap = switch (shape.wrap) {
+            case 1 -> ImageWrap.TOP_AND_BOTTOM;
+            case 3 -> shape.behind ? ImageWrap.BEHIND : ImageWrap.IN_FRONT;
+            case 4, 5 -> ImageWrap.THROUGH;
+            default -> ImageWrap.SQUARE;
+        };
+        ParaFormat format = state.para;
+        int level = format.inTable ? Math.clamp(format.depth == 0 ? 1 : format.depth, 1, MAX_TABLE_DEPTH) : 0;
+        align(state.context, level).add(new DrawingShape(ShapeKind.TEXT_BOX, Length.fromPoints(width), Length.fromPoints(height),
+                blocks.isEmpty() ? List.of(new Paragraph(List.<Inline>of())) : blocks, null)
+                .withFill(filled != null && filled == 0 ? null : bgr(fill != null ? fill : 0xFFFFFF))
+                .withOutline(line != null && line == 0 ? null : bgr(lineColor != null ? lineColor : 0))
+                .withOutlineWidth(Length.fromPoints(lineWidth != null && lineWidth > 0 ? lineWidth / 12700.0 : 0.75))
+                .withWrap(wrap)
+                .withOffsetX(Length.fromPoints(shape.left / 20.0))
+                .withOffsetY(Length.fromPoints(shape.top / 20.0))
+                .withHorizontalRelativeTo(shape.horizontal)
+                .withVerticalRelativeTo(shape.vertical));
+    }
+
+    private static Integer shapeNumber(ShapeBuilder shape, String name) {
+        try {
+            String value = shape.properties.get(name);
+            return value == null ? null : Integer.parseInt(value);
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    private static Color bgr(int value) {
+        return Color.fromRgb(value & 0xFF, (value >> 8) & 0xFF, (value >> 16) & 0xFF);
+    }
+
     private void closeContext(State closing, Context context) {
         row = null;
         align(context, 0);
         List<Block> content = context.blocks.toList();
+        if (context.kind == ContextKind.TEXT_BOX) {
+            closing.shape.content = content;
+            return;
+        }
         if (context.kind == ContextKind.NOTE) {
             inline(new Footnote(content.isEmpty() ? List.of(new Paragraph(List.<Inline>of())) : content).withKind(closing.endnote ? NoteKind.ENDNOTE : NoteKind.FOOTNOTE));
             return;

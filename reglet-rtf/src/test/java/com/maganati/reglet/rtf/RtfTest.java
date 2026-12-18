@@ -398,6 +398,26 @@ class RtfTest {
         one(inlines("{\\rtf1{\\field{\\*\\fldinst INCLUDEPICTURE \"x.png\" \\\\* MERGEFORMAT}{\\fldrslt {\\pict\\pngblip " + HEX + "}}}\\par}"), InlineImage.class);
     }
 
+    /** A text box ({@code \\shp} with {@code \\shptxt}, as Word writes it): a floating DrawingShape before its paragraph (.NET f6154d6). */
+    @Test
+    void readsTextBoxes() {
+        ReadResult boxed = read("{\\rtf1\\ansi\\pard Before{\\shp{\\*\\shpinst\\shpleft1440\\shptop720\\shpright4320\\shpbottom2160\\shpbxpage\\shpbypara\\shpwr1"
+                + "{\\sp{\\sn shapeType}{\\sv 202}}{\\sp{\\sn fillColor}{\\sv 255}}{\\sp{\\sn lineWidth}{\\sv 25400}}{\\sp{\\sn fLine}{\\sv 1}}"
+                + "{\\shptxt \\pard In the {\\b box}\\par Second}}{\\shprslt fallback text}} After\\par}");
+        List<Block> blocks = boxed.document().sections().get(0).blocks();
+        DrawingShape box = assertInstanceOf(DrawingShape.class, blocks.get(0), "the box before its paragraph");
+        assertEquals(ShapeKind.TEXT_BOX, box.kind());
+        assertEquals(List.of(144.0, 72.0, 72.0, 36.0), List.of(box.width().points(), box.height().points(), box.offsetX().points(), box.offsetY().points()));
+        assertEquals(List.of(HorizontalAnchor.PAGE, VerticalAnchor.PARAGRAPH, ImageWrap.TOP_AND_BOTTOM), List.of(box.horizontalRelativeTo(), box.verticalRelativeTo(), box.wrap()));
+        assertEquals(List.of(Color.fromRgb(255, 0, 0), Color.fromRgb(0, 0, 0)), List.of(box.fill(), box.outline()));
+        assertEquals(2.0, box.outlineWidth().points());
+        assertEquals(List.of("In the box", "Second"), box.content().stream().map(block -> ((Paragraph) block).inlines().stream()
+                .filter(TextRun.class::isInstance).map(inline -> ((TextRun) inline).text()).collect(Collectors.joining())).toList());
+        Paragraph anchor = assertInstanceOf(Paragraph.class, blocks.get(1));
+        assertEquals("Before After", anchor.inlines().stream().filter(TextRun.class::isInstance).map(inline -> ((TextRun) inline).text()).collect(Collectors.joining()));
+        assertTrue(boxed.warnings().isEmpty(), boxed.warnings().toString());
+    }
+
     @Test
     void refusesWhatIsNotRtf() {
         for (String bad : List.of("hello", "", "{\\rt", "{{", "{\\rtf1" + "{".repeat(5000))) {
