@@ -1185,8 +1185,10 @@ final class OdtContentWriter {
                 writer.writeStartElement("text", "list-level-style-number", OdtNamespaces.TEXT);
                 writer.writeAttributeString("text", "level", OdtNamespaces.TEXT, OdtListStyles.number(level));
                 // ODF has no free label pattern: the text before the first number, the text after the last, and how many
-                // levels' numbers are shown (joined by dots) keep most of one ("Section %1.%2", "(%3)", "%1.%2.%3").
-                OdtListStyles.Label label = OdtListStyles.label(properties.label() != null ? properties.label() : ListNumbers.defaultPattern(level - 1));
+                // levels' numbers are shown (joined by dots) keep most of one ("Section %1.%2", "(%3)", "%1.%2.%3"); the rest
+                // ("%1/%2", "%1)" on level 2) goes into LibreOffice's num-list-format.
+                String pattern = properties.label() != null ? properties.label() : ListNumbers.defaultPattern(level - 1);
+                OdtListStyles.Label label = OdtListStyles.label(pattern);
                 writer.writeAttributeString("style", "num-format", OdtNamespaces.STYLE, label.levels() == 0 ? "" : OdtListStyles.numberedFormat(properties.format()));
                 if (!label.prefix().isEmpty()) {
                     writer.writeAttributeString("style", "num-prefix", OdtNamespaces.STYLE, label.prefix());
@@ -1196,6 +1198,13 @@ final class OdtContentWriter {
                 }
                 if (label.levels() > 1) {
                     writer.writeAttributeString("text", "display-levels", OdtNamespaces.TEXT, OdtListStyles.number(label.levels()));
+                }
+                String listFormat = OdtListStyles.listFormat(pattern, level);
+                if (listFormat != null) {
+                    writer.writeAttributeString("loext", "num-list-format", OdtComments.LIBRE_OFFICE_EXTENSION, listFormat);
+                }
+                if (properties.legalNumbering()) {
+                    writer.writeAttributeString("loext", "is-legal", OdtComments.LIBRE_OFFICE_EXTENSION, "true");
                 }
                 if (properties.start() != 1) {
                     writer.writeAttributeString("text", "start-value", OdtNamespaces.TEXT, OdtListStyles.number(properties.start()));

@@ -247,6 +247,10 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   shapes without text are reported; a style's `w:outlineLvl` 6–9 states body text and does not inherit the base's heading
   level, and a paragraph's own outline level comes before its style's; tests `RtfTest.writesTextBoxes`,
   `CorpusFindingTest.readsBodyOutlineLevelAsBodyText`
+- [x] ODT list labels ODF cannot keep (.NET `1ddba4f`): a numbered level gets LibreOffice's `loext:num-list-format`
+  ("%1%/%2%") only where prefix, display-levels and suffix do not give the pattern back (`OdtListStyles.listFormat`), and
+  `loext:is-legal` for legal numbering; the reader takes the list format as the pattern when it has no other `%`, and reads
+  `loext:is-legal`; test `ListLabelTest.keepsLabels`
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

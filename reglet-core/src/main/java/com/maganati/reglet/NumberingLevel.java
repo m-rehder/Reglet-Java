@@ -96,7 +96,7 @@ public final class NumberingLevel implements Cloneable {
         return copy;
     }
 
-    /** The marker's text. For a numbered level a pattern in which {@code %1} to {@code %9} stand for the current numbers of levels 1 to 9, each in its own level's format: {@code "%1.%2"}, {@code "(%3)"}, {@code "Section %1.%2"}, {@code "ARTICLE %1."}. For a bullet level the bullet character. Null (default) means the level's number with a dot ({@code "%N."}), or the writer's own bullet. DOCX ({@code w:lvlText}) keeps any pattern; ODT keeps the text before and after the numbers and how many levels are shown. */
+    /** The marker's text. For a numbered level a pattern in which {@code %1} to {@code %9} stand for the current numbers of levels 1 to 9, each in its own level's format: {@code "%1.%2"}, {@code "(%3)"}, {@code "Section %1.%2"}, {@code "ARTICLE %1."}. For a bullet level the bullet character. Null (default) means the level's number with a dot ({@code "%N."}), or the writer's own bullet. DOCX ({@code w:lvlText}) keeps any pattern; ODT keeps the text before and after the numbers and how many levels are shown, and any other pattern in LibreOffice's {@code loext:num-list-format}. */
     public String label() {
         return label;
     }
@@ -108,7 +108,7 @@ public final class NumberingLevel implements Cloneable {
         return copy;
     }
 
-    /** The numbers of the levels above this one in {@link #label()} are written as Arabic numerals, whatever their own format; this level's own number keeps its format, as Word shows it (Word's legal numbering, {@code w:isLgl}: "Section 1.01" under "ARTICLE I", the 01 being this level's zero-padded number). False (default) uses each level's format. */
+    /** The numbers of the levels above this one in {@link #label()} are written as Arabic numerals, whatever their own format; this level's own number keeps its format, as Word shows it (Word's legal numbering, {@code w:isLgl}: "Section 1.01" under "ARTICLE I", the 01 being this level's zero-padded number). False (default) uses each level's format. ODT keeps it in LibreOffice's {@code loext:is-legal}. */
     public boolean legalNumbering() {
         return legalNumbering;
     }

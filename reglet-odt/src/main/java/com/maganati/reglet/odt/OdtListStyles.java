@@ -51,6 +51,20 @@ final class OdtListStyles {
         return count == 0 ? new Label("", pattern, 0) : new Label(pattern.substring(0, first), pattern.substring(last + 2), count);
     }
 
+    /**
+     * A label pattern as LibreOffice's loext:num-list-format ("%1%/%2%"), or null when num-prefix, display-levels and
+     * num-suffix keep it (the numbers of the last levels up to this one, joined by dots).
+     */
+    static String listFormat(String pattern, int level) {
+        Label label = label(pattern);
+        StringBuilder kept = new StringBuilder(label.levels() == 0 ? "" : label.prefix());
+        for (int at = level - label.levels() + 1; at <= level; at++) {
+            kept.append(at == level - label.levels() + 1 ? "%" : ".%").append(number(at));
+        }
+        kept.append(label.suffix());
+        return kept.toString().equals(pattern) ? null : pattern.replaceAll("%([1-9])", "%$1%");
+    }
+
     /** The bullet character of a level (three characters in rotation, as in DOCX). */
     static String bulletChar(int level) {
         return switch ((level - 1) % 3) {

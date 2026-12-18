@@ -52,6 +52,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
     private static final XNamespace TABLE = XNamespace.get(OdtNamespaces.TABLE);
     private static final XNamespace STYLE = XNamespace.get(OdtNamespaces.STYLE);
     private static final XNamespace FO = XNamespace.get(OdtNamespaces.FO);
+    private static final XNamespace LOEXT = XNamespace.get(OdtComments.LIBRE_OFFICE_EXTENSION);
     private static final XNamespace REGLET_NS = XNamespace.get(OdtNamespaces.REGLET);
     private static final XNamespace DC = XNamespace.get(OdtNamespaces.DUBLIN_CORE);
     private static final XNamespace META = XNamespace.get(OdtNamespaces.META);
@@ -992,6 +993,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                     .withFormat(numberFormatOf(attr(level, STYLE, "num-format")))
                     .withStart(start)
                     .withSuffix(suffix)
+                    .withLegalNumbering(!bullet && "true".equals(attr(level, LOEXT, "is-legal")))
                     .withNumberColor(color != null ? Color.tryParseHex(color).orElse(null) : null)
                     .withNumberBold(isBold(attr(properties, FO, "font-weight"))));
         }
@@ -1026,6 +1028,11 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         String format = attr(level, STYLE, "num-format");
         if (!(prefix + suffix).isEmpty() && (format == null || format.isEmpty())) {
             return prefix + suffix; // an empty format shows no number, only the text around it
+        }
+        // LibreOffice keeps the whole pattern ("%1%/%2%"); one with levels past 9 or a literal % falls back to the attributes.
+        String listFormat = attr(level, LOEXT, "num-list-format");
+        if (listFormat != null && !listFormat.replaceAll("%[1-9]%", "").contains("%")) {
+            return listFormat.replaceAll("%([1-9])%", "%$1");
         }
         StringBuilder numbers = new StringBuilder();
         for (int at = number - shown + 1; at <= number; at++) {

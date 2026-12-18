@@ -71,12 +71,12 @@ class ListLabelTest {
             assertEquals(ListNumberFormat.UPPER_ROMAN, levels.get(0).format(), format.name());
             assertEquals("Section %1.%2", levels.get(1).label(), format.name());
             assertEquals(ListNumberFormat.DECIMAL_ZERO, levels.get(1).format(), format.name());
-            // ODF has no legal numbering: the pattern stays, the article's number keeps its own format.
-            assertEquals(format != DocumentFormat.ODT, levels.get(1).legalNumbering(), format.name());
+            // ODF has no legal numbering; LibreOffice's loext:is-legal keeps it (.NET 1ddba4f).
+            assertTrue(levels.get(1).legalNumbering(), format.name());
             assertEquals("(%3)", levels.get(2).label(), format.name());
             assertEquals(ListNumberFormat.LOWER_LETTER, levels.get(2).format(), format.name());
             assertTrue(read.numbering().stream().anyMatch(definition -> "\u27A2".equals(definition.levels().get(0).label())), format + ": the bullet");
-            Imports.inOrder(Imports.plain(read), format == DocumentFormat.ODT ? List.of("ARTICLE I.", "Section I.01", "(a)", "ARTICLE II.", "Section II.01", "\u27A2") : EXPECTED);
+            Imports.inOrder(Imports.plain(read), EXPECTED);
         }
         String numbering = Imports.part(sample(), "word/numbering.xml");
         for (String part : List.of("w:val=\"ARTICLE %1.\"", "w:val=\"Section %1.%2\"", "<w:isLgl />", "w:val=\"decimalZero\"")) {
@@ -86,6 +86,22 @@ class ListLabelTest {
         for (String part : List.of("style:num-prefix=\"Section \"", "text:display-levels=\"2\"", "style:num-prefix=\"(\"", "style:num-suffix=\")\"", "text:bullet-char=\"\u27A2\"", "style:num-format=\"01, 02, 03, ...\"")) {
             assertTrue(content.contains(part), part);
         }
+        // A pattern that prefix, display levels and suffix keep gets no loext:num-list-format ("Section %1.%2"); legal numbering
+        // goes into loext:is-legal.
+        Matcher sectionLevel = Pattern.compile("<text:list-level-style-number text:level=\"2\"[^>]*>").matcher(content);
+        assertTrue(sectionLevel.find());
+        assertTrue(sectionLevel.group().contains("loext:is-legal=\"true\"") && !sectionLevel.group().contains("num-list-format"), sectionLevel.group());
+        // Other separators between the numbers, and a level that shows only its parent's number, need LibreOffice's
+        // loext:num-list-format ("%1%/%2%"); they came back as "1.1" and "%2)".
+        PortableDocument slashes = Imports.document(new ListBlock("Slash", List.of(item("One", new ListBlock("Slash", List.of(item("Two")))))))
+                .withNumbering(List.of(new NumberingDefinition("Slash", List.of(new NumberingLevel().withLabel("%1/"), new NumberingLevel().withLabel("%1/%2"), new NumberingLevel().withLabel("%2)")))));
+        byte[] slashPackage = Packages.write(slashes, DocumentFormat.ODT);
+        assertTrue(Packages.readText(slashPackage, "content.xml").contains("loext:num-list-format=\"%1%/%2%\""), "the list format of %1/%2");
+        PortableDocument slashRead = Packages.read(slashPackage, DocumentFormat.ODT);
+        List<NumberingLevel> slashBack = slashRead.numbering().stream().filter(definition -> "Slash".equals(definition.name())).findFirst().orElseThrow().levels();
+        assertTrue(slashBack.get(0).label() == null || "%1/".equals(slashBack.get(0).label()), String.valueOf(slashBack.get(0).label()));
+        assertEquals(List.of("%1/%2", "%2)"), List.of(slashBack.get(1).label(), slashBack.get(2).label()));
+        Imports.inOrder(Imports.plain(slashRead), List.of("1/", "One", "1/1", "Two"));
         // A bullet outside the Basic Multilingual Plane is two UTF-16 units; both are written, not half of it.
         PortableDocument wide = Imports.document(new ListBlock("Wide", List.of(item("Diamond")))).withNumbering(List.of(new NumberingDefinition("Wide", List.of(bullet("\uD83D\uDD39")))));
         assertTrue(Packages.readText(Packages.write(wide, DocumentFormat.ODT), "content.xml").contains("text:bullet-char=\"\uD83D\uDD39\""));
