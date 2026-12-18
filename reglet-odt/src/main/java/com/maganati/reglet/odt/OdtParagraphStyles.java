@@ -13,6 +13,7 @@ import com.maganati.reglet.ParagraphStyle;
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.TableBlock;
+import com.maganati.reglet.TableOfContents;
 import com.maganati.reglet.TableCell;
 import com.maganati.reglet.TableRow;
 import com.maganati.reglet.internal.HeadingScan;
@@ -221,6 +222,8 @@ final class OdtParagraphStyles {
                 try (ParagraphSpacing.Scope scope = spacing.enterCompact()) {
                     enumerate(OdtDiagrams.content(diagram), spacing, breaks, styles, sourceStyles, keys);
                 }
+            } else if (block instanceof TableOfContents toc && toc.entries() != null) {
+                enumerate(List.copyOf(toc.entries()), spacing, breaks, styles, sourceStyles, keys);
             } else if (block instanceof TableBlock table) {
                 for (TableRow row : table.rows()) {
                     for (TableCell cell : row.cells()) {

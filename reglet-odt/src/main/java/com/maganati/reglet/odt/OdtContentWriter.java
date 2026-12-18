@@ -771,7 +771,8 @@ final class OdtContentWriter {
         } else if (block instanceof TableBlock table) {
             writeTableBlock(writer, table, textStyles, paragraphStyles, images, availableWidth, xmlBehavior, state, numbering, fields);
         } else if (block instanceof TableOfContents toc) {
-            writeTableOfContents(writer, toc, paragraphStyles, xmlBehavior);
+            writeTableOfContents(writer, toc, paragraphStyles, xmlBehavior,
+                    entry -> writeBlock(writer, entry, textStyles, paragraphStyles, images, availableWidth, xmlBehavior, state, numbering, fields));
         } else if (block instanceof TableOfFigures figures) {
             writeTableOfFigures(writer, figures, paragraphStyles, xmlBehavior);
         } else if (block instanceof AlphabeticalIndex index) {
@@ -1305,7 +1306,8 @@ final class OdtContentWriter {
         }
     }
 
-    private static void writeTableOfContents(XmlWriter writer, TableOfContents toc, OdtParagraphStyles paragraphStyles, InvalidXmlCharacterBehavior xmlBehavior) {
+    private static void writeTableOfContents(XmlWriter writer, TableOfContents toc, OdtParagraphStyles paragraphStyles, InvalidXmlCharacterBehavior xmlBehavior,
+            java.util.function.Consumer<Block> writeEntry) {
         writer.writeStartElement("text", "table-of-content", OdtNamespaces.TEXT);
         writer.writeAttributeString("text", "name", OdtNamespaces.TEXT, "TOC");
         writer.writeStartElement("text", "table-of-content-source", OdtNamespaces.TEXT);
@@ -1315,11 +1317,18 @@ final class OdtContentWriter {
         if (toc.title() != null && !toc.title().isEmpty()) {
             writeTocParagraph(writer, "TOCHeading", toc.title(), xmlBehavior);
         }
-        for (HeadingScan.Entry heading : paragraphStyles.headings) {
-            if (heading.level() > toc.maxLevel()) {
-                continue;
+        if (toc.entries() != null && !toc.entries().isEmpty()) {
+            // The entries the source showed, with their numbers, page numbers and links, as DOCX and RTF write them.
+            for (Paragraph entry : toc.entries()) {
+                writeEntry.accept(entry);
             }
-            writeTocParagraph(writer, "TOC" + Math.min(heading.level(), 6), heading.text(), xmlBehavior);
+        } else {
+            for (HeadingScan.Entry heading : paragraphStyles.headings) {
+                if (heading.level() > toc.maxLevel()) {
+                    continue;
+                }
+                writeTocParagraph(writer, "TOC" + Math.min(heading.level(), 6), heading.text(), xmlBehavior);
+            }
         }
         writer.writeEndElement();
         writer.writeEndElement();

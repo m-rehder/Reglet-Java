@@ -161,6 +161,36 @@ class CorpusFindingTest {
     }
 
     @Test
+    void writesOdtContentsEntries() throws IOException {
+        // The ODT writer built the entries from the Heading blocks and dropped the stored ones: contents over headings in styles
+        // of their own came back empty, and numbers and page numbers of the entries were lost (.NET 3e7887a).
+        PortableDocument document = new PortableDocument(new DocumentMetadata(), new Section(List.of(
+                new TableOfContents().withTitle("Contents").withEntries(List.of(new Paragraph(new TextRun("1\tChapter in its own style\t5")), new Paragraph(new TextRun("2\tSecond\t9")))),
+                new Paragraph(new TextRun("Chapter in its own style")))));
+        PortableDocument back = read(Packages.write(document, DocumentFormat.ODT), DocumentFormat.ODT).document();
+        TableOfContents toc = back.sections().get(0).blocks().stream().filter(TableOfContents.class::isInstance).map(TableOfContents.class::cast).findFirst().orElseThrow();
+        assertEquals(List.of("1\tChapter in its own style\t5", "2\tSecond\t9"), toc.entries().stream()
+                .map(entry -> entry.inlines().stream().filter(TextRun.class::isInstance).map(inline -> ((TextRun) inline).text()).collect(java.util.stream.Collectors.joining())).toList());
+    }
+
+    @Test
+    void keepsShownDocumentDates() throws IOException {
+        // A creation or save date, and a locked date, were read as today's date: the date they show was dropped (.NET 75c87c9).
+        String body = "<w:p>" + dateField("CREATEDATE \\@ \"dd.MM.yy\"", "01.02.20", false) + dateField("DATE \\@ \"dd.MM.yy\"", "05.01.19", true)
+                + dateField("DATE \\@ \"dd.MM.yy\"", "07.03.21", false) + "</w:p>";
+        List<Inline> inlines = ((Paragraph) docx(body).sections().get(0).blocks().get(0)).inlines();
+        assertEquals(3, inlines.size(), inlines.toString());
+        assertEquals("01.02.20", assertInstanceOf(Field.class, inlines.get(0)).result());
+        assertEquals("05.01.19", assertInstanceOf(Field.class, inlines.get(1)).result());
+        assertInstanceOf(DateField.class, inlines.get(2), "DATE stays today's");
+    }
+
+    private static String dateField(String code, String shown, boolean locked) {
+        return "<w:r><w:fldChar w:fldCharType='begin'" + (locked ? " w:fldLock='1'" : "") + "/></w:r><w:r><w:instrText>" + code + "</w:instrText></w:r>"
+                + "<w:r><w:fldChar w:fldCharType='separate'/></w:r><w:r><w:t>" + shown + "</w:t></w:r><w:r><w:fldChar w:fldCharType='end'/></w:r>";
+    }
+
+    @Test
     void readsBodyOutlineLevelAsBodyText() throws IOException {
         // Word's "TOC Heading" is based on "heading 1" but states outline level 9 (body text): read as a heading, an ODT table
         // of contents listed the title of the contents itself (.NET cc12610).

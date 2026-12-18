@@ -483,6 +483,12 @@ final class RtfBuilder {
                     }
                 }
             }
+            case com.maganati.reglet.FormField field when (field.kind() == com.maganati.reglet.FormFieldKind.TEXT
+                    || field.kind() == com.maganati.reglet.FormFieldKind.DROP_DOWN) && field.value() != null && !field.value().isEmpty() -> {
+                // RTF form fields are not written: the value a text or choice field shows stays as text, as in plain text.
+                notice("a text or choice form field is written as the text of its value.");
+                paragraph(ParagraphStyle.DEFAULT, List.of(new TextRun(field.value())), spacing.isCompact(PROBE), null);
+            }
             case PageBreak pageBreak -> {
                 flushBreak();
                 pendingBreak = "\\page";

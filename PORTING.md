@@ -251,6 +251,12 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   ("%1%/%2%") only where prefix, display-levels and suffix do not give the pattern back (`OdtListStyles.listFormat`), and
   `loext:is-legal` for legal numbering; the reader takes the list format as the pattern when it has no other `%`, and reads
   `loext:is-legal`; test `ListLabelTest.keepsLabels`
+- [x] Stored contents entries in ODT, shown document dates in DOCX, form field values in RTF (.NET `3e7887a`, `75c87c9`): the
+  ODT writer writes the stored entries of a `TableOfContents` instead of rebuilding them from headings (the style scans include
+  them); a locked DATE field, CREATEDATE and SAVEDATE keep their cached result as a general `Field`, a plain DATE stays a
+  `DateField`; the RTF writer writes the value of a text or choice form field as a paragraph; tests
+  `CorpusFindingTest.writesOdtContentsEntries`, `keepsShownDocumentDates`, `RtfTest.writesTextBoxes`; the .NET references
+  `read-lo-sample`, `read-sample`, `read-sample2` (`.odt.net.txt`) and `enc-net.odt` regenerated with .NET `75c87c9`
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

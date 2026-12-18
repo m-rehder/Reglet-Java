@@ -455,6 +455,13 @@ class RtfTest {
         assertEquals(List.of("Left", "Right"), boxes.stream().map(box -> box.content().stream().map(block -> ((Paragraph) block).inlines().stream()
                 .filter(TextRun.class::isInstance).map(inline -> ((TextRun) inline).text()).collect(Collectors.joining())).collect(Collectors.joining())).toList());
         assertEquals(List.of(120.0, 10.0), List.of(boxes.get(1).offsetX().points(), boxes.get(1).offsetY().points()), "the text boxes of a positioned area, at their place");
+
+        // RTF form fields are not written; the value of a text field stays as text (it was dropped; .NET 75c87c9).
+        ByteArrayOutputStream fields = new ByteArrayOutputStream();
+        new RtfDocumentWriter().write(document(new FormField(FormFieldKind.TEXT, "name").withValue("Filled in"), new FormField(FormFieldKind.CHECK_BOX, "agree")), fields);
+        List<String> fieldText = read(fields.toByteArray()).document().sections().get(0).blocks().stream().filter(Paragraph.class::isInstance)
+                .map(block -> ((Paragraph) block).inlines().stream().filter(TextRun.class::isInstance).map(inline -> ((TextRun) inline).text()).collect(Collectors.joining())).toList();
+        assertTrue(fieldText.contains("Filled in"), "the value of a text form field: " + fieldText);
     }
 
     @Test

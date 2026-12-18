@@ -1764,7 +1764,8 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                 XName name = child.name();
                 if (name.equals(w("fldChar"))) {
                     flush(text, rPr);
-                    handleFieldChar(child.attributeValue(w("fldCharType")));
+                    String lock = child.attributeValue(w("fldLock"));
+                    handleFieldChar(child.attributeValue(w("fldCharType")), "1".equals(lock) || "true".equals(lock) || "on".equals(lock));
                     continue;
                 }
 
@@ -1885,9 +1886,11 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             }
         }
 
-        private void handleFieldChar(String type) {
+        private void handleFieldChar(String type, boolean locked) {
             if ("begin".equals(type)) {
-                fields.push(new FieldState());
+                FieldState state = new FieldState();
+                state.locked = locked;
+                fields.push(state);
             } else if ("separate".equals(type) && !fields.isEmpty()) {
                 FieldState field = fields.peek();
                 finishInstruction(field);
@@ -1903,9 +1906,16 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                         && field.locationSegment < segments.size() && field.locationIndex < segments.get(field.locationSegment).size()) {
                     List<Inline> segment = segments.get(field.locationSegment);
                     String result = field.inResult ? field.result.toString() : null;
-                    segment.set(field.locationIndex, segment.get(field.locationIndex) instanceof PageRefField pageRef
-                            ? pageRef.withResult(result == null || result.isEmpty() ? null : result)
-                            : new Field(NetText.trim(field.instruction.toString()), result));
+                    Inline current = segment.get(field.locationIndex);
+                    if (current instanceof PageRefField pageRef) {
+                        segment.set(field.locationIndex, pageRef.withResult(result == null || result.isEmpty() ? null : result));
+                    } else if (current instanceof DateField
+                            && (result == null || result.isEmpty() || !(field.locked || keepsDate(field.instruction.toString())))) {
+                        // DATE is today's date when Word opens the document; a locked one, and the creation and save dates,
+                        // keep the date they show (a date field has no stored value of its own).
+                    } else {
+                        segment.set(field.locationIndex, new Field(NetText.trim(field.instruction.toString()), result));
+                    }
                 }
             }
         }
@@ -1920,7 +1930,8 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             if (inline != null) {
                 field.mapped = true;
                 // (a page reference keeps its cached page number as well)
-                field.general = inline instanceof Field || inline instanceof PageRefField;
+                // (a page reference keeps its cached page number as well, a date field the date it shows)
+                field.general = inline instanceof Field || inline instanceof PageRefField || inline instanceof DateField;
                 // When called, the field itself is not yet in the result part; inMappedFieldResult only affects enclosing fields.
                 if (!inMappedFieldResult()) {
                     field.locationSegment = segments.size() - 1;
@@ -2056,6 +2067,12 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             return programId != null
                     ? "DOCX: the embedded object '" + programId + "' is not mapped when reading."
                     : "DOCX: the embedded object 'w:" + element.name().localName() + "' is not mapped when reading.";
+        }
+
+        /** A creation or save date shows a date of the document, not today's. */
+        private static boolean keepsDate(String instruction) {
+            String trimmed = instruction.stripLeading();
+            return trimmed.regionMatches(true, 0, "CREATEDATE", 0, 10) || trimmed.regionMatches(true, 0, "SAVEDATE", 0, 8);
         }
 
         private static Inline fieldFor(String instruction) {
@@ -3251,6 +3268,8 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             boolean inResult;
             /** Whether the field is a general field whose cached result is collected. */
             boolean general;
+            /** Whether the field is locked (w:fldLock): Word does not update it. */
+            boolean locked;
             /** The collected cached result of a general field. */
             final StringBuilder result = new StringBuilder();
             /** Where the field inline sits (segment, index), so the end can set its result; -1 when nowhere. */

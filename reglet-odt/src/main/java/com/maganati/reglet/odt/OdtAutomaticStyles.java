@@ -16,6 +16,7 @@ import com.maganati.reglet.ParagraphStyle;
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.TableBlock;
+import com.maganati.reglet.TableOfContents;
 import com.maganati.reglet.TableCell;
 import com.maganati.reglet.TableRow;
 import com.maganati.reglet.TextRun;
@@ -203,6 +204,8 @@ final class OdtAutomaticStyles {
                 }
             } else if (block instanceof ShapeGroup diagram) {
                 collectRuns(OdtDiagrams.content(diagram), result);
+            } else if (block instanceof TableOfContents toc && toc.entries() != null) {
+                collectRuns(List.copyOf(toc.entries()), result);
             } else if (block instanceof TableBlock table) {
                 for (TableRow row : table.rows()) {
                     for (TableCell cell : row.cells()) {
