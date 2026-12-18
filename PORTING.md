@@ -208,6 +208,11 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   `CssGridProperties` (the cascade) and `CssGridLayout`. Against .NET: 726 grid pages, 3,000 nested grids, 3,000 random and partly
   invalid ones (the first and last group also with embedded fonts), the 936 documents of its checks (`css.zip` renewed) and 1,500
   changed copies of the earlier ones: the same PDF and the same warnings
+- [x] Invalid CSS values leave the valid one before them (.NET `c25c138`): `HtmlStyles.allDeclarations`, every declaration of the
+  rules and the `style` attribute reaches `CssCascade` (`author`, checks of border, background, font, text-decoration,
+  vertical-align, float, flex-flow, display, `currentcolor`), links take their defaults in `contextual`. Against .NET: 4,000 random
+  documents with rules and `style`, often invalid and repeated, 1,696 valid/invalid pairs and the 1,017 documents of its checks
+  (`css.zip` renewed): the same PDF and the same warnings
 - [x] Guide, feature matrix, README and `llms.txt` for the new formats and options (the matrix sections from .NET, identifiers converted)
 
 In Java: `ImageConversion.ForReading`/`Decode` → `internal.ImageReading`, `ReaderGuard.Warn` → `internal.WarningList.addOnce` (the

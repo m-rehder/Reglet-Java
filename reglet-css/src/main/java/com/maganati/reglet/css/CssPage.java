@@ -42,7 +42,7 @@ final class CssPage {
     static CssPageSetup read(HtmlNode root, PageSize size, PageMargins margins, Consumer<String> warn) {
         var rules = new ArrayList<CssPageRule>();
         for (var rule : rules(root, warn)) {
-            var declarations = HtmlStyles.declarations(rule.body);
+            var declarations = HtmlStyles.allDeclarations(rule.body);
 
             // Margin boxes inherit from the page context; its other properties (border, padding, width) belong to the page box.
             var context = new ArrayList<String>();
@@ -53,11 +53,11 @@ final class CssPage {
                 }
             }
 
-            if (declarations.keySet().stream().anyMatch(property -> property.startsWith("background"))) {
+            if (declarations.stream().anyMatch(declaration -> declaration.getKey().startsWith("background"))) {
                 warn.accept("HTML to PDF: the background of @page is not drawn.");
             }
 
-            var pageBox = declarations.entrySet().stream().filter(declaration -> declaration.getKey().equals("size") || declaration.getKey().startsWith("margin")).toList();
+            var pageBox = declarations.stream().filter(declaration -> declaration.getKey().equals("size") || declaration.getKey().startsWith("margin")).toList();
             for (var selector : rule.selectors) {
                 rules.add(new CssPageRule(selector.name(), selector.first(), selector.side(), selector.blank(), String.join(";", context), rule.boxes, pageBox));
             }

@@ -7,6 +7,7 @@ import com.maganati.reglet.internal.NetChar;
 import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.NetText;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -92,10 +93,10 @@ final class CssCascade {
     static CssStyle compute(HtmlNode element, CssStyle parent, double rootFontSize, Consumer<String> warn) {
         var name = element.name;
         var declarations = new ArrayList<Declaration>();
-        HtmlStyles.declarations(DEFAULTS.get(name)).forEach((key, value) -> declarations.add(new Declaration(key, value)));
+        HtmlStyles.allDeclarations(DEFAULTS.get(name)).forEach(pair -> declarations.add(new Declaration(pair.getKey(), pair.getValue())));
         contextual(element, declarations);
         presentational(element, declarations);
-        HtmlStyles.declarations(element.attribute("style")).forEach((key, value) -> declarations.add(new Declaration(key, value)));
+        author(HtmlStyles.allDeclarations(element.attribute("style")), declarations);
         if (element.attribute("hidden") != null) {
             declarations.add(new Declaration("display", "none"));
         }
@@ -109,9 +110,17 @@ final class CssCascade {
             }
         }
 
-        for (var declaration : declarations) {
+        // Only the last declaration of a property reports what it leaves out, not those it replaces.
+        var last = new HashMap<String, Integer>();
+        for (var i = 0; i < declarations.size(); i++) {
+            last.put(declarations.get(i).property, i);
+        }
+
+        Consumer<String> quiet = message -> {};
+        for (var i = 0; i < declarations.size(); i++) {
+            var declaration = declarations.get(i);
             if (!declaration.property.equals("font-size")) {
-                apply(style, parent, declaration.property, declaration.value, rootFontSize, warn, false);
+                apply(style, parent, declaration.property, declaration.value, rootFontSize, last.get(declaration.property) == i ? warn : quiet, false);
             }
         }
 
@@ -126,17 +135,27 @@ final class CssCascade {
             style.baselineShift += parent.baselineShift;
         }
 
-        if (name.equals("a") && element.attribute("href") != null) {
-            if (declarations.stream().noneMatch(declaration -> declaration.property.equals("color"))) {
-                style.color = new Color(0, 0, 0xEE);
-            }
+        return style;
+    }
 
-            if (declarations.stream().noneMatch(declaration -> declaration.property.equals("text-decoration") || declaration.property.equals("text-decoration-line"))) {
-                style.decorations |= CssStyle.UNDERLINE;
+    /**
+     * Adds the author's declarations, also several of one property: an invalid value leaves the one before it. A keyword like
+     * {@code initial} is always valid, so the author's values before it go.
+     */
+    private static void author(List<Map.Entry<String, String>> author, List<Declaration> declarations) {
+        var start = new HashMap<String, Integer>();
+        for (var i = 0; i < author.size(); i++) {
+            switch (CssValues.lower(author.get(i).getValue())) {
+                case "inherit", "initial", "unset", "revert", "revert-layer" -> start.put(author.get(i).getKey(), i);
+                default -> {}
             }
         }
 
-        return style;
+        for (var i = 0; i < author.size(); i++) {
+            if (i >= start.getOrDefault(author.get(i).getKey(), 0)) {
+                declarations.add(new Declaration(author.get(i).getKey(), author.get(i).getValue()));
+            }
+        }
     }
 
     /** The style of the root above {@code html}: the initial values, a 16 px serif font. */
@@ -153,11 +172,16 @@ final class CssCascade {
         };
     }
 
-    /** The rules of the default style sheet that depend on the ancestors: cells and nested lists. */
+    /** The rules of the default style sheet that depend on the attributes or the ancestors: links, table cells, nested lists. */
     private static void contextual(HtmlNode element, List<Declaration> declarations) {
         if (element.name.equals("td") || element.name.equals("th")) {
             cellAttributes(element, declarations);
             return;
+        }
+
+        if (element.name.equals("a") && element.attribute("href") != null) {
+            declarations.add(new Declaration("color", "#0000ee"));
+            declarations.add(new Declaration("text-decoration", "underline"));
         }
 
         if (!isList(element.name)) {
@@ -364,6 +388,8 @@ final class CssCascade {
                 var paint = CssValues.color(text);
                 if (paint != null && paint.color() != null) {
                     style.color = paint.color();
+                } else if (paint == null && keyword.equals("currentcolor")) {
+                    style.color = parent.color;
                 }
             }
             case "font-family" -> style.fontFamily = text;
@@ -440,10 +466,11 @@ final class CssCascade {
                 style.padding[side(property)] = size(lengths.apply(keyword), style.padding[side(property)], false);
             case "border" -> {
                 for (var side = 0; side < 4; side++) {
-                    style.border[side] = border(keyword, style.fontSize, rootFontSize);
+                    style.border[side] = border(keyword, style.border[side], style.fontSize, rootFontSize);
                 }
             }
-            case "border-top", "border-right", "border-bottom", "border-left" -> style.border[side(property)] = border(keyword, style.fontSize, rootFontSize);
+            case "border-top", "border-right", "border-bottom", "border-left" ->
+                style.border[side(property)] = border(keyword, style.border[side(property)], style.fontSize, rootFontSize);
             case "border-width", "border-style", "border-color" -> borderPart(style, property.substring(7), CssValues.words(text), rootFontSize, 0, 1, 2, 3);
             case "border-top-width", "border-right-width", "border-bottom-width", "border-left-width",
                 "border-top-style", "border-right-style", "border-bottom-style", "border-left-style",
@@ -476,8 +503,14 @@ final class CssCascade {
             case "max-height" -> style.maxHeight = keyword.equals("none") ? CssLength.NONE : size(lengths.apply(keyword), style.maxHeight, false);
             case "box-sizing" -> style.borderBox = flag(keyword, "border-box", "content-box", style.borderBox);
             case "vertical-align" -> {
-                verticalAlign(style, parent, keyword, rootFontSize);
-                style.verticalAlign = keyword;
+                var length = lengths.apply(keyword);
+                if (switch (keyword) {
+                    case "baseline", "sub", "super", "top", "text-top", "middle", "bottom", "text-bottom" -> true;
+                    default -> length != null && !length.isAuto() && !length.isNone();
+                }) {
+                    verticalAlign(style, parent, keyword, rootFontSize);
+                    style.verticalAlign = keyword;
+                }
             }
             case "border-collapse" -> style.borderCollapse = flag(keyword, "collapse", "separate", style.borderCollapse);
             case "border-spacing" -> {
@@ -493,7 +526,12 @@ final class CssCascade {
             case "page-break-before", "break-before" -> style.breakBefore = breaks(keyword, style.breakBefore);
             case "page-break-after", "break-after" -> style.breakAfter = breaks(keyword, style.breakAfter);
             case "page-break-inside", "break-inside" -> style.avoidBreakInside = keyword.equals("avoid-page") || flag(keyword, "avoid", "auto", style.avoidBreakInside);
-            case "float" -> style.floating = keyword;
+            case "float" -> style.floating = switch (keyword) {
+                case "none", "left", "right" -> keyword;
+                case "inline-start" -> "left";
+                case "inline-end" -> "right";
+                default -> style.floating;
+            };
             case "clear" -> {
                 switch (keyword) {
                     case "none", "left", "right", "both" -> style.clear = keyword;
@@ -508,7 +546,15 @@ final class CssCascade {
                 }
             }
             case "flex-direction", "flex-wrap", "flex-flow" -> {
-                for (var word : CssValues.words(keyword)) {
+                var flow = CssValues.words(keyword);
+                if (!flow.stream().allMatch(word -> switch (word) {
+                    case "row", "row-reverse", "column", "column-reverse", "nowrap", "wrap", "wrap-reverse" -> true;
+                    default -> false;
+                })) {
+                    return;
+                }
+
+                for (var word : flow) {
                     switch (word) {
                         case "row", "row-reverse", "column", "column-reverse" -> style.flexDirection = property.equals("flex-wrap") ? style.flexDirection : word;
                         case "nowrap", "wrap", "wrap-reverse" -> style.flexWrap = property.equals("flex-direction") ? style.flexWrap : word;
@@ -732,11 +778,7 @@ final class CssCascade {
     }
 
     private static void display(CssStyle style, String keyword, Consumer<String> warn) {
-        style.flowRoot = keyword.equals("flow-root");
-        style.inlineTable = keyword.equals("inline-table");
-        style.flexContainer = keyword.equals("flex") || keyword.equals("inline-flex");
-        style.gridContainer = keyword.equals("grid") || keyword.equals("inline-grid");
-        style.display = switch (keyword) {
+        var display = switch (keyword) {
             case "none" -> CssDisplay.NONE;
             case "block", "flow-root", "flex", "grid" -> CssDisplay.BLOCK;
             case "inline", "contents" -> CssDisplay.INLINE;
@@ -751,15 +793,30 @@ final class CssCascade {
             case "table-column" -> CssDisplay.TABLE_COLUMN;
             case "table-column-group" -> CssDisplay.TABLE_COLUMN_GROUP;
             case "inline-block", "inline-flex", "inline-grid" -> CssDisplay.INLINE_BLOCK;
-            default -> {
-                warn.accept("HTML to PDF: display '" + keyword + "' is not known; the box keeps its display.");
-                yield style.display;
-            }
+            default -> null;
         };
+        if (display == null) {
+            warn.accept("HTML to PDF: display '" + keyword + "' is not known; the box keeps its display.");
+            return;
+        }
+
+        style.display = display;
+        style.flowRoot = keyword.equals("flow-root");
+        style.inlineTable = keyword.equals("inline-table");
+        style.flexContainer = keyword.equals("flex") || keyword.equals("inline-flex");
+        style.gridContainer = keyword.equals("grid") || keyword.equals("inline-grid");
     }
 
     private static void fontSize(CssStyle style, CssStyle parent, String keyword, double rootFontSize) {
-        var size = switch (keyword) {
+        var size = fontSize(parent, keyword, rootFontSize);
+        if (!Double.isNaN(size)) {
+            style.fontSize = Math.clamp(size, 0.1, 10_000);
+        }
+    }
+
+    /** A font size in points, NaN for a value that is none. */
+    private static double fontSize(CssStyle parent, String keyword, double rootFontSize) {
+        return switch (keyword) {
             case "xx-small" -> 9 * CssValues.PIXEL;
             case "x-small" -> 10 * CssValues.PIXEL;
             case "small" -> 13 * CssValues.PIXEL;
@@ -776,9 +833,6 @@ final class CssCascade {
                     : length.isPoints() ? length.value() : length.value() * parent.fontSize / 100;
             }
         };
-        if (!Double.isNaN(size)) {
-            style.fontSize = Math.clamp(size, 0.1, 10_000);
-        }
     }
 
     private static void fontWeight(CssStyle style, CssStyle parent, String keyword) {
@@ -818,6 +872,16 @@ final class CssCascade {
         }
 
         var parts = words.get(at).split("/", 2);
+        if (Double.isNaN(fontSize(parent, CssValues.lower(parts[0]), rootFontSize)) || !words.subList(0, at).stream().allMatch(before -> {
+            var word = CssValues.lower(before);
+            return CssValues.number(word) != null || word.endsWith("condensed") || word.endsWith("expanded") || switch (word) {
+                case "normal", "italic", "oblique", "small-caps", "bold", "bolder", "lighter" -> true;
+                default -> false;
+            };
+        })) {
+            return;
+        }
+
         if (sizeOnly) {
             fontSize(style, parent, CssValues.lower(parts[0]), rootFontSize);
             return;
@@ -858,16 +922,26 @@ final class CssCascade {
     }
 
     private static void decoration(CssStyle style, CssStyle parent, String keyword) {
-        // Decorations propagate to the descendants; none on a child does not take away its parent's.
-        style.decorations = parent.decorations;
+        var own = 0;
         for (var word : CssValues.words(keyword)) {
-            style.decorations |= switch (word) {
+            own |= switch (word) {
                 case "underline" -> CssStyle.UNDERLINE;
                 case "overline" -> CssStyle.OVERLINE;
                 case "line-through" -> CssStyle.LINE_THROUGH;
                 default -> 0;
             };
+            switch (word) {
+                case "underline", "overline", "line-through", "none", "blink", "solid", "double", "dotted", "dashed", "wavy", "auto", "from-font" -> {}
+                default -> {
+                    if (word.indexOf('(') < 0 && CssValues.color(word) == null && CssValues.length(word, style.fontSize, style.fontSize) == null) {
+                        return;
+                    }
+                }
+            }
         }
+
+        // Decorations propagate to the descendants; none on a child does not take away its parent's.
+        style.decorations = parent.decorations | own;
     }
 
     private static void listStyleType(CssStyle style, String keyword) {
@@ -898,13 +972,31 @@ final class CssCascade {
         }
     }
 
-    private static CssBorder border(String value, double fontSize, double rootFontSize) {
+    /**
+     * A border shorthand, or {@code before} when a word of it is not valid. A function that is not known (a colour of
+     * {@code var()}) only leaves a border that is drawn; without one the rest of the shorthand counts.
+     */
+    private static CssBorder border(String value, CssBorder before, double fontSize, double rootFontSize) {
         var border = CssBorder.NONE.withWidth(3 * CssValues.PIXEL);
+        boolean styled = false, sized = false, coloured = false;
         for (var word : CssValues.words(value)) {
-            var style = borderStyle(word);
-            var width = style == null ? borderWidth(word, fontSize, rootFontSize) : null;
-            var paint = style == null && width == null ? CssValues.color(word) : null;
-            border = style != null ? border.withStyle(style) : width != null ? border.withWidth(width) : paint != null ? border.withPaint(paint) : border;
+            // Each part stands at most once.
+            var current = CssValues.lower(word).equals("currentcolor");
+            var style = styled ? null : borderStyle(word);
+            var width = style != null || sized ? null : borderWidth(word, fontSize, rootFontSize);
+            var paint = style != null || width != null || coloured ? null : current ? new CssPaint(null) : CssValues.color(word);
+            if (style != null) {
+                border = border.withStyle(style);
+                styled = true;
+            } else if (width != null) {
+                border = border.withWidth(width);
+                sized = true;
+            } else if (paint != null) {
+                border = current ? new CssBorder(border.width(), border.style(), null, false) : border.withPaint(paint);
+                coloured = true;
+            } else if (word.indexOf('(') < 0 || before.style() != CssBorder.Style.NONE) {
+                return before;
+            }
         }
 
         return border;
@@ -915,13 +1007,23 @@ final class CssCascade {
             return;
         }
 
+        // One wrong word makes the whole declaration invalid.
+        if (!words.stream().allMatch(word -> switch (part) {
+            case "width" -> borderWidth(word, style.fontSize, rootFontSize) != null;
+            case "style" -> borderStyle(word) != null;
+            default -> CssValues.color(word) != null || CssValues.lower(word).equals("currentcolor");
+        })) {
+            return;
+        }
+
         for (var side : sides) {
             var word = CssValues.lower(words.get(valueOf(side, words.size())));
             var border = style.border[side];
             var width = part.equals("width") ? borderWidth(word, style.fontSize, rootFontSize) : null;
             var borderStyle = part.equals("style") ? borderStyle(word) : null;
             var paint = part.equals("color") ? CssValues.color(word) : null;
-            style.border[side] = width != null ? border.withWidth(width) : borderStyle != null ? border.withStyle(borderStyle) : paint != null ? border.withPaint(paint) : border;
+            style.border[side] = width != null ? border.withWidth(width) : borderStyle != null ? border.withStyle(borderStyle) : paint != null ? border.withPaint(paint)
+                : part.equals("color") ? new CssBorder(border.width(), border.style(), null, false) : border;
         }
     }
 
@@ -949,17 +1051,40 @@ final class CssCascade {
         };
     }
 
+    /**
+     * The colour of a background shorthand, none when it gives none. A gradient or another function that is not drawn leaves the
+     * colour before it, which authors write for that case, as does a word that is not valid.
+     */
     private static void background(CssStyle style, String value, Consumer<String> warn) {
-        style.background = null;
-        for (var word : CssValues.words(value)) {
-            var paint = CssValues.color(word);
-            if (CssValues.lower(word).startsWith("url(") || CssValues.lower(word).contains("gradient(")) {
+        Color background = null;
+        boolean given = false, skipped = false;
+        for (var raw : CssValues.words(value.replace(",", ", "))) {
+            var word = NetText.trim(raw, ',');
+            var lower = CssValues.lower(word);
+            var gradient = lower.contains("gradient(");
+            var paint = given ? null : CssValues.color(word);
+            if (gradient || lower.startsWith("url(")) {
                 warn.accept("HTML to PDF: background images are not drawn.");
+                skipped |= gradient;
             } else if (paint != null) {
-                style.background = paint.color();
+                background = paint.color();
+                given = true;
+            } else if (word.indexOf('(') >= 0) {
+                skipped = true;
+            } else if (!Arrays.stream(word.split("/", -1)).allMatch(part -> part.isEmpty() || BACKGROUND_WORDS.contains(CssValues.lower(part))
+                || CssValues.length(part, style.fontSize, style.fontSize) != null)) {
+                return;
             }
         }
+
+        if (given || !skipped) {
+            style.background = background;
+        }
     }
+
+    private static final Set<String> BACKGROUND_WORDS = Set.of(
+        "none", "left", "right", "top", "bottom", "center", "repeat", "repeat-x", "repeat-y", "no-repeat", "space", "round", "fixed", "local",
+        "scroll", "border-box", "padding-box", "content-box", "text", "cover", "contain", "auto", "currentcolor");
 
     /** A box alignment keyword of {@code align-items} or {@code align-self} as the layout knows it; null for an unknown one. */
     private static String alignment(String keyword) {

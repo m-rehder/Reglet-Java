@@ -253,6 +253,13 @@ class HtmlTest {
 
     @Test
     void readsStylesheets() throws IOException {
+        // A function the reader does not know leaves the value before it, also one of another rule; !important is no part of a value.
+        Paragraph kept = (Paragraph) blocks(read("<style>p{color:#ff0000;color:color-mix(in srgb,red,blue)} .a{font-size:20pt} p.a{font-size:calc(1pt + 1vw)}</style>"
+            + "<p class=a style='text-align:right !important'>x")).get(0);
+        TextRun keptRun = (TextRun) kept.inlines().get(0);
+        assertTrue(new Color(255, 0, 0).equals(keptRun.color()) && keptRun.fontSize().points() == 20 && kept.style().alignment() == TextAlignment.RIGHT,
+            "values before an unknown function");
+
         // ADR-0049: rules of <style> by type, class, id, compound and descendant; specificity, then order; the style attribute wins.
         String html = """
             <html><head><style type="text/css">

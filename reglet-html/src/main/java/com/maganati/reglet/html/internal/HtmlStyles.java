@@ -104,20 +104,44 @@ public final class HtmlStyles {
         return words;
     }
 
-    public static Map<String, String> declarations(String style) {
-        Map<String, String> result = new LinkedHashMap<>();
+    /** The declarations of a style in their order, also several of one property. */
+    public static List<Map.Entry<String, String>> allDeclarations(String style) {
+        List<Map.Entry<String, String>> result = new ArrayList<>();
         if (NetChar.isNullOrWhiteSpace(style)) {
             return result;
         }
 
         for (String part : style.split(";", -1)) {
             int colon = part.indexOf(':');
-            if (colon > 0) {
-                result.put(trim(part.substring(0, colon)).toLowerCase(Locale.ROOT), trim(part.substring(colon + 1)));
+            String value = colon > 0 ? importantLess(part.substring(colon + 1)) : "";
+            if (!value.isEmpty()) {
+                result.add(Map.entry(trim(part.substring(0, colon)).toLowerCase(Locale.ROOT), value));
             }
         }
 
         return result;
+    }
+
+    /**
+     * The last value of each property. A function the reader does not know ({@code calc()}, {@code rgba()}, a gradient) leaves the
+     * value before it, which authors write for such readers.
+     */
+    public static Map<String, String> declarations(String style) {
+        Map<String, String> result = new LinkedHashMap<>();
+        for (Map.Entry<String, String> pair : allDeclarations(style)) {
+            if (pair.getValue().indexOf('(') < 0 || parseColor(pair.getValue()) != null || !result.containsKey(pair.getKey())) {
+                result.put(pair.getKey(), pair.getValue());
+            }
+        }
+
+        return result;
+    }
+
+    // shortcut: !important is read as a normal declaration, so an inline style still wins; real !important ordering when a
+    // document relies on it.
+    private static String importantLess(String value) {
+        int bang = value.indexOf('!');
+        return trim(bang >= 0 && trim(value.substring(bang + 1)).equalsIgnoreCase("important") ? value.substring(0, bang) : value);
     }
 
     public static Color parseColor(String value) {

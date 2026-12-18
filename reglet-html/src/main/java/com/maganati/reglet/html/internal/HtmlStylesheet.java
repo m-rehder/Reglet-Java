@@ -7,7 +7,6 @@ import java.util.BitSet;
 import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -114,21 +113,16 @@ public final class HtmlStylesheet {
                 continue;
             }
 
-            Map<String, String> merged = new LinkedHashMap<>();
+            // All of them: which value of a property is valid, so which one wins, is known where it is read.
+            List<Map.Entry<String, String>> all = new ArrayList<>();
             list.sort(Comparator.comparingInt(rule -> rule.selector().specificity())); // stable: equal ones keep their order
             for (Rule rule : list) {
-                for (Map.Entry<String, String> declaration : rule.declarations()) {
-                    merged.remove(declaration.getKey());
-                    merged.put(declaration.getKey(), declaration.getValue());
-                }
+                all.addAll(rule.declarations());
             }
-            for (Map.Entry<String, String> declaration : HtmlStyles.declarations(element.attribute("style")).entrySet()) {
-                merged.remove(declaration.getKey());
-                merged.put(declaration.getKey(), declaration.getValue());
-            }
+            all.addAll(HtmlStyles.allDeclarations(element.attribute("style")));
 
             StringBuilder style = new StringBuilder();
-            for (Map.Entry<String, String> declaration : merged.entrySet()) {
+            for (Map.Entry<String, String> declaration : all) {
                 if (!style.isEmpty()) {
                     style.append(';');
                 }
@@ -235,13 +229,7 @@ public final class HtmlStylesheet {
             } else if (prelude.startsWith("@")) {
                 // @page, @font-face, @keyframes: not rules for elements.
             } else {
-                List<Map.Entry<String, String>> declarations = new ArrayList<>();
-                for (Map.Entry<String, String> pair : HtmlStyles.declarations(body).entrySet()) {
-                    String value = importantLess(pair.getValue());
-                    if (!value.isEmpty()) {
-                        declarations.add(Map.entry(pair.getKey(), value));
-                    }
-                }
+                List<Map.Entry<String, String>> declarations = HtmlStyles.allDeclarations(body);
                 for (String text : prelude.split(",", -1)) {
                     Selector selector = parseSelector(text);
                     if (selector != null) {
@@ -266,13 +254,6 @@ public final class HtmlStylesheet {
         }
 
         return css.length();
-    }
-
-    // shortcut: !important is read as a normal declaration, so an inline style still wins; real !important ordering when a
-    // document relies on it.
-    private static String importantLess(String value) {
-        int bang = value.indexOf('!');
-        return HtmlStyles.trim(bang >= 0 && HtmlStyles.trim(value.substring(bang + 1)).equalsIgnoreCase("important") ? value.substring(0, bang) : value);
     }
 
     private static Selector parseSelector(String text) {

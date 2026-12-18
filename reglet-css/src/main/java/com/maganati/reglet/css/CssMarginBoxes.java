@@ -173,7 +173,14 @@ final class CssMarginBoxes {
         var boxes = new HashMap<String, Box>();
         declarations.forEach((box, bodies) -> {
             var text = cascade(bodies);
-            var content = content(HtmlStyles.declarations(text).get("content"), page + 1, pages, strings);
+            String given = null;
+            for (var declaration : HtmlStyles.allDeclarations(text)) {
+                if (declaration.getKey().equals("content")) {
+                    given = declaration.getValue();
+                }
+            }
+
+            var content = content(given, page + 1, pages, strings);
             if (content != null) {
                 boxes.put(box, new Box(box, context, text, content));
             }
@@ -448,15 +455,18 @@ final class CssMarginBoxes {
 
     /** The {@code vertical-align} of a margin box, its default when it gives none of top, middle and bottom. */
     private static String verticalAlign(Box box) {
-        var given = HtmlStyles.declarations(box.declarations).get("vertical-align");
-        var keyword = given == null ? "" : CssValues.lower(NetText.trim(given));
-        return switch (keyword) {
-            case "top", "middle", "bottom" -> keyword;
-            default -> switch (box.name) {
-                case "left-top", "right-top" -> "top";
-                case "left-bottom", "right-bottom" -> "bottom";
-                default -> "middle";
-            };
+        String keyword = null;
+        for (var declaration : HtmlStyles.allDeclarations(box.declarations)) {
+            var value = CssValues.lower(declaration.getValue());
+            if (declaration.getKey().equals("vertical-align") && (value.equals("top") || value.equals("middle") || value.equals("bottom"))) {
+                keyword = value;
+            }
+        }
+
+        return keyword != null ? keyword : switch (box.name) {
+            case "left-top", "right-top" -> "top";
+            case "left-bottom", "right-bottom" -> "bottom";
+            default -> "middle";
         };
     }
 
