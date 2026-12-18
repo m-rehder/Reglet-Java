@@ -204,7 +204,7 @@ public final class DiagramLayout {
             DrawingShape scaled = new DrawingShape(shape.kind(), s(shape.width(), scale), s(shape.height(), scale), content, path)
                 .withFill(shape.fill()).withOutline(shape.outline())
                 .withOutlineWidth(Length.fromPoints(Math.max(0.1, shape.outlineWidth().points() * scale)))
-                .withDash(shape.dash()).withRotation(shape.rotation()).withAltText(shape.altText());
+                .withDash(shape.dash()).withStartArrow(shape.startArrow()).withEndArrow(shape.endArrow()).withRotation(shape.rotation()).withAltText(shape.altText());
             result.add(new PlacedShape(scaled, s(placed.x(), scale), s(placed.y(), scale)));
         }
         return result;

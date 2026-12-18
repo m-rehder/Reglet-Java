@@ -1462,6 +1462,11 @@ final class DocxPackageBuilder {
                 writer.writeAttributeString("val", shape.dash() == ShapeDash.DASH ? "dash" : "sysDot");
                 writer.writeEndElement();
             }
+            // After the dash, as CT_LineProperties orders them.
+            if (shape.kind() == ShapeKind.LINE || shape.kind() == ShapeKind.FREEFORM) {
+                writeArrow(writer, "headEnd", shape.startArrow());
+                writeArrow(writer, "tailEnd", shape.endArrow());
+            }
         } else {
             writer.writeStartElement("a", "noFill", A);
             writer.writeEndElement();
@@ -1561,6 +1566,21 @@ final class DocxPackageBuilder {
         writer.writeStartElement("a", element, A);
         writer.writeAttributeString(first, Long.toString(a));
         writer.writeAttributeString(second, Long.toString(b));
+        writer.writeEndElement();
+    }
+
+    private static void writeArrow(XmlWriter writer, String name, ShapeArrow arrow) {
+        if (arrow == ShapeArrow.NONE) {
+            return;
+        }
+        writer.writeStartElement("a", name, A);
+        writer.writeAttributeString("type", switch (arrow) {
+            case TRIANGLE -> "triangle";
+            case STEALTH -> "stealth";
+            case DIAMOND -> "diamond";
+            case OVAL -> "oval";
+            default -> "arrow";
+        });
         writer.writeEndElement();
     }
 

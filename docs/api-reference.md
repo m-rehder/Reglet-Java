@@ -627,6 +627,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `String altText()` — Alternative text for accessibility.
 - `List<Block> content()` — The paragraphs of a text box; null for another kind.
 - `ShapeDash dash()` — The dash pattern of the outline.
+- `ShapeArrow endArrow()` — The mark at the end of a line (its bottom right end) or of an open freeform (its last point).
 - `Color fill()` — The fill color; null means no fill.
 - `Length height()` — The height of the bounding box.
 - `HorizontalFloatAlignment horizontalAlignment()` — Aligns a floating object within `horizontalRelativeTo()`; when set, `offsetX()` is ignored.
@@ -638,11 +639,13 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `Length outlineWidth()` — The outline width (default one point).
 - `List<ShapePathStep> path()` — The path of a freeform; null for another kind.
 - `double rotation()` — Rotation in degrees, clockwise.
+- `ShapeArrow startArrow()` — The mark at the start of a `ShapeKind.LINE` (its top left end) or of an open `ShapeKind.FREEFORM` (its first point); other kinds draw none.
 - `VerticalFloatAlignment verticalAlignment()` — Aligns a floating object within `verticalRelativeTo()`; when set, `offsetY()` is ignored.
 - `VerticalAnchor verticalRelativeTo()` — What `offsetY()` or `verticalAlignment()` of a floating object counts from; the paragraph by default.
 - `Length width()` — The width of the bounding box.
 - `DrawingShape withAltText(String value)` — Returns a copy with `altText()` set.
 - `DrawingShape withDash(ShapeDash value)` — Returns a copy with `dash()` set.
+- `DrawingShape withEndArrow(ShapeArrow value)` — Returns a copy with `endArrow()` set.
 - `DrawingShape withFill(Color value)` — Returns a copy with `fill()` set.
 - `DrawingShape withHorizontalAlignment(HorizontalFloatAlignment value)` — Returns a copy with `horizontalAlignment()` set.
 - `DrawingShape withHorizontalRelativeTo(HorizontalAnchor value)` — Returns a copy with `horizontalRelativeTo()` set.
@@ -651,6 +654,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `DrawingShape withOutline(Color value)` — Returns a copy with `outline()` set.
 - `DrawingShape withOutlineWidth(Length value)` — Returns a copy with `outlineWidth()` set.
 - `DrawingShape withRotation(double value)` — Returns a copy with `rotation()` set.
+- `DrawingShape withStartArrow(ShapeArrow value)` — Returns a copy with `startArrow()` set.
 - `DrawingShape withVerticalAlignment(VerticalFloatAlignment value)` — Returns a copy with `verticalAlignment()` set.
 - `DrawingShape withVerticalRelativeTo(VerticalAnchor value)` — Returns a copy with `verticalRelativeTo()` set.
 - `DrawingShape withWrap(ImageWrap value)` — Returns a copy with `wrap()` set.
@@ -1825,6 +1829,17 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `CONTINUOUS` — The section continues on the same page (no page break).
 - `ODD_PAGE` — The section starts on the next odd page (a blank page is inserted if needed).
 - `EVEN_PAGE` — The section starts on the next even page (a blank page is inserted if needed).
+
+#### ShapeArrow
+
+`enum ShapeArrow` — The mark at an end of a line or an open path, as Word (`a:headEnd`, `a:tailEnd`) and LibreOffice draw it.
+
+- `NONE` — No mark: the line ends plainly.
+- `TRIANGLE` — A filled triangle.
+- `STEALTH` — A filled arrowhead with a notch at its back.
+- `DIAMOND` — A filled diamond.
+- `OVAL` — A filled circle.
+- `OPEN` — An open arrowhead: two strokes.
 
 #### ShapeDash
 

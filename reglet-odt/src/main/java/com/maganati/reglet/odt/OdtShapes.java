@@ -11,6 +11,7 @@ import com.maganati.reglet.ListItem;
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.PositionedArea;
 import com.maganati.reglet.Section;
+import com.maganati.reglet.ShapeArrow;
 import com.maganati.reglet.ShapeDash;
 import com.maganati.reglet.ShapeKind;
 import com.maganati.reglet.ShapePathStep;
@@ -89,7 +90,9 @@ final class OdtShapes {
             default -> "S";
         };
         String kind = shape.kind() == ShapeKind.TEXT_BOX ? "B" : "G";
-        return "PDShape_" + kind + "_" + fill + "_" + outline + "_" + dash + "_" + wrapName(shape.wrap(), FloatPlacement.of(shape)) + (centered ? "_M" : "");
+        // Arrowheads only add to the name, so a shape without them keeps the name it always had.
+        String arrows = hasArrows(shape) ? "_A" + shape.startArrow().ordinal() + shape.endArrow().ordinal() : "";
+        return "PDShape_" + kind + "_" + fill + "_" + outline + "_" + dash + "_" + wrapName(shape.wrap(), FloatPlacement.of(shape)) + arrows + (centered ? "_M" : "");
     }
 
     /** The graphic style name of a floating group; it holds only the wrapping and the position. */
@@ -134,6 +137,10 @@ final class OdtShapes {
                 }
                 writer.writeAttributeString("svg", "stroke-color", OdtNamespaces.SVG, shape.outline().toString());
                 writer.writeAttributeString("svg", "stroke-width", OdtNamespaces.SVG, cm(shape.outlineWidth().points()));
+                if (hasArrows(shape)) {
+                    writeArrow(writer, "start", shape.startArrow(), shape.outlineWidth().points());
+                    writeArrow(writer, "end", shape.endArrow(), shape.outlineWidth().points());
+                }
             } else {
                 writer.writeAttributeString("draw", "stroke", OdtNamespaces.DRAW, "none");
             }
@@ -194,6 +201,65 @@ final class OdtShapes {
 
     static boolean runsThrough(ImageWrap wrap) {
         return wrap == ImageWrap.THROUGH || wrap == ImageWrap.BEHIND || wrap == ImageWrap.IN_FRONT;
+    }
+
+    /** Whether a shape draws arrowheads: a line or an open path with an outline. */
+    private static boolean hasArrows(DrawingShape shape) {
+        return (shape.kind() == ShapeKind.LINE || shape.kind() == ShapeKind.FREEFORM) && shape.outline() != null
+                && (shape.startArrow() != ShapeArrow.NONE || shape.endArrow() != ShapeArrow.NONE);
+    }
+
+    /** A marker, named as LibreOffice names its own (so it shows them as its arrows), pointing up with its tip at the top. */
+    private record Marker(ShapeArrow arrow, String name, String viewBox, String data) {}
+
+    private static final List<Marker> MARKERS = List.of(
+            new Marker(ShapeArrow.TRIANGLE, "Arrow", "0 0 20 30", "M10 0l-10 30h20z"),
+            new Marker(ShapeArrow.STEALTH, "Arrow_20_concave", "0 0 20 30", "M10 0l10 30-10-8-10 8z"),
+            new Marker(ShapeArrow.DIAMOND, "Square_20_45", "0 0 20 20", "M10 0l10 10-10 10-10-10z"),
+            new Marker(ShapeArrow.OVAL, "Circle", "0 0 20 20", "M10 0c5.5 0 10 4.5 10 10s-4.5 10-10 10-10-4.5-10-10 4.5-10 10-10z"),
+            new Marker(ShapeArrow.OPEN, "Line_20_Arrow", "0 0 20 30", "M10 0l10 28-3 2-7-20-7 20-3-2z"));
+
+    private static void writeArrow(XmlWriter writer, String end, ShapeArrow arrow, double lineWidth) {
+        if (arrow == ShapeArrow.NONE) {
+            return;
+        }
+        String name = MARKERS.stream().filter(marker -> marker.arrow() == arrow).findFirst().orElseThrow().name();
+        writer.writeAttributeString("draw", "marker-" + end, OdtNamespaces.DRAW, name);
+        // Three times the line, as Word draws a medium arrowhead, and no smaller than LibreOffice's default.
+        writer.writeAttributeString("draw", "marker-" + end + "-width", OdtNamespaces.DRAW, cm(Math.max(3 * lineWidth, 0.2 * 72 / 2.54)));
+    }
+
+    /** The markers the shapes of a document use, in {@code office:styles}; none when no shape has an arrowhead. */
+    static void writeMarkerStyles(XmlWriter writer, PortableDocument document) {
+        java.util.Set<ShapeArrow> used = java.util.EnumSet.noneOf(ShapeArrow.class);
+        for (Entry entry : enumerate(document)) {
+            if (hasArrows(entry.shape())) {
+                used.add(entry.shape().startArrow());
+                used.add(entry.shape().endArrow());
+            }
+        }
+        for (Marker marker : MARKERS) {
+            if (used.contains(marker.arrow())) {
+                writer.writeStartElement("draw", "marker", OdtNamespaces.DRAW);
+                writer.writeAttributeString("draw", "name", OdtNamespaces.DRAW, marker.name());
+                writer.writeAttributeString("svg", "viewBox", OdtNamespaces.SVG, marker.viewBox());
+                writer.writeAttributeString("svg", "d", OdtNamespaces.SVG, marker.data());
+                writer.writeEndElement();
+            }
+        }
+    }
+
+    /** The arrowhead a LibreOffice marker stands for, by its name; an unknown marker is a triangle. */
+    static ShapeArrow arrowOf(String marker) {
+        if (marker == null || marker.isEmpty()) {
+            return ShapeArrow.NONE;
+        }
+        String name = marker.replace("_20_", " ").toLowerCase(java.util.Locale.ROOT);
+        return name.contains("circle") || name.contains("oval") ? ShapeArrow.OVAL
+                : name.contains("diamond") || name.contains("square 45") ? ShapeArrow.DIAMOND
+                : name.contains("line arrow") || name.contains("open") ? ShapeArrow.OPEN
+                : name.contains("concave") || name.contains("stealth") ? ShapeArrow.STEALTH
+                : ShapeArrow.TRIANGLE;
     }
 
     /** The dash patterns the outline styles refer to (relative lengths), in {@code office:styles}. */

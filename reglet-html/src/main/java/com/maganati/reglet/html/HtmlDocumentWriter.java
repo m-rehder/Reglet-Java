@@ -449,6 +449,9 @@ final class HtmlBuilder {
                 ? pt(item.outlineWidth()) + " " + (item.dash() == ShapeDash.SOLID ? "solid" : item.dash() == ShapeDash.DASH ? "dashed" : "dotted") + " " + css(item.outline())
                 : null;
             if (item.kind() == ShapeKind.LINE && (item.height().points() == 0 || item.width().points() == 0)) {
+                if (item.startArrow() != com.maganati.reglet.ShapeArrow.NONE || item.endArrow() != com.maganati.reglet.ShapeArrow.NONE) {
+                    report("The arrowheads of a line in a positioned area");
+                }
                 css.append(item.height().points() == 0 ? ";border-top:" : ";border-left:").append(border != null ? border : "1pt solid #000");
             } else if (item.kind() == ShapeKind.LINE || item.kind() == ShapeKind.FREEFORM) {
                 report("A slanted line or a freeform shape in a positioned area");

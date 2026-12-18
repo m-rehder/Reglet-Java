@@ -34,8 +34,10 @@ import com.maganati.reglet.ParagraphBorder;
 import com.maganati.reglet.ResourceLimits;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.SectionStartType;
+import com.maganati.reglet.ShapeArrow;
 import com.maganati.reglet.ShapeDash;
 import com.maganati.reglet.ShapeKind;
+import com.maganati.reglet.ShapePathCommand;
 import com.maganati.reglet.ShapePathStep;
 import com.maganati.reglet.TableBlock;
 import com.maganati.reglet.TableCell;
@@ -549,7 +551,114 @@ final class PdfPageRenderer {
         } else {
             content.endPath();
         }
+        if (shape.startArrow() != ShapeArrow.NONE || shape.endArrow() != ShapeArrow.NONE) {
+            drawArrows(shape, width, height, x, y);
+        }
         content.restoreState();
+    }
+
+    /**
+     * The arrowheads of a line or an open path, in the outline colour: three times the line as Word draws a medium one, at
+     * least 0.2 cm; a diamond and a circle sit centred on the end, the others end at it.
+     */
+    // shortcut: the line runs on to the tip under a filled head instead of stopping at its base; shorten it when thick lines show it.
+    private void drawArrows(DrawingShape shape, double width, double height, double x, double y) {
+        Color color = shape.outline();
+        if (color == null || (shape.kind() != ShapeKind.LINE && shape.kind() != ShapeKind.FREEFORM)) {
+            return;
+        }
+        double top = y + height;
+        double scale = shape.width().points() > 0 ? width / shape.width().points() : 1;
+        double lineWidth = shape.outlineWidth().points() * (scale > 0 ? scale : 1);
+        List<double[]> points = new ArrayList<>();
+        if (shape.kind() == ShapeKind.LINE) {
+            points.add(new double[] {x, top});
+            points.add(new double[] {x + width, y});
+        } else {
+            if (shape.path().stream().anyMatch(step -> step.command() == ShapePathCommand.CLOSE)) {
+                return;
+            }
+            double scaleX = shape.width().points() > 0 ? width / shape.width().points() : 1;
+            double scaleY = shape.height().points() > 0 ? height / shape.height().points() : 1;
+            for (ShapePathStep step : shape.path()) {
+                // A curve leaves and reaches its ends along its control points.
+                if (step.command() == ShapePathCommand.CUBIC_TO) {
+                    points.add(new double[] {x + step.x1().points() * scaleX, top - step.y1().points() * scaleY});
+                    points.add(new double[] {x + step.x2().points() * scaleX, top - step.y2().points() * scaleY});
+                }
+                points.add(new double[] {x + step.x().points() * scaleX, top - step.y().points() * scaleY});
+            }
+        }
+        double size = Math.max(3 * lineWidth, 0.2 * 72 / 2.54);
+        content.setDash(List.of()).setFillColor(color).setStrokeColor(color).setLineWidth(lineWidth);
+        if (points.size() < 2) {
+            return;
+        }
+        double[] first = points.get(0);
+        double[] last = points.get(points.size() - 1);
+        double[] afterStart = toward(points.subList(1, points.size()), first);
+        if (afterStart != null) {
+            drawArrow(shape.startArrow(), first, afterStart, size);
+        }
+        List<double[]> reversed = new ArrayList<>(points.subList(0, points.size() - 1));
+        java.util.Collections.reverse(reversed);
+        double[] beforeEnd = toward(reversed, last);
+        if (beforeEnd != null) {
+            drawArrow(shape.endArrow(), last, beforeEnd, size);
+        }
+    }
+
+    private static double[] toward(List<double[]> rest, double[] tip) {
+        for (double[] point : rest) {
+            if (Math.abs(point[0] - tip[0]) > 1e-6 || Math.abs(point[1] - tip[1]) > 1e-6) {
+                return point;
+            }
+        }
+        return null;
+    }
+
+    private void drawArrow(ShapeArrow arrow, double[] tip, double[] from, double size) {
+        if (arrow == ShapeArrow.NONE) {
+            return;
+        }
+        double length = Math.sqrt((tip[0] - from[0]) * (tip[0] - from[0]) + (tip[1] - from[1]) * (tip[1] - from[1]));
+        double ux = (tip[0] - from[0]) / length;
+        double uy = (tip[1] - from[1]) / length;
+        double nx = -uy;
+        double ny = ux;
+        java.util.function.BiFunction<Double, Double, double[]> p = (along, across) ->
+                new double[] {tip[0] + ux * along + nx * across, tip[1] + uy * along + ny * across};
+        double half = size / 2;
+        switch (arrow) {
+            case TRIANGLE -> polygon(tip, p.apply(-size, half), p.apply(-size, -half));
+            case STEALTH -> polygon(tip, p.apply(-size, half), p.apply(-size * 0.6, 0.0), p.apply(-size, -half));
+            case DIAMOND -> polygon(p.apply(half, 0.0), p.apply(0.0, half), p.apply(-half, 0.0), p.apply(0.0, -half));
+            case OVAL -> {
+                final double kappa = 0.5522847498;
+                double cx = tip[0];
+                double cy = tip[1];
+                double r = half;
+                content.moveTo(cx + r, cy)
+                        .curveTo(cx + r, cy + kappa * r, cx + kappa * r, cy + r, cx, cy + r)
+                        .curveTo(cx - kappa * r, cy + r, cx - r, cy + kappa * r, cx - r, cy)
+                        .curveTo(cx - r, cy - kappa * r, cx - kappa * r, cy - r, cx, cy - r)
+                        .curveTo(cx + kappa * r, cy - r, cx + r, cy - kappa * r, cx + r, cy)
+                        .closePath().fill();
+            }
+            default -> {
+                double[] left = p.apply(-size, half);
+                double[] right = p.apply(-size, -half);
+                content.moveTo(left[0], left[1]).lineTo(tip[0], tip[1]).lineTo(right[0], right[1]).stroke();
+            }
+        }
+    }
+
+    private void polygon(double[]... corners) {
+        content.moveTo(corners[0][0], corners[0][1]);
+        for (int i = 1; i < corners.length; i++) {
+            content.lineTo(corners[i][0], corners[i][1]);
+        }
+        content.closePath().fill();
     }
 
     MathLayout mathLayout() {

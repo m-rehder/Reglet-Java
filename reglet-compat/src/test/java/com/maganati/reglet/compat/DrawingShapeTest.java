@@ -19,6 +19,7 @@ import com.maganati.reglet.Paragraph;
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.ReadResult;
 import com.maganati.reglet.Section;
+import com.maganati.reglet.ShapeArrow;
 import com.maganati.reglet.ShapeDash;
 import com.maganati.reglet.ShapeKind;
 import com.maganati.reglet.ShapePathCommand;
@@ -195,5 +196,75 @@ class DrawingShapeTest {
         byte[] pdf = write(new PortableDocument(new DocumentMetadata(), new Section(body).withHeader(new HeaderFooter(List.<Block>of(box("In the header"))))), DocumentFormat.PDF);
         String text = String.join("\n", DocumentReader.readPdfPages(new ByteArrayInputStream(pdf)));
         assertTrue(text.contains("In the header") && text.contains("Inline box text") && text.contains("Body text"), text);
+    }
+
+    /** Arrowheads of lines and open paths: DOCX (a:headEnd, a:tailEnd), ODT (markers) and the PDF (.NET 8f4784a). */
+    @Test
+    void keepsArrowheads() throws IOException {
+        List<ShapePathStep> path = List.of(new ShapePathStep(ShapePathCommand.MOVE_TO, pt(0), pt(50)), new ShapePathStep(ShapePathCommand.LINE_TO, pt(100), pt(0)));
+        java.util.function.Function<Boolean, List<Block>> shapes = arrows -> List.of(
+                new DrawingShape(ShapeKind.LINE, pt(100), pt(50)).withOutline(Color.BLACK)
+                        .withStartArrow(arrows ? ShapeArrow.OVAL : ShapeArrow.NONE).withEndArrow(arrows ? ShapeArrow.TRIANGLE : ShapeArrow.NONE),
+                new DrawingShape(ShapeKind.FREEFORM, pt(100), pt(50), null, path).withOutline(Color.BLACK)
+                        .withStartArrow(arrows ? ShapeArrow.OPEN : ShapeArrow.NONE).withEndArrow(arrows ? ShapeArrow.STEALTH : ShapeArrow.NONE),
+                new DrawingShape(ShapeKind.LINE, pt(80), pt(0)).withOutline(Color.BLACK).withOutlineWidth(pt(3)).withEndArrow(arrows ? ShapeArrow.DIAMOND : ShapeArrow.NONE),
+                new Paragraph(new TextRun("After")));
+        PortableDocument document = new PortableDocument(new DocumentMetadata(), new Section(shapes.apply(true)));
+        java.util.function.Function<ReadResult, List<List<ShapeArrow>>> arrowsOf = read ->
+                shapesOf(read.document().sections().get(0).blocks()).stream().map(shape -> List.of(shape.startArrow(), shape.endArrow())).toList();
+        List<List<ShapeArrow>> expected = List.of(List.of(ShapeArrow.OVAL, ShapeArrow.TRIANGLE), List.of(ShapeArrow.OPEN, ShapeArrow.STEALTH),
+                List.of(ShapeArrow.NONE, ShapeArrow.DIAMOND));
+
+        byte[] docx = write(document, DocumentFormat.DOCX);
+        String body = entry(docx, "word/document.xml");
+        assertTrue(body.contains("<a:headEnd type=\"oval\"") && body.contains("<a:tailEnd type=\"triangle\""), body);
+        assertEquals(expected, arrowsOf.apply(read(docx, DocumentFormat.DOCX)));
+        // A line flipped horizontally runs from its right end: its head is at the model's end.
+        byte[] flipped = rezip(docx, "word/document.xml", body.replace("<a:xfrm>", "<a:xfrm flipH=\"1\" flipV=\"1\">"));
+        assertEquals(List.of(ShapeArrow.TRIANGLE, ShapeArrow.OVAL), arrowsOf.apply(read(flipped, DocumentFormat.DOCX)).get(0));
+
+        byte[] odt = write(document, DocumentFormat.ODT);
+        assertTrue(entry(odt, "styles.xml").contains("draw:name=\"Arrow\""));
+        String content = entry(odt, "content.xml");
+        assertTrue(content.contains("draw:marker-end=\"Arrow\""), content);
+        assertEquals(expected, arrowsOf.apply(read(odt, DocumentFormat.ODT)));
+        String reversed = content.replaceAll("svg:x1=\"([^\"]*)\" svg:y1=\"([^\"]*)\" svg:x2=\"([^\"]*)\" svg:y2=\"([^\"]*)\"",
+                "svg:x1=\"$3\" svg:y1=\"$4\" svg:x2=\"$1\" svg:y2=\"$2\"");
+        assertEquals(List.of(ShapeArrow.TRIANGLE, ShapeArrow.OVAL), arrowsOf.apply(read(rezip(odt, "content.xml", reversed), DocumentFormat.ODT)).get(0));
+
+        String with = PdfStreams.decompress(write(document, DocumentFormat.PDF));
+        String without = PdfStreams.decompress(write(new PortableDocument(new DocumentMetadata(), new Section(shapes.apply(false))), DocumentFormat.PDF));
+        // Filled heads (oval, triangle, stealth, diamond) and the open one stroked.
+        assertEquals(4, count(with, "f") - count(without, "f"), with);
+        assertEquals(1, count(with, "S") - count(without, "S"), with);
+    }
+
+    private static long count(String content, String operator) {
+        return content.lines().filter(line -> line.equals(operator) || line.endsWith(" " + operator)).count();
+    }
+
+    private static String entry(byte[] zip, String name) throws IOException {
+        try (java.util.zip.ZipInputStream input = new java.util.zip.ZipInputStream(new ByteArrayInputStream(zip))) {
+            for (java.util.zip.ZipEntry entry = input.getNextEntry(); entry != null; entry = input.getNextEntry()) {
+                if (entry.getName().equals(name)) {
+                    return new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                }
+            }
+        }
+        throw new IOException("no " + name);
+    }
+
+    private static byte[] rezip(byte[] zip, String name, String replacement) throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        try (java.util.zip.ZipInputStream input = new java.util.zip.ZipInputStream(new ByteArrayInputStream(zip));
+                java.util.zip.ZipOutputStream target = new java.util.zip.ZipOutputStream(output)) {
+            for (java.util.zip.ZipEntry entry = input.getNextEntry(); entry != null; entry = input.getNextEntry()) {
+                byte[] data = entry.getName().equals(name) ? replacement.getBytes(java.nio.charset.StandardCharsets.UTF_8) : input.readAllBytes();
+                target.putNextEntry(new java.util.zip.ZipEntry(entry.getName()));
+                target.write(data);
+                target.closeEntry();
+            }
+        }
+        return output.toByteArray();
     }
 }

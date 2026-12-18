@@ -10,6 +10,8 @@ public final class DrawingShape extends Block implements Cloneable {
     private Color outline;
     private Length outlineWidth = Length.fromPoints(1);
     private ShapeDash dash = ShapeDash.SOLID;
+    private ShapeArrow startArrow = ShapeArrow.NONE;
+    private ShapeArrow endArrow = ShapeArrow.NONE;
     private double rotation;
     private ImageWrap wrap = ImageWrap.NONE;
     private HorizontalAnchor horizontalRelativeTo = HorizontalAnchor.COLUMN;
@@ -151,6 +153,35 @@ public final class DrawingShape extends Block implements Cloneable {
         Objects.requireNonNull(value, "dash");
         DrawingShape copy = copy();
         copy.dash = value;
+        return copy;
+    }
+
+    /**
+     * The mark at the start of a {@link ShapeKind#LINE} (its top left end) or of an open {@link ShapeKind#FREEFORM} (its first
+     * point); other kinds draw none.
+     */
+    public ShapeArrow startArrow() {
+        return startArrow;
+    }
+
+    /** Returns a copy with {@link #startArrow()} set. */
+    public DrawingShape withStartArrow(ShapeArrow value) {
+        Objects.requireNonNull(value, "startArrow");
+        DrawingShape copy = copy();
+        copy.startArrow = value;
+        return copy;
+    }
+
+    /** The mark at the end of a line (its bottom right end) or of an open freeform (its last point). */
+    public ShapeArrow endArrow() {
+        return endArrow;
+    }
+
+    /** Returns a copy with {@link #endArrow()} set. */
+    public DrawingShape withEndArrow(ShapeArrow value) {
+        Objects.requireNonNull(value, "endArrow");
+        DrawingShape copy = copy();
+        copy.endArrow = value;
         return copy;
     }
 

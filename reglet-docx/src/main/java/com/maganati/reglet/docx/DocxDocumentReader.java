@@ -2412,6 +2412,18 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             return wrap;
         }
 
+        private static ShapeArrow arrow(XElement end) {
+            String type = attr(end, "type");
+            return type == null ? ShapeArrow.NONE : switch (type) {
+                case "triangle" -> ShapeArrow.TRIANGLE;
+                case "stealth" -> ShapeArrow.STEALTH;
+                case "diamond" -> ShapeArrow.DIAMOND;
+                case "oval" -> ShapeArrow.OVAL;
+                case "arrow" -> ShapeArrow.OPEN;
+                default -> ShapeArrow.NONE;
+            };
+        }
+
         private static XElement a(XElement element, String name) {
             return element != null ? element.element(A.name(name)) : null;
         }
@@ -2479,6 +2491,15 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                 case "sysDot", "dot" -> ShapeDash.DOT;
                 default -> ShapeDash.SOLID;
             };
+            // a:headEnd is the start of the path, a:tailEnd its end; a line flipped horizontally runs the other way than the model's.
+            boolean marked = kind == ShapeKind.LINE || kind == ShapeKind.FREEFORM;
+            ShapeArrow startArrow = marked ? arrow(a(line, "headEnd")) : ShapeArrow.NONE;
+            ShapeArrow endArrow = marked ? arrow(a(line, "tailEnd")) : ShapeArrow.NONE;
+            if (custom == null && flipped(spPr, "flipH")) {
+                ShapeArrow swap = startArrow;
+                startArrow = endArrow;
+                endArrow = swap;
+            }
             Long lineEmu = integerLong(attr(line, "w"));
             Length outlineWidth = lineEmu != null && lineEmu > 0 ? Length.fromPoints(lineEmu / 12700.0) : Length.fromPoints(1);
             Long rot = integerLong(attr(a(spPr, "xfrm"), "rot"));
@@ -2497,6 +2518,8 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                         .withOutline(outline.color())
                         .withOutlineWidth(outlineWidth)
                         .withDash(dash)
+                        .withStartArrow(startArrow)
+                        .withEndArrow(endArrow)
                         .withRotation(rotation)
                         .withWrap(readWrap(anchor))
                         .withOffsetX(placement.offsetX())

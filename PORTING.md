@@ -219,6 +219,8 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
 - [x] CMYK JPEG in PDF/A as RGB, other JPEGs the PDF cannot take left out with a warning (.NET `b5a14eb`): `JpegDecoder`, `JpegImage`
   and the CMYK conversion (`PdfDeviceColors`) move to `reglet-pdf` (`pdf.internal`); `ColorSpace.cmykToRgb` calls it. The PDF/A
   page is drawn as the one with DeviceCMYK, pixel for pixel
+- [x] Arrowheads on lines and open paths (.NET `8f4784a`): `ShapeArrow`, `DrawingShape.startArrow()`/`endArrow()` with
+  `withStartArrow`/`withEndArrow`; DOCX, ODT (markers), PDF, HTML report; test `DrawingShapeTest.keepsArrowheads`
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

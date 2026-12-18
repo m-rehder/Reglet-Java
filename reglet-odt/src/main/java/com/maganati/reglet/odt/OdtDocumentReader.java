@@ -2395,6 +2395,23 @@ public final class OdtDocumentReader implements DocumentFormatReader {
             }
         }
 
+        // The markers of a line or an open path; a line drawn from right to left (or upwards) runs the other way than the model's.
+        ShapeArrow startArrow = ShapeArrow.NONE;
+        ShapeArrow endArrow = ShapeArrow.NONE;
+        if ((kind == ShapeKind.LINE || kind == ShapeKind.FREEFORM) && fill == null) {
+            startArrow = OdtShapes.arrowOf(look(properties, defaults, DRAW, "marker-start"));
+            endArrow = OdtShapes.arrowOf(look(properties, defaults, DRAW, "marker-end"));
+            if ((shape.equals("line") || shape.equals("measure") || shape.equals("connector")) && (steps == null || steps.size() == 2)) {
+                double x = signed(element, "x1", "x2");
+                double y = signed(element, "y1", "y2");
+                if (x < 0 || (x == 0 && y < 0)) {
+                    ShapeArrow swap = startArrow;
+                    startArrow = endArrow;
+                    endArrow = swap;
+                }
+            }
+        }
+
         try {
             XElement title = element.element(SVG.name("title"));
             return new DrawingShape(kind, width, height, content, steps)
@@ -2402,6 +2419,8 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                     .withOutline(outline)
                     .withOutlineWidth(outlineWidth)
                     .withDash(dash)
+                    .withStartArrow(startArrow)
+                    .withEndArrow(endArrow)
                     .withRotation(place.rotation())
                     .withWrap(wrapping.wrap())
                     .withOffsetX(hasOffset ? Length.fromPoints(place.x()) : null)
