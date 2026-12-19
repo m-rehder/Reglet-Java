@@ -590,7 +590,8 @@ final class HtmlConverter {
                 .withReadOnly(field.readOnly())
                 .withRequired(field.required())
                 .withFontSize(field.fontSize())
-                .withToolTip(field.toolTip());
+                .withToolTip(field.toolTip())
+                .withPlaceholder(field.placeholder());
     }
 
     /**
@@ -667,6 +668,8 @@ final class HtmlConverter {
                     .withReadOnly(element.attribute("readonly") != null || element.attribute("disabled") != null)
                     .withRequired(element.attribute("required") != null)
                     .withToolTip(title != null && !title.isEmpty() ? title : null)
+                    .withPlaceholder(kind == FormFieldKind.TEXT && element.attribute("placeholder") != null && !element.attribute("placeholder").isEmpty()
+                            ? element.attribute("placeholder") : null)
                     .withFontSize(own.size() != null ? Length.fromPoints(own.size()) : null);
             if (type.equals("password") || type.equals("date") || type.equals("number")) {
                 warn("HTML: an <input type=\"" + type + "\"> is read as a plain text field.");

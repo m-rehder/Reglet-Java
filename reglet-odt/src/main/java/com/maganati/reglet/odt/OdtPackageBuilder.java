@@ -737,6 +737,9 @@ final class OdtPackageBuilder {
         }
 
         TableScan.reportEmptyTables(document, handler, "ODT");
+        if (OdtForms.collect(document).keySet().stream().anyMatch(field -> field.placeholder() != null)) {
+            handler.report("ODT: the placeholder of a form field is not written; ODF form fields have none.");
+        }
 
         if (TableScan.enumerate(document).stream().anyMatch(TableLayout::usesAutoFit)) {
             handler.report("ODT: column widths by content (AutoFit) are not supported; the columns are written equally wide.");

@@ -224,6 +224,9 @@ final class HtmlBuilder {
         if (field.toolTip() != null) {
             out.append(" title=\"").append(escape(field.toolTip())).append('"');
         }
+        if (field.kind() == FormFieldKind.TEXT && field.placeholder() != null) {
+            out.append(" placeholder=\"").append(escape(field.placeholder())).append('"');
+        }
 
         out.append(" style=\"width:").append(pt(field.width())).append(";height:").append(pt(field.height()));
         if (field.fontSize() != null) {

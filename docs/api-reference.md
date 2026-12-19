@@ -877,6 +877,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `boolean multiline()` — Whether a text field takes several lines.
 - `String name()` — The field name.
 - `List<String> options()` — The entries of a drop-down; null for another kind.
+- `String placeholder()` — The text a text or choice field shows while it is empty, such as Word's "[Phone]" or "Click here to enter text." (DOCX `w:showingPlcHdr`, the HTML `placeholder`, drawn grey in the PDF). It is not a value. ODT and RTF form fields have none. Null for none.
 - `boolean readOnly()` — Whether the user may change the field.
 - `boolean required()` — Whether the field must be filled in before the form is submitted.
 - `String toolTip()` — The name a screen reader or tooltip shows (the PDF entry `TU`).
@@ -887,6 +888,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `FormField withFontSize(Length value)` — Returns a copy with `fontSize()` set.
 - `FormField withMaxLength(Integer value)` — Returns a copy with `maxLength()` set.
 - `FormField withMultiline(boolean value)` — Returns a copy with `multiline()` set.
+- `FormField withPlaceholder(String value)` — Returns a copy with `placeholder()` set.
 - `FormField withReadOnly(boolean value)` — Returns a copy with `readOnly()` set.
 - `FormField withRequired(boolean value)` — Returns a copy with `required()` set.
 - `FormField withToolTip(String value)` — Returns a copy with `toolTip()` set.

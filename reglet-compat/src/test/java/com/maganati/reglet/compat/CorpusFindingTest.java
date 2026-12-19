@@ -161,6 +161,35 @@ class CorpusFindingTest {
     }
 
     @Test
+    void keepsPlaceholdersOfFormFields() throws IOException {
+        // .NET bcce23c: Word's placeholder ("[555.555.5555]" in Microsoft's fax template) is what an empty field shows; it was
+        // dropped when reading, so every other format showed an empty field.
+        PortableDocument document = new PortableDocument(new DocumentMetadata(), new Section(new FormField(FormFieldKind.TEXT, "Phone").withPlaceholder("[555.555.5555]")));
+        for (DocumentFormat format : List.of(DocumentFormat.DOCX, DocumentFormat.HTML)) {
+            List<FormField> fields = read(Packages.write(document, format), format).document().sections().stream().flatMap(section -> section.blocks().stream())
+                    .filter(FormField.class::isInstance).map(FormField.class::cast).toList();
+            assertTrue(fields.size() == 1 && "[555.555.5555]".equals(fields.get(0).placeholder()) && fields.get(0).value() == null,
+                    format + " keeps the placeholder of a form field, not as a value: " + fields);
+        }
+
+        // Reglet's own stand-in for an empty field (its name) is no placeholder.
+        PortableDocument plain = new PortableDocument(new DocumentMetadata(), new Section(new FormField(FormFieldKind.TEXT, "Phone")));
+        FormField plainField = (FormField) read(Packages.write(plain, DocumentFormat.DOCX), DocumentFormat.DOCX).document().sections().get(0).blocks().stream()
+                .filter(FormField.class::isInstance).findFirst().orElseThrow();
+        assertNull(plainField.placeholder(), "DOCX: the name written for an empty field is not read as its placeholder");
+
+        // The PDF draws it grey in the empty field; ODT has no place for it and says so.
+        assertFalse(java.util.Arrays.equals(png(document), png(plain)), "PDF: the empty field shows its placeholder");
+        WriteResult result = new com.maganati.reglet.odt.OdtDocumentWriter().write(document, new ByteArrayOutputStream());
+        assertTrue(result.warnings().stream().anyMatch(warning -> warning.message().contains("placeholder")), "ODT reports that the placeholder is not written");
+    }
+
+    private static byte[] png(PortableDocument document) throws IOException {
+        return com.maganati.reglet.imaging.PdfRasterizer.renderPage(new ByteArrayInputStream(Packages.write(document, DocumentFormat.PDF)), 1,
+                new com.maganati.reglet.imaging.PdfRasterOptions().withResolution(72)).png();
+    }
+
+    @Test
     void keepsFurtherParagraphsOfListItemsInDocx() throws IOException {
         // .NET 2198646: a further paragraph of a list item has no number and the item's text indent (Word's own way, and
         // Reglet's); it was read as a paragraph after the list, so the item lost it and the list was split.

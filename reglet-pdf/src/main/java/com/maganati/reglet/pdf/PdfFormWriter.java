@@ -355,13 +355,19 @@ final class PdfFormWriter {
             handler.report("PDF: the value of the field '" + field.name() + "' has characters the font cannot show; the field is drawn empty.");
             text = "";
         }
+        // An empty field shows its placeholder in grey, as Word prints it; the value stays empty.
+        Color color = Color.BLACK;
+        if (text.isEmpty() && field.placeholder() != null && !field.placeholder().isEmpty() && font.canEncode(field.placeholder())) {
+            text = field.placeholder();
+            color = Color.fromRgb(128, 128, 128);
+        }
         content.saveState().rectangle(1, 1, Math.max(0, width - 2), Math.max(0, height - 2)).clip().endPath();
         double line = font.metrics().lineHeightEm() * fontSize;
         // One line sits in the middle of the box, several lines start at the top.
         double y = field.kind() == FormFieldKind.TEXT && field.multiline() ? height - PADDING - font.metrics().ascentEm() * fontSize
                 : (height - fontSize) / 2 + fontSize * 0.2;
         for (String part : text.split("\n", -1)) {
-            PdfPageRenderer.writeLineTo(content, font, PdfPageRenderer.trimEndCarriageReturns(part), fontSize, Color.BLACK, PADDING + 1, y, 0, 100, null);
+            PdfPageRenderer.writeLineTo(content, font, PdfPageRenderer.trimEndCarriageReturns(part), fontSize, color, PADDING + 1, y, 0, 100, null);
             y -= line;
         }
         content.restoreState();

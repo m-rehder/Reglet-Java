@@ -310,6 +310,11 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   indents cleared); `DocxSignatureReadOptions.password()` decrypts an Agile-encrypted package before its signatures are
   read, without it an encrypted package is refused ("The DOCX is encrypted; a password is required."); tests
   `CorpusFindingTest.keepsFurtherParagraphsOfListItemsInDocx` and the encrypted case in `DocxSignatureTest`
+- [x] `FormField.placeholder()` (.NET `bcce23c`): the DOCX reader takes the shown text of a control with
+  `w:showingPlcHdr` (text and drop-down) unless it is empty, the alias or the field name (Reglet's own stand-in); the DOCX
+  writer shows `placeholder ?? toolTip ?? name`; HTML writes and reads `placeholder` on text fields (the resize copy keeps
+  it); the PDF draws it grey (128,128,128) in an empty text or choice field when the font can encode it; ODT reports it as
+  not written; test `CorpusFindingTest.keepsPlaceholdersOfFormFields` (rasterized pages compared)
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

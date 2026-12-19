@@ -16,6 +16,7 @@ public final class FormField extends Block implements Cloneable {
     private boolean required;
     private Length fontSize;
     private String toolTip;
+    private String placeholder;
 
     private final FormFieldKind kind;
     private final String name;
@@ -197,6 +198,22 @@ public final class FormField extends Block implements Cloneable {
     public FormField withToolTip(String value) {
         FormField copy = copy();
         copy.toolTip = value;
+        return copy;
+    }
+
+    /**
+     * The text a text or choice field shows while it is empty, such as Word's "[Phone]" or "Click here to enter text."
+     * (DOCX {@code w:showingPlcHdr}, the HTML {@code placeholder}, drawn grey in the PDF). It is not a value. ODT and RTF
+     * form fields have none. Null for none.
+     */
+    public String placeholder() {
+        return placeholder;
+    }
+
+    /** Returns a copy with {@link #placeholder()} set. */
+    public FormField withPlaceholder(String value) {
+        FormField copy = copy();
+        copy.placeholder = value;
         return copy;
     }
 

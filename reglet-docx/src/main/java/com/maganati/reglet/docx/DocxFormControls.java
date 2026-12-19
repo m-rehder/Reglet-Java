@@ -44,7 +44,7 @@ final class DocxFormControls {
         String text = checkBox ? (field.checked() ? "☒" : "☐") : (field.value() != null ? field.value() : "");
         boolean placeholder = !checkBox && text.isEmpty();
         if (placeholder) {
-            text = field.toolTip() != null ? field.toolTip() : field.name();
+            text = field.placeholder() != null ? field.placeholder() : field.toolTip() != null ? field.toolTip() : field.name();
         }
 
         writer.writeStartElement("w", "p", WML);
@@ -194,6 +194,9 @@ final class DocxFormControls {
         boolean showingPlaceholder = properties.element(W.name("showingPlcHdr")) != null;
         String shown = showingPlaceholder ? null : textOf(content);
         String name = fieldName(tag, alias, id);
+        // The placeholder Word shows; Reglet's own stand-in (the tooltip or the name) is not one.
+        String placeholderText = showingPlaceholder ? textOf(content) : null;
+        String placeholder = placeholderText == null || placeholderText.isBlank() || placeholderText.equals(alias) || placeholderText.equals(name) ? null : placeholderText;
         String lock = val(properties, W, "lock");
         boolean readOnly = "sdtContentLocked".equals(lock) || "contentLocked".equals(lock);
         Length fontSize = null;
@@ -235,7 +238,8 @@ final class DocxFormControls {
                         .withMultiline("1".equals(multiLine) || "true".equals(multiLine) || "on".equals(multiLine))
                         .withReadOnly(readOnly)
                         .withToolTip(alias)
-                        .withFontSize(fontSize);
+                        .withFontSize(fontSize)
+                        .withPlaceholder(placeholder);
             }
 
             XElement list = properties.element(W.name("dropDownList"));
@@ -261,7 +265,8 @@ final class DocxFormControls {
                         .withValue(shown != null && options.contains(shown) ? shown : null)
                         .withReadOnly(readOnly)
                         .withToolTip(alias)
-                        .withFontSize(fontSize);
+                        .withFontSize(fontSize)
+                        .withPlaceholder(placeholder);
             }
         } catch (IllegalArgumentException e) {
             return null;
