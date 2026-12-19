@@ -84,6 +84,26 @@ final class OdtShapes {
         }
     }
 
+    /**
+     * A text box holding a table or a list is a Writer text frame (its style has the parent "Frame"): LibreOffice reads any
+     * other frame as a drawing shape with text, which drops a table and shows a list without its labels. Its outline is
+     * then the frame's fo:border.
+     */
+    static boolean isTextFrame(DrawingShape shape) {
+        return shape.kind() == ShapeKind.TEXT_BOX && shape.content() != null
+                && shape.content().stream().anyMatch(block -> block instanceof TableBlock || block instanceof ListBlock);
+    }
+
+    /** The parent of the text frames' styles (styles.xml), when there is such a frame. */
+    static void writeFrameStyle(XmlWriter writer, PortableDocument document) {
+        if (enumerate(document).stream().anyMatch(entry -> isTextFrame(entry.shape()))) {
+            writer.writeStartElement("style", "style", OdtNamespaces.STYLE);
+            writer.writeAttributeString("style", "name", OdtNamespaces.STYLE, "Frame");
+            writer.writeAttributeString("style", "family", OdtNamespaces.STYLE, "graphic");
+            writer.writeEndElement();
+        }
+    }
+
     /** The graphic style name of a shape; it encodes everything the style contains. */
     static String styleName(DrawingShape shape, boolean centered) {
         String fill = shape.fill() != null ? hex(shape.fill()) : "N";
@@ -112,7 +132,7 @@ final class OdtShapes {
                     + "_" + (long) NetMath.round(i.bottom().points() * 100) + "_" + (long) NetMath.round(i.left().points() * 100)
                 : "";
         return "PDShape_" + kind + "_" + fill + "_" + outline + "_" + dash + "_" + wrapName(shape.wrap(), FloatPlacement.of(shape)) + arrows + label + insets
-                + (shape.kind() == ShapeKind.TEXT_BOX && shape.growsWithText() ? "_G" : "") + (centered ? "_M" : "");
+                + (shape.kind() == ShapeKind.TEXT_BOX && shape.growsWithText() ? "_G" : "") + (isTextFrame(shape) ? "_F" : "") + (centered ? "_M" : "");
     }
 
     /** The graphic style name of a floating group; it holds only the wrapping and the position. */
@@ -144,6 +164,9 @@ final class OdtShapes {
             writer.writeStartElement("style", "style", OdtNamespaces.STYLE);
             writer.writeAttributeString("style", "name", OdtNamespaces.STYLE, name);
             writer.writeAttributeString("style", "family", OdtNamespaces.STYLE, "graphic");
+            if (isTextFrame(shape)) {
+                writer.writeAttributeString("style", "parent-style-name", OdtNamespaces.STYLE, "Frame");
+            }
             writer.writeStartElement("style", "graphic-properties", OdtNamespaces.STYLE);
             writer.writeAttributeString("draw", "fill", OdtNamespaces.DRAW, shape.fill() == null ? "none" : "solid");
             if (shape.fill() != null) {
@@ -191,7 +214,9 @@ final class OdtShapes {
                 } else {
                     writer.writeAttributeString("fo", "padding", OdtNamespaces.FO, "0.14cm");
                 }
-                writer.writeAttributeString("fo", "border", OdtNamespaces.FO, "none");
+                writer.writeAttributeString("fo", "border", OdtNamespaces.FO, isTextFrame(shape) && shape.outline() != null
+                        ? cm(shape.outlineWidth().points()) + " " + (shape.dash() == ShapeDash.DASH ? "dashed" : shape.dash() == ShapeDash.DOT ? "dotted" : "solid") + " " + shape.outline()
+                        : "none");
                 if (entry.centered()) {
                     writer.writeAttributeString("draw", "textarea-vertical-align", OdtNamespaces.DRAW, "middle");
                 }

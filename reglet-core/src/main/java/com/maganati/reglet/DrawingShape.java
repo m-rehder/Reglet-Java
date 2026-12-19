@@ -4,7 +4,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 
-/** A vector shape or a text box (ADR-0022), inline or anchored like an {@link ImageBlock}. In version 1 the fill is a solid color, a text box holds paragraphs, headings and form fields. */
+/** A vector shape or a text box (ADR-0022), inline or anchored like an {@link ImageBlock}. In version 1 the fill is a solid color; a text box holds paragraphs, headings, form fields, lists and tables. */
 public final class DrawingShape extends Block implements Cloneable {
     private Color fill;
     private Color outline;
@@ -70,8 +70,10 @@ public final class DrawingShape extends Block implements Cloneable {
         this.height = height;
         this.content = content == null ? null : List.copyOf(content);
         // A form field in a text box places it in a positioned area (ADR-0051).
-        if (this.content != null && this.content.stream().anyMatch(block -> !(block instanceof Paragraph || block instanceof Heading || block instanceof FormField))) {
-            throw new IllegalArgumentException("A text box or label holds paragraphs, headings and form fields only.");
+        // A text box holds lists and tables too (Word's and LibreOffice's templates put tables in boxes); a label does not.
+        if (this.content != null && (kind == ShapeKind.TEXT_BOX ? !com.maganati.reglet.internal.TextBoxContent.holds(this.content)
+                : this.content.stream().anyMatch(block -> !(block instanceof Paragraph || block instanceof Heading || block instanceof FormField)))) {
+            throw new IllegalArgumentException("A text box holds paragraphs, headings, form fields, and lists and tables of them only; a label paragraphs, headings and form fields.");
         }
         this.path = path == null ? null : List.copyOf(path);
         if (this.path != null && (this.path.isEmpty() || this.path.get(0).command() != ShapePathCommand.MOVE_TO

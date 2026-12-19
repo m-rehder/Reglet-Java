@@ -62,6 +62,7 @@ import com.maganati.reglet.internal.Cancellation;
 import com.maganati.reglet.internal.NetChar;
 import com.maganati.reglet.internal.NetFormat;
 import com.maganati.reglet.internal.ReaderGuard;
+import com.maganati.reglet.internal.TextBoxContent;
 import com.maganati.reglet.PageBreak;
 import com.maganati.reglet.internal.WarningList;
 
@@ -749,9 +750,9 @@ final class HtmlConverter {
         Color fill = HtmlStyles.parseColor(style.get("background-color") != null ? style.get("background-color") : style.get("background"));
         List<Block> blocks = new ArrayList<>();
         container(child, HtmlStyles.apply(format, child, BASE_SIZE), HtmlStyles.paragraphOf(child, null), blocks, depth, listDepth);
-        if (blocks.stream().anyMatch(block -> !(block instanceof Paragraph || block instanceof Heading || block instanceof FormField))) {
-            warn("HTML: a positioned box holds paragraphs, headings and form fields only; lists, tables and images in it are not read.");
-            blocks.removeIf(block -> !(block instanceof Paragraph || block instanceof Heading || block instanceof FormField));
+        if (!TextBoxContent.holds(blocks)) {
+            warn("HTML: a positioned box holds paragraphs, headings, form fields, and lists and tables of them; a picture in it stands in a paragraph, other content is not read.");
+            blocks = TextBoxContent.flatten(blocks).blocks();
         }
 
         // A box that holds only a field is the field's frame (ADR-0051): the field takes the box's size.

@@ -49,6 +49,7 @@ import com.maganati.reglet.ParagraphBorder;
 import com.maganati.reglet.ParagraphBorders;
 import com.maganati.reglet.ParagraphStyle;
 import com.maganati.reglet.PortableDocument;
+import com.maganati.reglet.PositionedArea;
 import com.maganati.reglet.Section;
 import com.maganati.reglet.SectionStartType;
 import com.maganati.reglet.ShapeKind;
@@ -1615,8 +1616,15 @@ final class OdtContentWriter {
     private static List<Double> collectColumnWidths(List<Group> groups) {
         List<Double> widths = new ArrayList<>();
         Set<String> styleNames = new HashSet<>();
+        // The tables of a text box are laid out across the box, as the content writer writes them.
+        List<Group> all = new ArrayList<>(groups);
         for (Group group : groups) {
-            for (TableBlock table : enumerateTables(group.blocks())) {
+            for (DrawingShape box : textBoxes(group.blocks())) {
+                all.add(new Group(box.content(), box.width().points()));
+            }
+        }
+        for (Group group : all) {
+            for (TableBlock table : enumerateTables(group.blocks(), false)) {
                 int columns = TableLayout.logicalColumns(table);
                 for (double width : TableLayout.resolveColumnWidthsWithPercent(table, columns, group.available())) {
                     if (styleNames.add(columnStyleName(width))) {
@@ -1634,24 +1642,66 @@ final class OdtContentWriter {
         return width - section.margins().left().points() - section.margins().right().points();
     }
 
-    static List<TableBlock> enumerateTables(List<Block> blocks) {
-        List<TableBlock> result = new ArrayList<>();
-        collectTables(blocks, result);
+    /** The text boxes among the blocks, at any depth, boxes in boxes included. */
+    private static List<DrawingShape> textBoxes(List<? extends Block> blocks) {
+        List<DrawingShape> result = new ArrayList<>();
+        for (Block block : blocks) {
+            if (block instanceof DrawingShape box && box.content() != null) {
+                result.add(box);
+            }
+            List<Block> inner = new ArrayList<>();
+            switch (block) {
+                case DrawingShape shape when shape.content() != null -> inner.addAll(shape.content());
+                case PositionedArea area -> inner.addAll(area.items());
+                case ShapeGroup group -> group.shapes().forEach(placed -> inner.add(placed.shape()));
+                case TableBlock table -> table.rows().forEach(row -> row.cells().forEach(cell -> inner.addAll(cell.blocks())));
+                case ListBlock list -> list.items().forEach(item -> inner.addAll(item.blocks()));
+                default -> { }
+            }
+            result.addAll(textBoxes(inner));
+        }
         return result;
     }
 
-    private static void collectTables(List<Block> blocks, List<TableBlock> result) {
+    static List<TableBlock> enumerateTables(List<Block> blocks) {
+        return enumerateTables(blocks, true);
+    }
+
+    private static List<TableBlock> enumerateTables(List<Block> blocks, boolean intoShapes) {
+        List<TableBlock> result = new ArrayList<>();
+        collectTables(blocks, result, intoShapes);
+        return result;
+    }
+
+    private static void collectTables(List<Block> blocks, List<TableBlock> result, boolean intoShapes) {
         for (Block block : blocks) {
             if (block instanceof TableBlock table) {
                 result.add(table);
                 for (TableRow row : table.rows()) {
                     for (TableCell cell : row.cells()) {
-                        collectTables(cell.blocks(), result);
+                        collectTables(cell.blocks(), result, intoShapes);
                     }
                 }
             } else if (block instanceof ListBlock list) {
                 for (ListItem item : list.items()) {
-                    collectTables(item.blocks(), result);
+                    collectTables(item.blocks(), result, intoShapes);
+                }
+            } else if (!intoShapes) {
+                continue;
+            } else if (block instanceof DrawingShape shape && shape.content() != null) {
+                // A text box holds tables and lists of its own (ADR-0022).
+                collectTables(shape.content(), result, true);
+            } else if (block instanceof PositionedArea area) {
+                for (DrawingShape item : area.items()) {
+                    if (item.content() != null) {
+                        collectTables(item.content(), result, true);
+                    }
+                }
+            } else if (block instanceof ShapeGroup group) {
+                for (PlacedShape placed : group.shapes()) {
+                    if (placed.shape().content() != null) {
+                        collectTables(placed.shape().content(), result, true);
+                    }
                 }
             }
         }

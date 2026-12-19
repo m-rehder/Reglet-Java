@@ -23,7 +23,7 @@ import com.maganati.reglet.VerticalFloatAlignment;
 import java.util.ArrayList;
 import java.util.List;
 
-/** What a reader puts into a text box, which holds paragraphs, headings and form fields only (ADR-0022). Internal API. */
+/** What a reader puts into a text box, which holds paragraphs, headings, form fields, lists and tables (ADR-0022). Internal API. */
 public final class TextBoxContent {
     private TextBoxContent() {}
 
@@ -36,44 +36,79 @@ public final class TextBoxContent {
     public record Flat(List<Block> blocks, boolean simplified) {}
 
     /**
-     * The text of a box as blocks it can hold: a picture stands in a paragraph of its own, and a list, a table or a box
-     * inside the box gives its paragraphs.
+     * The text of a box as blocks it can hold: a picture stands in a paragraph of its own, and a box inside the box gives
+     * its blocks. The same holds inside the items of a list and the cells of a table in the box.
      */
     public static Flat flatten(List<? extends Block> blocks) {
-        List<Block> result = new ArrayList<>();
-        boolean simplified = add(blocks, result);
-        return new Flat(result, simplified);
+        boolean[] changed = {false};
+        List<Block> result = add(blocks, changed);
+        return new Flat(result, changed[0]);
     }
 
-    private static boolean add(List<? extends Block> blocks, List<Block> result) {
-        boolean changed = false;
+    private static List<Block> add(List<? extends Block> blocks, boolean[] changed) {
+        List<Block> result = new ArrayList<>();
         for (Block block : blocks) {
             if (block instanceof Paragraph || block instanceof Heading || block instanceof FormField) {
                 result.add(block);
+                continue;
+            }
+            if (block instanceof ListBlock list) {
+                List<ListItem> items = new ArrayList<>();
+                for (ListItem item : list.items()) {
+                    items.add(new ListItem(notEmpty(add(item.blocks(), changed))));
+                }
+                result.add(new ListBlock(list.numberingName(), items).withNestingLevel(list.nestingLevel()));
+                continue;
+            }
+            if (block instanceof TableBlock table) {
+                List<TableRow> rows = new ArrayList<>();
+                for (TableRow row : table.rows()) {
+                    List<TableCell> cells = new ArrayList<>();
+                    for (TableCell cell : row.cells()) {
+                        cells.add(cell.withBlocks(notEmpty(add(cell.blocks(), changed))));
+                    }
+                    rows.add(row.withCells(cells));
+                }
+                result.add(table.withRows(rows));
                 continue;
             }
             if (block instanceof ImageBlock image) {
                 result.add(new Paragraph(List.of(new InlineImage(image))));
                 continue;
             }
-            if (block instanceof ListBlock list) {
-                for (ListItem item : list.items()) {
-                    add(item.blocks(), result);
-                }
-            } else if (block instanceof TableBlock table) {
-                for (TableRow row : table.rows()) {
-                    for (TableCell cell : row.cells()) {
-                        add(cell.blocks(), result);
-                    }
-                }
-            } else if (block instanceof DrawingShape shape && shape.content() != null) {
-                add(shape.content(), result);
+            if (block instanceof DrawingShape shape && shape.content() != null) {
+                result.addAll(add(shape.content(), changed));
             } else if (block instanceof PositionedArea area) {
-                add(area.items(), result);
+                result.addAll(add(area.items(), changed));
             }
-            changed = true;
+            changed[0] = true;
         }
-        return changed;
+        return result;
+    }
+
+    private static List<Block> notEmpty(List<Block> blocks) {
+        if (blocks.isEmpty()) {
+            blocks.add(new Paragraph(List.<Inline>of()));
+        }
+        return blocks;
+    }
+
+    /** Whether blocks are what a text box holds: paragraphs, headings, form fields, and lists and tables of them. */
+    public static boolean holds(List<? extends Block> blocks) {
+        for (Block block : blocks) {
+            boolean held = switch (block) {
+                case Paragraph paragraph -> true;
+                case Heading heading -> true;
+                case FormField field -> true;
+                case ListBlock list -> list.items().stream().allMatch(item -> holds(item.blocks()));
+                case TableBlock table -> table.rows().stream().allMatch(row -> row.cells().stream().allMatch(cell -> holds(cell.blocks())));
+                default -> false;
+            };
+            if (!held) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Whether the shape is a line or freeform with a label that stands elsewhere than on the middle of its box. */

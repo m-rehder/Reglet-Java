@@ -81,6 +81,7 @@ import com.maganati.reglet.internal.Cancellation;
 import com.maganati.reglet.internal.Charsets;
 import com.maganati.reglet.internal.ImageMetadataReader;
 import com.maganati.reglet.internal.ImageReading;
+import com.maganati.reglet.internal.TextBoxContent;
 import com.maganati.reglet.internal.Lcids;
 import com.maganati.reglet.internal.ListIndents;
 import com.maganati.reglet.internal.ListNumbers;
@@ -2265,16 +2266,10 @@ final class RtfReader {
         }
         double width = (shape.right - shape.left) / 20.0;
         double height = (shape.bottom - shape.top) / 20.0;
-        List<Block> blocks = new ArrayList<>();
-        for (Block block : shape.content) {
-            if (block instanceof Paragraph || block instanceof Heading || block instanceof FormField) {
-                blocks.add(block);
-            } else if (block instanceof ListBlock list) {
-                list.items().stream().flatMap(item -> item.blocks().stream())
-                        .filter(inner -> inner instanceof Paragraph || inner instanceof Heading).forEach(blocks::add);
-            } else {
-                warn("RTF: a table or picture block in a text box is left out.");
-            }
+        TextBoxContent.Flat flat = TextBoxContent.flatten(shape.content);
+        List<Block> blocks = flat.blocks();
+        if (flat.simplified()) {
+            warn("RTF: a box or picture inside a text box gives its blocks when read; other content in it is not mapped.");
         }
         if (width <= 0 || height <= 0) {
             warn("RTF: a text box without a size is left out.");

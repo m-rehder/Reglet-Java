@@ -2525,7 +2525,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
 
         TextBoxContent.Flat flat = TextBoxContent.flatten(blocks);
         if (flat.simplified()) {
-            warn(context.warnings, "ODT: a text box holds only paragraphs when read; lists, tables and boxes in it give their paragraphs, other content is not mapped.");
+            warn(context.warnings, "ODT: a box or picture inside a text box gives its blocks when read; other content in it is not mapped.");
         }
         return flat.blocks();
     }

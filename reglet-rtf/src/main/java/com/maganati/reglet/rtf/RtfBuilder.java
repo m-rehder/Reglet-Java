@@ -1021,15 +1021,18 @@ final class RtfBuilder {
         }
         out.append("{\\shptxt ");
 
-        // The box's paragraphs are not in the table or list around its anchor.
+        // The box's paragraphs are not in the table or list around its anchor; a list in it starts at the top level.
         int outerDepth = tableDepth;
         boolean outerBody = inBody;
         int outerEnd = lastParagraphEnd;
         String outerBreak = pendingBreak;
+        int outerListLevel = listLevel;
         tableDepth = 0;
         pendingBreak = null;
+        listLevel = 0;
         blocks(shape.content(), shape.width().points());
         flushBreak();
+        listLevel = outerListLevel;
         tableDepth = outerDepth;
         inBody = outerBody;
         lastParagraphEnd = outerEnd;

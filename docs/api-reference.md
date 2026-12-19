@@ -620,7 +620,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 
 #### DrawingShape
 
-`final class DrawingShape extends Block implements Cloneable` — A vector shape or a text box (ADR-0022), inline or anchored like an `ImageBlock`. In version 1 the fill is a solid color, a text box holds paragraphs, headings and form fields.
+`final class DrawingShape extends Block implements Cloneable` — A vector shape or a text box (ADR-0022), inline or anchored like an `ImageBlock`. In version 1 the fill is a solid color; a text box holds paragraphs, headings, form fields, lists and tables.
 
 - `new DrawingShape(ShapeKind kind, Length width, Length height)` — Creates a shape without content or path (line, rectangle, round rectangle, ellipse).
 - `new DrawingShape(ShapeKind kind, Length width, Length height, Collection<? extends Block> content, Collection<ShapePathStep> path)` — Creates a shape.

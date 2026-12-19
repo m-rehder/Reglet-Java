@@ -48,6 +48,21 @@ public final class ListScan {
                         collect(cell.blocks(), result);
                     }
                 }
+            } else if (block instanceof com.maganati.reglet.DrawingShape shape && shape.content() != null) {
+                // A text box holds tables and lists of its own (ADR-0022).
+                collect(shape.content(), result);
+            } else if (block instanceof com.maganati.reglet.PositionedArea area) {
+                for (com.maganati.reglet.DrawingShape item : area.items()) {
+                    if (item.content() != null) {
+                        collect(item.content(), result);
+                    }
+                }
+            } else if (block instanceof ShapeGroup group) {
+                for (PlacedShape placed : group.shapes()) {
+                    if (placed.shape().content() != null) {
+                        collect(placed.shape().content(), result);
+                    }
+                }
             }
         }
     }

@@ -155,6 +155,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         List<ParagraphStyle> namedStyles = readNamedStyles(stylesPart, paragraphStyles, paragraphRunFormats);
         DocxResources resources = new DocxResources(zip, readRelationships(zip, DocxConstants.DOCUMENT_PART), readExternalRelationships(zip, DocxConstants.DOCUMENT_PART));
         resources.headingStyles = readHeadingStyles(stylesPart);
+        resources.numbering = numbering;
         resources.defaultFontSize = readDocumentDefaults(stylesPart).fontSize();
         resources.tableStyles = readTableStyles(stylesPart);
         resources.defaultParagraphStyleId = defaultStyleId(stylesPart, "paragraph", paragraphLinks);
@@ -214,6 +215,8 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         private Boolean evenAndOddHeaders;
         /** Paragraph style id → heading level 1–6 (from styles.xml). */
         Map<String, Integer> headingStyles = Map.of();
+        /** The numbering definitions (numbering.xml), for the lists inside text boxes. */
+        Map<String, NumberingDefinition> numbering = Map.of();
         /** The media budget of this read. */
         final ReaderGuard.MediaBudget media;
         /** The chart point budget of this read. */
@@ -263,6 +266,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             this.themeColors = other.themeColors;
             this.evenAndOddHeaders = other.evenAndOddHeaders;
             this.headingStyles = other.headingStyles;
+            this.numbering = other.numbering;
             this.media = other.media;
             this.charts = other.charts;
             this.tableStyles = other.tableStyles;
@@ -2818,12 +2822,12 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         private List<Block> readTextBoxContent(XElement content) throws IOException {
             BlockCollector collector = new BlockCollector();
             for (XElement child : content.elements()) {
-                parseBodyElement(child, collector, new HashMap<>(), resources, warnings);
+                parseBodyElement(child, collector, resources.numbering, resources, warnings);
             }
 
             TextBoxContent.Flat flat = TextBoxContent.flatten(collector.toList());
             if (flat.simplified()) {
-                warn(warnings, "DOCX: a text box holds only paragraphs when read; lists, tables and boxes in it give their paragraphs, other content is not mapped.");
+                warn(warnings, "DOCX: a box or picture inside a text box gives its blocks when read; other content in it is not mapped.");
             }
             return flat.blocks();
         }

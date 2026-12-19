@@ -112,6 +112,7 @@ final class OdtStylesWriter {
 
         OdtShapes.writeDashStyles(writer);
         OdtShapes.writeMarkerStyles(writer, document);
+        OdtShapes.writeFrameStyle(writer, document);
         writeHeadingStyles(writer);
         writeNamedStyles(writer, document.styles(), defaults.fontSize().points());
         writeNamedCharacterStyles(writer, document.characterStyles(), defaults.fontSize().points());

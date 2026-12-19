@@ -293,6 +293,15 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
 - [x] Kept `numbering.xml` (.NET `e8bcfa4`): generated `w:num` go after the last existing `w:num`, else before
   `w:numIdMacAtCleanup`, else at the end (CT_Numbering order); the DOCX test validator reports a `w:num` after
   `w:numIdMacAtCleanup` (the changed copy of `impact-assessment-template-2023-reforms.docx` tripped it before the fix)
+- [x] Text boxes hold lists and tables (.NET `a940eb0`, ADR-0022 amendment): `TextBoxContent.holds` checks a box's
+  content (lists and tables of paragraphs, headings and form fields; labels unchanged); `TextBoxContent.flatten` keeps lists
+  and tables and recurses into items and cells (nested boxes give their blocks, pictures become paragraphs, empty items and
+  cells get an empty paragraph); the DOCX text box reader gets the document numbering, RTF and HTML use flatten/holds;
+  `ListScan`, `TableScan` and the ODT table enumeration descend into boxes, positioned areas and shape groups, and the
+  column widths of a box's tables are collected at the box width; ODT writes such a box as a Writer text frame (parent
+  style `Frame`, declared in styles.xml only when needed, name suffix `_F`, outline as `fo:border`); the RTF writer resets
+  the list level inside `\shptxt`; tests `DrawingShapeTest.holdsTablesAndLists` and the frame cases in
+  `CorpusFindingTest.readsGrowingOdtFrames` (nested frame in a list item)
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

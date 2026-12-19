@@ -347,6 +347,56 @@ class DrawingShapeTest {
                 new com.maganati.reglet.imaging.PdfRasterOptions().withResolution(72)).png();
     }
 
+    @Test
+    void holdsTablesAndLists() throws IOException {
+        // .NET a940eb0: a text box holds lists and tables (Word's own templates such as EquityLetter.dotx and LibreOffice's
+        // business cards put tables in boxes); they were read as their paragraphs, so the table was flattened.
+        com.maganati.reglet.TableBlock table = new com.maganati.reglet.TableBlock(List.of(
+                new com.maganati.reglet.TableRow(new com.maganati.reglet.TableCell("Name"), new com.maganati.reglet.TableCell("Ada")),
+                new com.maganati.reglet.TableRow(new com.maganati.reglet.TableCell("Phone"), new com.maganati.reglet.TableCell("123"))));
+        com.maganati.reglet.ListBlock list = new com.maganati.reglet.ListBlock("B", List.of(new com.maganati.reglet.ListItem(new Paragraph(new TextRun("First"))),
+                new com.maganati.reglet.ListItem(new Paragraph(new TextRun("Second")))));
+        DrawingShape box = new DrawingShape(ShapeKind.TEXT_BOX, pt(200), pt(120), List.of(new Paragraph(new TextRun("Card")), table, list), null)
+                .withWrap(ImageWrap.SQUARE).withOutline(Color.fromRgb(200, 0, 0));
+        PortableDocument document = new PortableDocument(new DocumentMetadata(), new Section(List.of(box, new Paragraph(new TextRun("After")))))
+                .withNumbering(List.of(new com.maganati.reglet.NumberingDefinition("B", List.of(new com.maganati.reglet.NumberingLevel().withKind(com.maganati.reglet.ListKind.BULLET)))));
+        for (DocumentFormat format : List.of(DocumentFormat.DOCX, DocumentFormat.ODT, DocumentFormat.RTF, DocumentFormat.HTML)) {
+            // HTML writes boxes in a positioned area only.
+            PortableDocument source = format != DocumentFormat.HTML ? document : document.withSections(List.of(new Section(List.of(
+                    new PositionedArea(pt(220), pt(140), List.of(new DrawingShape(ShapeKind.TEXT_BOX, pt(200), pt(120), box.content(), null)))))));
+            byte[] bytes = Packages.write(source, format);
+            List<String> errors = format == DocumentFormat.DOCX ? PackageValidators.docx(bytes) : format == DocumentFormat.ODT ? PackageValidators.odt(bytes) : List.of();
+            assertTrue(errors.isEmpty(), format + ": a box with a table is valid: " + errors);
+            PortableDocument read = Packages.read(bytes, format);
+            List<Block> all = read.sections().stream().flatMap(section -> section.blocks().stream()).toList();
+            DrawingShape back = all.stream().filter(DrawingShape.class::isInstance).map(DrawingShape.class::cast).findFirst()
+                    .orElseGet(() -> all.stream().filter(PositionedArea.class::isInstance).flatMap(area -> ((PositionedArea) area).items().stream()).findFirst().orElse(null));
+            List<com.maganati.reglet.TableBlock> tables = back == null ? List.of() : back.content().stream()
+                    .filter(com.maganati.reglet.TableBlock.class::isInstance).map(com.maganati.reglet.TableBlock.class::cast).toList();
+            List<com.maganati.reglet.ListBlock> lists = back == null ? List.of() : back.content().stream()
+                    .filter(com.maganati.reglet.ListBlock.class::isInstance).map(com.maganati.reglet.ListBlock.class::cast).toList();
+            assertTrue(tables.size() == 1 && tables.get(0).rows().size() == 2 && tables.get(0).rows().get(1).cells().size() == 2
+                    && lists.size() == 1 && lists.get(0).items().size() == 2, format + " keeps the table and the list of a text box: " + (back == null ? null : back.content()));
+            if (format == DocumentFormat.ODT) {
+                // A Writer text frame (parent "Frame"): LibreOffice reads any other frame as a drawing shape and drops the
+                // table. Its outline is the frame's border; the column styles are laid out across the box and declared.
+                String xml = Packages.readText(bytes, "content.xml");
+                assertTrue(Packages.readText(bytes, "styles.xml").contains("style:name=\"Frame\"") && xml.contains("style:parent-style-name=\"Frame\"")
+                        && xml.contains("fo:border=\"0.035cm solid #C80000\""), "ODT: the box is a text frame with its outline as border");
+                java.util.regex.Matcher used = java.util.regex.Pattern.compile("table:style-name=\"(co[^\"]+)\"").matcher(xml);
+                while (used.find()) {
+                    assertTrue(xml.contains("style:name=\"" + used.group(1) + "\""), "ODT: the column style " + used.group(1) + " of a table in a box is declared");
+                }
+                assertEquals(Color.fromRgb(200, 0, 0), back.outline(), "ODT: the outline of the frame is read back");
+            }
+        }
+
+        // The PDF lays the table out inside the box.
+        String text = new String(Packages.write(Packages.read(Packages.write(document, DocumentFormat.PDF), DocumentFormat.PDF), DocumentFormat.TEXT), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(text.contains("Phone") && text.contains("Second"), "the PDF draws the table and the list of the box: " + text);
+        assertThrows(IllegalArgumentException.class, () -> new DrawingShape(ShapeKind.LINE, pt(100), pt(0), List.of(table), null), "a label holds no table");
+    }
+
     private static DrawingShape only(PortableDocument document) {
         List<DrawingShape> shapes = document.sections().get(0).blocks().stream().filter(DrawingShape.class::isInstance).map(DrawingShape.class::cast).toList();
         assertEquals(1, shapes.size(), shapes.toString());

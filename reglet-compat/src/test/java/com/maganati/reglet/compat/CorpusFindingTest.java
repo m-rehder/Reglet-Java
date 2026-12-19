@@ -600,7 +600,7 @@ class CorpusFindingTest {
 
     @Test
     void readsGrowingOdtFrames() throws IOException {
-        // A frame of LibreOffice states its least height; a list and a table in it give their paragraphs.
+        // A frame of LibreOffice states its least height; a table in it stays a table.
         ReadResult read = odt("<text:p>x<draw:frame svg:width=\"100pt\"><draw:text-box fo:min-height=\"20pt\"><text:p>" + "word ".repeat(40).strip() + "</text:p>"
                 + "<table:table><table:table-column/><table:table-row><table:table-cell><text:p>cell</text:p></table:table-cell></table:table-row></table:table>"
                 + "</draw:text-box></draw:frame></text:p><text:p>y<draw:frame><draw:text-box fo:min-height=\"90pt\" fo:min-width=\"1pt\"><text:p>short</text:p></draw:text-box></draw:frame></text:p>");
@@ -609,7 +609,9 @@ class CorpusFindingTest {
         DrawingShape narrow = (DrawingShape) blocks(read.document()).get(3);
         assertEquals(100, grown.width().points(), 0.1);
         // The least height stays the height; the box grows with its text (it was an estimate of the grown height).
-        assertTrue(grown.growsWithText() && text(grown.content().get(1)).equals("cell"));
+        assertTrue(grown.growsWithText() && grown.content().get(0) instanceof Paragraph && grown.content().get(1) instanceof TableBlock cellTable
+                && cellTable.rows().size() == 1 && cellTable.rows().get(0).cells().size() == 1 && text(cellTable.rows().get(0).cells().get(0).blocks().get(0)).equals("cell"),
+                grown.content().toString());
         assertEquals(20, grown.height().points(), 0.1);
         assertTrue(narrow.growsWithText() && narrow.width().points() > 25 && narrow.width().points() < 60, narrow.width().toString());
         assertEquals(90, narrow.height().points(), 0.1);
@@ -617,7 +619,24 @@ class CorpusFindingTest {
         List<DrawingShape> zeroShapes = blocks(zero.document()).stream().filter(DrawingShape.class::isInstance).map(DrawingShape.class::cast).toList();
         assertTrue(zeroShapes.size() == 1 && zeroShapes.get(0).growsWithText() && zeroShapes.get(0).height().points() > 0,
                 "a frame with a least height of zero is read: " + zero.warnings());
-        assertTrue(read.warnings().stream().anyMatch(warning -> warning.message().contains("give their paragraphs")));
+        assertTrue(read.warnings().stream().noneMatch(warning -> warning.message().contains("inside a text box")), "a table in a frame is no longer reported");
+
+        // A frame in a list item in a frame (LibreOffice's letter template tdf131621): the inner frame gives its paragraphs,
+        // so every format keeps the address; RTF dropped it, as a text box holds no box.
+        PortableDocument nested = odt("<text:p>x<draw:frame svg:width=\"100pt\" svg:height=\"80pt\"><draw:text-box><text:list><text:list-item>"
+                + "<text:p><draw:frame svg:width=\"60pt\" svg:height=\"20pt\"><draw:text-box><text:p>Detmolder Str.</text:p></draw:text-box></draw:frame></text:p>"
+                + "</text:list-item></text:list></draw:text-box></draw:frame></text:p>").document();
+        List<Block> nestedContent = blocks(nested).stream().filter(DrawingShape.class::isInstance).map(DrawingShape.class::cast).findFirst().orElseThrow().content();
+        assertTrue(nestedContent.size() == 1 && nestedContent.get(0) instanceof ListBlock nestedList && nestedList.items().size() == 1
+                && nestedList.items().get(0).blocks().size() == 1 && text(nestedList.items().get(0).blocks().get(0)).equals("Detmolder Str."),
+                "a frame in a list item of a frame gives its paragraphs: " + nestedContent);
+        for (DocumentFormat format : List.of(DocumentFormat.DOCX, DocumentFormat.ODT, DocumentFormat.RTF)) {
+            PortableDocument back = Packages.read(Packages.write(nested, format), format);
+            assertTrue(new String(Packages.write(back, DocumentFormat.TEXT), StandardCharsets.UTF_8).contains("Detmolder Str."), format + " keeps the text of a list in a box");
+        }
+        assertThrows(IllegalArgumentException.class, () -> new DrawingShape(ShapeKind.TEXT_BOX, Length.fromPoints(10), Length.fromPoints(10),
+                List.of(new ListBlock("N", List.of(new ListItem(new DrawingShape(ShapeKind.TEXT_BOX, Length.fromPoints(5), Length.fromPoints(5),
+                        List.of(new Paragraph(new TextRun("in"))), null))))), null), "a text box holds no box, not even in a list item");
 
         // The border and the background of a frame; the colours of a shape among the defaults.
         DrawingShape frame = shape("<draw:frame draw:style-name=\"f\" svg:width=\"50pt\" svg:height=\"50pt\"><draw:text-box><text:p>x</text:p></draw:text-box></draw:frame>");
