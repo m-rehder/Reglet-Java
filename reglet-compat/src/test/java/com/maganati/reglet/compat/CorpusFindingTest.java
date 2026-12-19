@@ -161,6 +161,42 @@ class CorpusFindingTest {
     }
 
     @Test
+    void readsLibreOfficeTemplates() throws IOException {
+        // Phase 13c, LibreOffice's own templates (.NET 25e91b0, 47c68af): a template of styles only has no content.xml (it was refused) ...
+        ReadResult empty = read(zip("mimetype", "application/vnd.oasis.opendocument.text-template",
+                "styles.xml", "<office:document-styles xmlns:office='urn:oasis:names:tc:opendocument:xmlns:office:1.0' office:version='1.3'/>"), DocumentFormat.ODT);
+        assertEquals(1, empty.document().sections().size());
+        assertTrue(empty.warnings().stream().anyMatch(warning -> warning.message().contains("no content.xml")), "a template of styles only is read as an empty document, with a warning");
+
+        // ... a placeholder LibreOffice writes into DOCX (a temporary control showing its placeholder) became an empty form field
+        // before the paragraph; it is its text in the line, as text:placeholder is in ODT.
+        List<Block> blocks = docx("<w:p><w:r><w:t xml:space='preserve'>To </w:t></w:r><w:sdt><w:sdtPr><w:temporary/><w:showingPlcHdr/><w:text/></w:sdtPr>"
+                + "<w:sdtContent><w:r><w:t>Recipient's name</w:t></w:r></w:sdtContent></w:sdt></w:p>").sections().get(0).blocks();
+        assertEquals(1, blocks.size());
+        assertEquals("To Recipient's name", ((Paragraph) blocks.get(0)).inlines().stream().filter(TextRun.class::isInstance)
+                .map(inline -> ((TextRun) inline).text()).collect(java.util.stream.Collectors.joining()), "a LibreOffice placeholder is read as text in its line");
+
+        // ... the plain text shows the value of a document variable, as the PDF does ...
+        PortableDocument document = new PortableDocument(new DocumentMetadata().withVariables(Map.of("Kind", "Important!")),
+                new Section(new Paragraph(new DocVariableField("Kind"))));
+        assertTrue(new String(Packages.write(document, DocumentFormat.TEXT), StandardCharsets.UTF_8).contains("Important!"), "the plain text shows the value of a document variable");
+
+        // ... and older templates declare svg: and fo: with the W3C namespaces; their frames had no place and were dropped.
+        String frame = "<draw:frame text:anchor-type='page' svg:x='2cm' svg:y='5cm' svg:width='10cm'><draw:text-box fo:min-height='1cm'><text:p>Important!</text:p></draw:text-box></draw:frame>";
+        ReadResult odf = odt(frame);
+        PortableDocument aliased = read(zip(
+                "styles.xml", "<office:document-styles xmlns:office='urn:oasis:names:tc:opendocument:xmlns:office:1.0'/>",
+                "content.xml", "<office:document-content xmlns:office='urn:oasis:names:tc:opendocument:xmlns:office:1.0' xmlns:text='urn:oasis:names:tc:opendocument:xmlns:text:1.0'"
+                        + " xmlns:draw='urn:oasis:names:tc:opendocument:xmlns:drawing:1.0' xmlns:svg='http://www.w3.org/2000/svg' xmlns:fo='http://www.w3.org/1999/XSL/Format'>"
+                        + "<office:body><office:text>" + frame + "</office:text></office:body></office:document-content>"), DocumentFormat.ODT).document();
+        List<DrawingShape> shapes = aliased.sections().get(0).blocks().stream().filter(DrawingShape.class::isInstance).map(DrawingShape.class::cast).toList();
+        assertEquals(1, shapes.size(), "a frame in the W3C svg namespace is read: " + aliased.sections().get(0).blocks());
+        assertTrue(shapes.get(0).offsetX().points() > 56 && shapes.get(0).offsetX().points() < 57 && shapes.get(0).width().points() > 283 && shapes.get(0).width().points() < 284,
+                "with its place: " + shapes.get(0).offsetX() + " " + shapes.get(0).width());
+        assertEquals(1, odf.document().sections().get(0).blocks().stream().filter(DrawingShape.class::isInstance).count(), "the same frame in the ODF namespaces");
+    }
+
+    @Test
     void writesOdtContentsEntries() throws IOException {
         // The ODT writer built the entries from the Heading blocks and dropped the stored ones: contents over headings in styles
         // of their own came back empty, and numbers and page numbers of the entries were lost (.NET 3e7887a).

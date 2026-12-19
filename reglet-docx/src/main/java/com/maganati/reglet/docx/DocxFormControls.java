@@ -181,6 +181,12 @@ final class DocxFormControls {
             return null;
         }
 
+        // A temporary control showing its placeholder is a placeholder in the text (LibreOffice writes its placeholder
+        // fields so): it is read as its text, as the ODT reader reads text:placeholder, not as an empty form field.
+        if (properties.element(W.name("temporary")) != null && properties.element(W.name("showingPlcHdr")) != null) {
+            return null;
+        }
+
         XElement content = sdt.element(W.name("sdtContent"));
         String tag = val(properties, W, "tag");
         String id = val(properties, W, "id");

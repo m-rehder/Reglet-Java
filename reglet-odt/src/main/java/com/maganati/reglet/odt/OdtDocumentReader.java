@@ -122,7 +122,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         }
         XElement content = readXml(zip, "content.xml");
         if (content == null) {
-            throw new DocumentValidationException("The ODT package contains no content.xml.");
+            content = emptyContent(zip, warnings);
         }
         metadata = metadata.withVariables(readUserFields(content));
         XElement styles = readXml(zip, "styles.xml");
@@ -2751,7 +2751,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
 
         XElement root;
         try {
-            root = ReaderGuard.loadXml(context.media.read(entry, ResourceLimits.DEFAULT.maxImageBytes())).root();
+            root = withOdfNamespaces(ReaderGuard.loadXml(context.media.read(entry, ResourceLimits.DEFAULT.maxImageBytes())).root());
         } catch (DocumentValidationException | XmlException | IOException exception) {
             warn(context.warnings, "ODT: the embedded object '" + href + "' cannot be read and is not mapped.");
             return null;
@@ -3580,14 +3580,62 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         return RunFormat.of(format).toRun(text, format.characterStyleName());
     }
 
+    /**
+     * A template of styles only (LibreOffice's Default, Modern and Simple) has no content.xml; LibreOffice opens it as an
+     * empty document with its styles and page layout. Without styles.xml either the package holds no document.
+     */
+    private static XElement emptyContent(ZipReader zip, WarningList warnings) {
+        if (zip.entry("styles.xml") == null) {
+            throw new DocumentValidationException("The ODT package contains no content.xml.");
+        }
+        warn(warnings, "ODT: the package has no content.xml (a template of styles only); it is read as an empty document.");
+        return new XElement(OFFICE.name("document-content"), new XElement(OFFICE.name("body"), new XElement(OFFICE.name("text"))));
+    }
+
     private static XElement readXml(ZipReader zip, String part) throws IOException {
         ZipReader.Entry entry = zip.entry(part);
         if (entry == null) {
             return null;
         }
         try (InputStream stream = ReaderGuard.openBounded(entry)) {
-            return ReaderGuard.loadXml(stream).root();
+            return withOdfNamespaces(ReaderGuard.loadXml(stream).root());
         }
+    }
+
+    private static final XNamespace W3C_FO = XNamespace.get("http://www.w3.org/1999/XSL/Format");
+    private static final XNamespace W3C_SVG = XNamespace.get("http://www.w3.org/2000/svg");
+
+    private static XNamespace odfNamespace(XNamespace namespace) {
+        return namespace == W3C_FO ? FO : namespace == W3C_SVG ? SVG : null;
+    }
+
+    /**
+     * Older documents (among them templates LibreOffice still ships) declare fo: and svg: with the W3C namespaces;
+     * LibreOffice reads them as the ODF ones. Without this the positions, sizes, margins and fonts in them were lost.
+     */
+    static XElement withOdfNamespaces(XElement root) {
+        if (root == null || root.descendantsAndSelf().stream().flatMap(element -> element.attributes().stream()).noneMatch(attribute -> attribute.isNamespaceDeclaration()
+                && (attribute.value().equals(W3C_FO.uri()) || attribute.value().equals(W3C_SVG.uri())))) {
+            return root;
+        }
+        for (XElement element : root.descendantsAndSelf()) {
+            XNamespace elementNamespace = odfNamespace(element.name().namespace());
+            if (elementNamespace != null) {
+                element.setName(elementNamespace.name(element.name().localName()));
+            }
+            List<XAttribute> attributes = element.attributes();
+            if (attributes.stream().anyMatch(attribute -> attribute.isNamespaceDeclaration() || odfNamespace(attribute.name().namespace()) != null)) {
+                element.removeAttributes();
+                for (XAttribute attribute : attributes) {
+                    if (attribute.isNamespaceDeclaration() && odfNamespace(XNamespace.get(attribute.value())) != null) {
+                        continue;
+                    }
+                    XNamespace namespace = odfNamespace(attribute.name().namespace());
+                    element.add(namespace != null ? new XAttribute(namespace.name(attribute.name().localName()), attribute.value()) : new XAttribute(attribute.name(), attribute.value()));
+                }
+            }
+        }
+        return root;
     }
 
     private record SectionProps(PageSize pageSize, PageMargins margins, PageOrientation orientation, PageBorders pageBorders) {}

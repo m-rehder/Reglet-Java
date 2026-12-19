@@ -264,6 +264,12 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
 - [x] Page operations and the rewriter leave out the signatures they break (.NET `ceba156`): a field's `/V` whose dictionary has
   `/ByteRange`, the catalog's `/Perms` and `/DSS`, and the AcroForm's `/SigFlags` (`PdfPageOperations.isBrokenSignature`, used
   by both remaps); the signature fields stay empty; test in `PdfLongTermSignatureTest`
+- [x] LibreOffice templates (.NET `25e91b0`, `47c68af`): an ODT without `content.xml` but with `styles.xml` is read as an
+  empty document (reported); a DOCX content control with `w:temporary` and `w:showingPlcHdr` is read as its text; the plain
+  text writer shows a `DocVariableField`'s value from the metadata variables; the ODT reader maps `fo:`/`svg:` in the W3C
+  namespaces to the ODF ones on every XML part it reads (`OdtDocumentReader.withOdfNamespaces`); the twelve templates are
+  test resources (`compat/libreoffice-templates`, MPL 2.0, with README); tests `LibreOfficeTemplateTest`,
+  `CorpusFindingTest.readsLibreOfficeTemplates`
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The
