@@ -212,7 +212,11 @@ final class OdtShapes {
                     writer.writeAttributeString("fo", "padding-top", OdtNamespaces.FO, cm(insets.top().points()));
                     writer.writeAttributeString("fo", "padding-bottom", OdtNamespaces.FO, cm(insets.bottom().points()));
                 } else {
-                    writer.writeAttributeString("fo", "padding", OdtNamespaces.FO, "0.14cm");
+                    // Each side on its own: LibreOffice ignores the fo:padding shorthand on a frame it reads as a drawing
+                    // shape, and its text then touched the outline.
+                    for (String side : List.of("left", "right", "top", "bottom")) {
+                        writer.writeAttributeString("fo", "padding-" + side, OdtNamespaces.FO, "0.14cm");
+                    }
                 }
                 writer.writeAttributeString("fo", "border", OdtNamespaces.FO, isTextFrame(shape) && shape.outline() != null
                         ? cm(shape.outlineWidth().points()) + " " + (shape.dash() == ShapeDash.DASH ? "dashed" : shape.dash() == ShapeDash.DOT ? "dotted" : "solid") + " " + shape.outline()

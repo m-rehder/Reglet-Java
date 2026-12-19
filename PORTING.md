@@ -302,6 +302,8 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   style `Frame`, declared in styles.xml only when needed, name suffix `_F`, outline as `fo:border`); the RTF writer resets
   the list level inside `\shptxt`; tests `DrawingShapeTest.holdsTablesAndLists` and the frame cases in
   `CorpusFindingTest.readsGrowingOdtFrames` (nested frame in a list item)
+- [x] ODT text box default room per side (.NET `6e0d3df`): `fo:padding-left/right/top/bottom="0.14cm"` instead of the
+  `fo:padding` shorthand, which LibreOffice ignores on a frame it reads as a drawing shape; `DrawingShapeTest.keepsTextInsets`
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

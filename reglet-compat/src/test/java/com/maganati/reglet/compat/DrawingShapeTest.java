@@ -313,7 +313,11 @@ class DrawingShapeTest {
         com.maganati.reglet.PageMargins word = only(Packages.read(Packages.write(plain, DocumentFormat.DOCX), DocumentFormat.DOCX)).textInsets();
         assertTrue(word != null && near(word.left(), 7.2) && near(word.top(), 3.6), "DOCX without insets: Word's defaults: " + word);
         byte[] odt = Packages.write(plain, DocumentFormat.ODT);
-        odt = Packages.replacePart(odt, "content.xml", Packages.readText(odt, "content.xml").replace("fo:padding=\"0.14cm\"", ""));
+        // The default room is written per side: LibreOffice ignores the fo:padding shorthand on a frame it reads as a drawing
+        // shape, so the text touched the outline.
+        String content = Packages.readText(odt, "content.xml");
+        assertTrue(content.contains("fo:padding-left=\"0.14cm\"") && !content.contains("fo:padding="), "ODT writes the default room of a box per side");
+        odt = Packages.replacePart(odt, "content.xml", content.replaceAll("fo:padding-(left|right|top|bottom)=\"0.14cm\"", ""));
         com.maganati.reglet.PageMargins none = only(Packages.read(odt, DocumentFormat.ODT)).textInsets();
         assertTrue(none != null && near(none.left(), 0) && near(none.top(), 0), "an ODT frame without padding has none: " + none);
 
