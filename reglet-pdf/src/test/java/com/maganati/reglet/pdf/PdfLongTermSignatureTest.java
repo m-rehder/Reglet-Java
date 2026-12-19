@@ -104,6 +104,18 @@ class PdfLongTermSignatureTest {
         ByteArrayOutputStream extracted = new ByteArrayOutputStream();
         PdfPageOperations.extract(new ByteArrayInputStream(withStore), 1, 1, extracted);
         assertTrue(extracted.size() > 0);
+
+        // The copies break the signature: it is left out (with the DSS), not kept for viewers to report as tampered with (.NET ceba156).
+        ByteArrayOutputStream merged = new ByteArrayOutputStream();
+        PdfPageOperations.merge(List.of(new ByteArrayInputStream(withStore), new ByteArrayInputStream(withStore)), merged);
+        ByteArrayOutputStream rewritten = new ByteArrayOutputStream();
+        PdfRewriter.rewrite(new ByteArrayInputStream(withStore), rewritten);
+        for (ByteArrayOutputStream copy : List.of(extracted, merged, rewritten)) {
+            byte[] bytes = copy.toByteArray();
+            assertEquals(0, PdfSignatureReader.read(bytes).size(), "no broken signature is left");
+            assertFalse(new String(bytes, StandardCharsets.ISO_8859_1).contains("/DSS"), "no DSS is left");
+            assertFalse(new PdfDocumentReader().read(new ByteArrayInputStream(bytes)).document().sections().isEmpty(), "the copy is readable");
+        }
     }
 
     @Test

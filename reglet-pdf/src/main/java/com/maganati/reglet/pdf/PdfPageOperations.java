@@ -34,7 +34,10 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.IntFunction;
 
-/** Extracts and merges pages of PDF files without re-rendering them: the page objects and what they use are copied. */
+/**
+ * Extracts and merges pages of PDF files without re-rendering them: the page objects and what they use are copied.
+ * Signatures do not survive: their values are left out and the signature fields stay empty.
+ */
 public final class PdfPageOperations {
     private static final List<String> INHERITABLE_KEYS = List.of("Resources", "MediaBox", "CropBox", "Rotate");
     private static final int DROPPED = -1;
@@ -162,7 +165,7 @@ public final class PdfPageOperations {
             if (value instanceof PdfDictionary dictionary) {
                 Map<String, PdfValue> entries = new LinkedHashMap<>();
                 dictionary.entries().forEach((key, item) -> {
-                    if (!leavesCopiedAnnotations(file, dictionary, key, item)) {
+                    if (!leavesCopiedAnnotations(file, dictionary, key, item) && !isBrokenSignature(file, dictionary, key, item)) {
                         entries.put(key, remap(file, item));
                     }
                 });
@@ -591,5 +594,22 @@ public final class PdfPageOperations {
             default -> {
             }
         }
+    }
+
+    /**
+     * Whether an entry belongs to a signature the copy breaks: the signature value of a field (it covers the bytes of the
+     * source file), the catalog's /Perms and /DSS, and the AcroForm's /SigFlags. Left out, the field stays as an empty
+     * signature field; kept, viewers showed the document as tampered with.
+     */
+    static boolean isBrokenSignature(PdfFile file, PdfDictionary dictionary, String key, PdfValue value) {
+        return switch (key) {
+            case "V" -> {
+                PdfDictionary target = file.dictionary(value);
+                yield target != null && target.get("ByteRange") != null;
+            }
+            case "Perms", "DSS" -> dictionary.get("Type") instanceof PdfName type && type.name().equals("Catalog");
+            case "SigFlags" -> dictionary.get("Fields") != null;
+            default -> false;
+        };
     }
 }

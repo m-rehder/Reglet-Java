@@ -20,7 +20,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** Writes a PDF anew from its reachable objects: unencrypted, without old revisions, optionally with new metadata. */
+/**
+ * Writes a PDF anew from its reachable objects: unencrypted, without old revisions, optionally with new metadata. Signatures
+ * do not survive the rewrite: their values are left out and the signature fields stay empty.
+ */
 public final class PdfRewriter {
     private static final int NEW_OBJECT = Integer.MIN_VALUE;
 
@@ -47,11 +50,13 @@ public final class PdfRewriter {
     }
 
     private static final class Copier {
+        final PdfFile file;
         final PdfFileWriter writer;
         final Map<Integer, Integer> map = new HashMap<>();
         final List<int[]> queue = new ArrayList<>();
 
-        Copier(PdfFileWriter writer) {
+        Copier(PdfFile file, PdfFileWriter writer) {
+            this.file = file;
             this.writer = writer;
         }
 
@@ -76,7 +81,11 @@ public final class PdfRewriter {
             }
             if (value instanceof PdfDictionary dictionary) {
                 Map<String, PdfValue> entries = new LinkedHashMap<>();
-                dictionary.entries().forEach((key, item) -> entries.put(key, remap(item)));
+                dictionary.entries().forEach((key, item) -> {
+                    if (!PdfPageOperations.isBrokenSignature(file, dictionary, key, item)) {
+                        entries.put(key, remap(item));
+                    }
+                });
                 return new PdfDictionary(entries);
             }
             if (value instanceof PdfStreamValue stream) {
@@ -102,7 +111,7 @@ public final class PdfRewriter {
         // Buffered so that a failure leaves nothing in the caller's stream.
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         PdfFileWriter writer = new PdfFileWriter(buffer);
-        Copier copier = new Copier(writer);
+        Copier copier = new Copier(file, writer);
         int newRoot = copier.copyReference(root.objectNumber());
         Integer newInfo;
         if (metadata != null) {

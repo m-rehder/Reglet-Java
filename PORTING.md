@@ -261,6 +261,9 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   LibreOffice writes it; LibreOffice verifies the signature element without the root's declarations, so the prefixed version
   made it report the signature invalid; test in `OdtCryptoTest.signaturesVerifyAcrossDotNet`. `signed-net.odt` and
   `signed-enc-net.odt` are still those of .NET 1.13.0 (with `dsig:version`; they only have to open and verify)
+- [x] Page operations and the rewriter leave out the signatures they break (.NET `ceba156`): a field's `/V` whose dictionary has
+  `/ByteRange`, the catalog's `/Perms` and `/DSS`, and the AcroForm's `/SigFlags` (`PdfPageOperations.isBrokenSignature`, used
+  by both remaps); the signature fields stay empty; test in `PdfLongTermSignatureTest`
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

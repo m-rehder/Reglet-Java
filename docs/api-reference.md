@@ -3135,7 +3135,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 
 #### PdfPageOperations
 
-`final class PdfPageOperations` — Extracts and merges pages of PDF files without re-rendering them: the page objects and what they use are copied.
+`final class PdfPageOperations` — Extracts and merges pages of PDF files without re-rendering them: the page objects and what they use are copied. Signatures do not survive: their values are left out and the signature fields stay empty.
 
 - `static void extract(InputStream source, List<Integer> pages, OutputStream destination) throws IOException` — Extracts the given pages (1-based) in the given order; a page may repeat.
 - `static void extract(InputStream source, int fromPage, int toPage, OutputStream destination) throws IOException` — Extracts the pages fromPage..toPage (1-based, inclusive).
@@ -3182,7 +3182,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 
 #### PdfRewriter
 
-`final class PdfRewriter` — Writes a PDF anew from its reachable objects: unencrypted, without old revisions, optionally with new metadata.
+`final class PdfRewriter` — Writes a PDF anew from its reachable objects: unencrypted, without old revisions, optionally with new metadata. Signatures do not survive the rewrite: their values are left out and the signature fields stay empty.
 
 - `static void rewrite(InputStream source, OutputStream destination) throws IOException`
 - `static void rewrite(InputStream source, OutputStream destination, DocumentMetadata metadata, PdfReadOptions options) throws IOException`
