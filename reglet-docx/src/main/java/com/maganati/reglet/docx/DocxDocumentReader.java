@@ -2574,7 +2574,8 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                         .withVerticalRelativeTo(placement.verticalRelativeTo())
                         .withHorizontalAlignment(placement.horizontalAlignment())
                         .withVerticalAlignment(placement.verticalAlignment())
-                        .withAltText(docPr != null ? docPr.attributeValue(XName.of("descr")) : null));
+                        .withAltText(docPr != null ? docPr.attributeValue(XName.of("descr")) : null)
+                        .withTextInsets(kind == ShapeKind.TEXT_BOX ? bodyInsets(wsp.element(WPS.name("bodyPr"))) : null));
             } catch (IllegalArgumentException exception) {
                 warn(warnings, "DOCX: a shape with an invalid size or path is not mapped when reading.");
             }
@@ -2839,6 +2840,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                         .withFill(fill.color())
                         .withOutline(outline.color())
                         .withOutlineWidth(Length.fromPoints(weight != null && weight > 0 ? weight : 0.75))
+                        .withTextInsets(vmlInsets(attr(shape.element(VML.name("textbox")), "inset")))
                         .withWrap(inGroup ? ImageWrap.NONE : vmlWrap(shape, style))
                         .withOffsetX(placement.offsetX())
                         .withOffsetY(placement.offsetY())
@@ -3068,6 +3070,30 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                     warn(warnings, "DOCX: a shape without text in a VML group is not mapped when reading.");
                 }
             }
+        }
+
+        /**
+         * The insets of a text box (a:bodyPr lIns, tIns, rIns, bIns in EMU); a missing one is Word's default (0.1 in left and
+         * right, 0.05 in top and bottom). An invalid value is the default too.
+         */
+        private static PageMargins bodyInsets(XElement bodyPr) {
+            return new PageMargins(bodyInset(bodyPr, "tIns", 45720), bodyInset(bodyPr, "rIns", 91440), bodyInset(bodyPr, "bIns", 45720), bodyInset(bodyPr, "lIns", 91440));
+        }
+
+        private static Length bodyInset(XElement bodyPr, String name, long fallback) {
+            Long emu = integerLong(bodyPr != null ? bodyPr.attributeValue(XName.of(name)) : null);
+            return Length.fromPoints((emu != null && emu >= 0 && emu <= 51206400 ? emu : fallback) / 12700.0);
+        }
+
+        /** The insets of a VML text box (v:textbox inset: left, top, right, bottom; a missing one is the default). */
+        private static PageMargins vmlInsets(String inset) {
+            String[] parts = (inset != null ? inset : "").split(",", -1);
+            return new PageMargins(vmlInset(parts, 1, 3.6), vmlInset(parts, 2, 7.2), vmlInset(parts, 3, 3.6), vmlInset(parts, 0, 7.2));
+        }
+
+        private static Length vmlInset(String[] parts, int index, double fallback) {
+            Double points = index < parts.length ? vmlLength(parts[index].trim()) : null;
+            return Length.fromPoints(points != null && points >= 0 && points <= 4032 ? points : fallback);
         }
 
         /** A VML length in points; a number without a unit counts pixels. */

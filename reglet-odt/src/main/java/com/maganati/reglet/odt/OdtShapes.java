@@ -8,6 +8,7 @@ import com.maganati.reglet.ImageWrap;
 import com.maganati.reglet.Length;
 import com.maganati.reglet.ListBlock;
 import com.maganati.reglet.ListItem;
+import com.maganati.reglet.PageMargins;
 import com.maganati.reglet.PortableDocument;
 import com.maganati.reglet.PositionedArea;
 import com.maganati.reglet.Section;
@@ -104,7 +105,13 @@ final class OdtShapes {
                 ? "_L" + shape.labelHorizontalAlignment().ordinal() + shape.labelVerticalAlignment().ordinal()
                     + "_" + (long) NetMath.round(shape.labelOffsetX().points() * 100) + "_" + (long) NetMath.round(shape.labelOffsetY().points() * 100)
                 : "";
-        return "PDShape_" + kind + "_" + fill + "_" + outline + "_" + dash + "_" + wrapName(shape.wrap(), FloatPlacement.of(shape)) + arrows + label + (centered ? "_M" : "");
+        // Insets only add to the name, in hundredths of a point (top, right, bottom, left).
+        PageMargins i = shape.kind() == ShapeKind.TEXT_BOX ? shape.textInsets() : null;
+        String insets = i != null
+                ? "_I" + (long) NetMath.round(i.top().points() * 100) + "_" + (long) NetMath.round(i.right().points() * 100)
+                    + "_" + (long) NetMath.round(i.bottom().points() * 100) + "_" + (long) NetMath.round(i.left().points() * 100)
+                : "";
+        return "PDShape_" + kind + "_" + fill + "_" + outline + "_" + dash + "_" + wrapName(shape.wrap(), FloatPlacement.of(shape)) + arrows + label + insets + (centered ? "_M" : "");
     }
 
     /** The graphic style name of a floating group; it holds only the wrapping and the position. */
@@ -174,7 +181,15 @@ final class OdtShapes {
             }
             if (shape.kind() == ShapeKind.TEXT_BOX) {
                 writer.writeAttributeString("draw", "auto-grow-height", OdtNamespaces.DRAW, "false");
-                writer.writeAttributeString("fo", "padding", OdtNamespaces.FO, "0.14cm");
+                PageMargins insets = shape.textInsets();
+                if (insets != null) {
+                    writer.writeAttributeString("fo", "padding-left", OdtNamespaces.FO, cm(insets.left().points()));
+                    writer.writeAttributeString("fo", "padding-right", OdtNamespaces.FO, cm(insets.right().points()));
+                    writer.writeAttributeString("fo", "padding-top", OdtNamespaces.FO, cm(insets.top().points()));
+                    writer.writeAttributeString("fo", "padding-bottom", OdtNamespaces.FO, cm(insets.bottom().points()));
+                } else {
+                    writer.writeAttributeString("fo", "padding", OdtNamespaces.FO, "0.14cm");
+                }
                 writer.writeAttributeString("fo", "border", OdtNamespaces.FO, "none");
                 if (entry.centered()) {
                     writer.writeAttributeString("draw", "textarea-vertical-align", OdtNamespaces.DRAW, "middle");

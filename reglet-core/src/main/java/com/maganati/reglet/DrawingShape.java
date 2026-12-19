@@ -29,6 +29,7 @@ public final class DrawingShape extends Block implements Cloneable {
     private Length offsetX;
     private Length offsetY;
     private String altText;
+    private PageMargins textInsets;
 
     private final ShapeKind kind;
     private final Length width;
@@ -417,6 +418,22 @@ public final class DrawingShape extends Block implements Cloneable {
     public DrawingShape withAltText(String value) {
         DrawingShape copy = copy();
         copy.altText = value;
+        return copy;
+    }
+
+    /**
+     * The space between the edge of a {@link ShapeKind#TEXT_BOX} and its text. Null means the default of the format written:
+     * Word's 0.1 in left and right and 0.05 in top and bottom in DOCX and RTF, 0.14 cm (4 pt) in ODT and PDF. The readers set it
+     * as the source means it, so a text box keeps the room for its text across formats.
+     */
+    public PageMargins textInsets() {
+        return textInsets;
+    }
+
+    /** Returns a copy with {@link #textInsets()} set. */
+    public DrawingShape withTextInsets(PageMargins value) {
+        DrawingShape copy = copy();
+        copy.textInsets = value;
         return copy;
     }
 

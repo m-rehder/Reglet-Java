@@ -2253,6 +2253,31 @@ public final class OdtDocumentReader implements DocumentFormatReader {
     }
 
     /**
+     * The padding of a text box (fo:padding and its sides); a frame without one has none (the ODF default), another shape
+     * with text keeps the default of the format it is written to.
+     */
+    private static PageMargins textInsets(XElement properties, boolean frame) {
+        Length all = parseLength(attr(properties, FO, "padding"));
+        Length top = side(properties, "top", all);
+        Length right = side(properties, "right", all);
+        Length bottom = side(properties, "bottom", all);
+        Length left = side(properties, "left", all);
+        if (top == null && right == null && bottom == null && left == null && !frame) {
+            return null;
+        }
+        return new PageMargins(validInset(top), validInset(right), validInset(bottom), validInset(left));
+    }
+
+    private static Length side(XElement properties, String side, Length all) {
+        Length value = parseLength(attr(properties, FO, "padding-" + side));
+        return value != null ? value : all;
+    }
+
+    private static Length validInset(Length length) {
+        return length != null && length.points() >= 0 && length.points() <= 4032 ? length : Length.ZERO;
+    }
+
+    /**
      * Reads a shape or text box (ADR-0022): the drawing objects of {@link #BASIC_SHAPES} and a frame with a text box. Solid
      * fill and outline are mapped; a rotated line comes back as an unrotated line between its end points. The member of a
      * group has the place worked out for it and no wrapping.
@@ -2470,7 +2495,8 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                     .withVerticalRelativeTo(placement.verticalRelativeTo())
                     .withHorizontalAlignment(placement.horizontalAlignment())
                     .withVerticalAlignment(placement.verticalAlignment())
-                    .withAltText(title != null ? title.value() : null);
+                    .withAltText(title != null ? title.value() : null)
+                    .withTextInsets(kind == ShapeKind.TEXT_BOX ? textInsets(properties, shape.equals("frame")) : null);
         } catch (IllegalArgumentException exception) {
             warn(warnings, "ODT: a shape with an invalid size or path is not mapped when reading.");
             return null;

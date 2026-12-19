@@ -1010,6 +1010,12 @@ final class RtfBuilder {
             shapeProperty("lineColor", bgr(shape.outline()));
             shapeProperty("lineWidth", Math.round(shape.outlineWidth().points() * 12700));
         }
+        if (shape.textInsets() != null) {
+            shapeProperty("dxTextLeft", Math.round(shape.textInsets().left().points() * 12700));
+            shapeProperty("dyTextTop", Math.round(shape.textInsets().top().points() * 12700));
+            shapeProperty("dxTextRight", Math.round(shape.textInsets().right().points() * 12700));
+            shapeProperty("dyTextBottom", Math.round(shape.textInsets().bottom().points() * 12700));
+        }
         out.append("{\\shptxt ");
 
         // The box's paragraphs are not in the table or list around its anchor.

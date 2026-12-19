@@ -296,6 +296,42 @@ class DrawingShapeTest {
 
     /** Arrowhead sizes (Word's w and len), the line cut back under a filled head in the PDF, and the arrows of a VML line (.NET f5e6f60). */
     @Test
+    void keepsTextInsets() throws IOException {
+        // Phase 13c (.NET ab73390): the room between the edge of a text box and its text. Without it every format took its own
+        // default, and LibreOffice cut off the text of a narrow ODT frame written to DOCX (Word's 0.1 in a side instead of none).
+        com.maganati.reglet.PageMargins insets = new com.maganati.reglet.PageMargins(pt(1), pt(2), pt(3), pt(4));
+        PortableDocument document = new PortableDocument(new DocumentMetadata(), new Section(List.of(box("Inset").withTextInsets(insets))));
+        for (DocumentFormat format : List.of(DocumentFormat.DOCX, DocumentFormat.ODT, DocumentFormat.RTF)) {
+            DrawingShape back = only(Packages.read(Packages.write(document, format), format));
+            com.maganati.reglet.PageMargins read = back.textInsets();
+            assertTrue(read != null && near(read.top(), 1) && near(read.right(), 2) && near(read.bottom(), 3) && near(read.left(), 4),
+                    format + " keeps the insets of a text box: " + read);
+        }
+
+        // What the source means without a value: Word's defaults in DOCX, none for an ODT frame.
+        PortableDocument plain = new PortableDocument(new DocumentMetadata(), new Section(List.of(box("Plain"))));
+        com.maganati.reglet.PageMargins word = only(Packages.read(Packages.write(plain, DocumentFormat.DOCX), DocumentFormat.DOCX)).textInsets();
+        assertTrue(word != null && near(word.left(), 7.2) && near(word.top(), 3.6), "DOCX without insets: Word's defaults: " + word);
+        byte[] odt = Packages.write(plain, DocumentFormat.ODT);
+        odt = Packages.replacePart(odt, "content.xml", Packages.readText(odt, "content.xml").replace("fo:padding=\"0.14cm\"", ""));
+        com.maganati.reglet.PageMargins none = only(Packages.read(odt, DocumentFormat.ODT)).textInsets();
+        assertTrue(none != null && near(none.left(), 0) && near(none.top(), 0), "an ODT frame without padding has none: " + none);
+
+        // The PDF lays the text out inside the insets.
+        assertTrue(Packages.write(document, DocumentFormat.PDF).length > 0);
+    }
+
+    private static DrawingShape only(PortableDocument document) {
+        List<DrawingShape> shapes = document.sections().get(0).blocks().stream().filter(DrawingShape.class::isInstance).map(DrawingShape.class::cast).toList();
+        assertEquals(1, shapes.size(), shapes.toString());
+        return shapes.get(0);
+    }
+
+    private static boolean near(Length length, double points) {
+        return Math.abs(length.points() - points) < 0.05;
+    }
+
+    @Test
     void keepsArrowSizes() throws IOException {
         DrawingShape sized = new DrawingShape(ShapeKind.LINE, pt(100), pt(0)).withOutline(Color.BLACK).withOutlineWidth(pt(2))
                 .withStartArrow(ShapeArrow.TRIANGLE).withStartArrowWidth(ShapeArrowSize.LARGE).withStartArrowLength(ShapeArrowSize.SMALL)

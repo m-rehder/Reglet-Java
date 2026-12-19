@@ -1496,7 +1496,16 @@ final class DocxPackageBuilder {
         }
 
         writer.writeStartElement("wps", "bodyPr", WPS);
-        if (insetScale < 1) {
+        if (shape.kind() == ShapeKind.TEXT_BOX && shape.textInsets() != null) {
+            // The shape's own insets, shrunk with a shrunk diagram (an area's shapes keep theirs).
+            PageMargins insets = shape.textInsets();
+            double scale = insetScale > 0 && insetScale < 1 ? insetScale : 1;
+            String[] names = { "lIns", "tIns", "rIns", "bIns" };
+            Length[] values = { insets.left(), insets.top(), insets.right(), insets.bottom() };
+            for (int i = 0; i < names.length; i++) {
+                writer.writeAttributeString(names[i], Long.toString(DocxUnits.emu(values[i].points() * scale)));
+            }
+        } else if (insetScale < 1) {
             // A shrunk diagram shrinks the text margins too (Word's defaults: 0.1 in left and right, 0.05 in top and bottom).
             String[] names = { "lIns", "tIns", "rIns", "bIns" };
             int[] emus = { 91440, 45720, 91440, 45720 };

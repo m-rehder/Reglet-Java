@@ -370,7 +370,16 @@ final class PdfBlockRenderer {
             page.beginRotation(x + width / 2, y + height / 2, shape.rotation());
         }
         page.drawShape(shape, width, height, x, y);
-        if (shape.kind() == ShapeKind.TEXT_BOX) {
+        if (shape.kind() == ShapeKind.TEXT_BOX && shape.textInsets() != null) {
+            // The insets of the box, shrunk with a box drawn smaller; the text is laid out in what is left.
+            com.maganati.reglet.PageMargins insets = shape.textInsets();
+            double scale = shape.width().points() > 0 ? width / shape.width().points() : 1;
+            double left = insets.left().points() * scale;
+            double right = insets.right().points() * scale;
+            double top = insets.top().points() * scale;
+            double bottom = insets.bottom().points() * scale;
+            drawTextBoxContent(shape.content(), Math.max(1, width - left - right), Math.max(1, height - top - bottom), x + left, y + bottom, 0);
+        } else if (shape.kind() == ShapeKind.TEXT_BOX) {
             drawTextBoxContent(shape.content(), width, height, x, y, inset);
         } else if (shape.content() != null) {
             // The label of a line, as wide as its longest line, aligned in the box as LibreOffice aligns it (also on a bent

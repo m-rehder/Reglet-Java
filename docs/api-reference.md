@@ -648,6 +648,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `ShapeArrow startArrow()` — The mark at the start of a `ShapeKind.LINE` (its top left end) or of an open `ShapeKind.FREEFORM` (its first point); other kinds draw none.
 - `ShapeArrowSize startArrowLength()` — The length of the start mark along the line.
 - `ShapeArrowSize startArrowWidth()` — The width of the start mark across the line.
+- `PageMargins textInsets()` — The space between the edge of a `ShapeKind.TEXT_BOX` and its text. Null means the default of the format written: Word's 0.1 in left and right and 0.05 in top and bottom in DOCX and RTF, 0.14 cm (4 pt) in ODT and PDF. The readers set it as the source means it, so a text box keeps the room for its text across formats.
 - `VerticalFloatAlignment verticalAlignment()` — Aligns a floating object within `verticalRelativeTo()`; when set, `offsetY()` is ignored.
 - `VerticalAnchor verticalRelativeTo()` — What `offsetY()` or `verticalAlignment()` of a floating object counts from; the paragraph by default.
 - `Length width()` — The width of the bounding box.
@@ -671,6 +672,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `DrawingShape withStartArrow(ShapeArrow value)` — Returns a copy with `startArrow()` set.
 - `DrawingShape withStartArrowLength(ShapeArrowSize value)` — Returns a copy with `startArrowLength()` set.
 - `DrawingShape withStartArrowWidth(ShapeArrowSize value)` — Returns a copy with `startArrowWidth()` set.
+- `DrawingShape withTextInsets(PageMargins value)` — Returns a copy with `textInsets()` set.
 - `DrawingShape withVerticalAlignment(VerticalFloatAlignment value)` — Returns a copy with `verticalAlignment()` set.
 - `DrawingShape withVerticalRelativeTo(VerticalAnchor value)` — Returns a copy with `verticalRelativeTo()` set.
 - `DrawingShape withWrap(ImageWrap value)` — Returns a copy with `wrap()` set.

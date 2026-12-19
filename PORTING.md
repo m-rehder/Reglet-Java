@@ -270,6 +270,11 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   namespaces to the ODF ones on every XML part it reads (`OdtDocumentReader.withOdfNamespaces`); the twelve templates are
   test resources (`compat/libreoffice-templates`, MPL 2.0, with README); tests `LibreOfficeTemplateTest`,
   `CorpusFindingTest.readsLibreOfficeTemplates`
+- [x] `DrawingShape.textInsets()` (.NET `ab73390`): read from DOCX `a:bodyPr` lIns/tIns/rIns/bIns and VML `v:textbox inset`
+  (missing: Word's defaults), ODT `fo:padding` and its sides (a frame without: none, another shape: null) and RTF
+  `dxTextLeft`/`dyTextTop`/`dxTextRight`/`dyTextBottom` (missing: Word's defaults); written to DOCX (scaled with a shrunk
+  diagram), ODT (`fo:padding-*`, style name suffix `_I…`) and RTF; the PDF lays the text out inside them; unset changes no
+  output; test `DrawingShapeTest.keepsTextInsets`
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

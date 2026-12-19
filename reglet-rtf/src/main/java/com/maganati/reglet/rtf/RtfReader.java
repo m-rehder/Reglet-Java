@@ -2299,11 +2299,19 @@ final class RtfReader {
                 .withFill(filled != null && filled == 0 ? null : bgr(fill != null ? fill : 0xFFFFFF))
                 .withOutline(line != null && line == 0 ? null : bgr(lineColor != null ? lineColor : 0))
                 .withOutlineWidth(Length.fromPoints(lineWidth != null && lineWidth > 0 ? lineWidth / 12700.0 : 0.75))
+                // The text insets in EMU; a missing one is Word's default (0.1 in left and right, 0.05 in top and bottom).
+                .withTextInsets(new PageMargins(inset(shape, "dyTextTop", 45720), inset(shape, "dxTextRight", 91440),
+                        inset(shape, "dyTextBottom", 45720), inset(shape, "dxTextLeft", 91440)))
                 .withWrap(wrap)
                 .withOffsetX(Length.fromPoints(shape.left / 20.0))
                 .withOffsetY(Length.fromPoints(shape.top / 20.0))
                 .withHorizontalRelativeTo(shape.horizontal)
                 .withVerticalRelativeTo(shape.vertical));
+    }
+
+    private static Length inset(ShapeBuilder shape, String name, int fallback) {
+        Integer emu = shapeNumber(shape, name);
+        return Length.fromPoints((emu != null && emu >= 0 && emu <= 51206400 ? emu : fallback) / 12700.0);
     }
 
     private static Integer shapeNumber(ShapeBuilder shape, String name) {
