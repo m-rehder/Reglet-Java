@@ -183,6 +183,8 @@ public final class TextDocumentWriter implements DocumentFormatWriter {
                     case TextRun run -> line.append(run.text().replace("\r\n", "\n"));
                     case Hyperlink link -> line.append(inlines(link.inlines()));
                     case Field field when field.result() != null -> line.append(lineEndings(field.result()));
+                    // The page number the source shows (the plain text has no pages of its own).
+                    case com.maganati.reglet.PageRefField page when page.result() != null -> line.append(page.result());
                     // The value the field shows, as the PDF writer resolves it.
                     case com.maganati.reglet.DocVariableField variable when document.metadata().variables() != null
                             && document.metadata().variables().containsKey(variable.name()) -> line.append(lineEndings(document.metadata().variables().get(variable.name())));

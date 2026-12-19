@@ -211,6 +211,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         final Map<String, String> externalRelationships;
         Map<NoteKey, Footnote> notes;
         private Map<String, String> themeColors;
+        private Boolean evenAndOddHeaders;
         /** Paragraph style id → heading level 1–6 (from styles.xml). */
         Map<String, Integer> headingStyles = Map.of();
         /** The media budget of this read. */
@@ -260,6 +261,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             this.externalRelationships = externalRelationships;
             this.notes = other.notes;
             this.themeColors = other.themeColors;
+            this.evenAndOddHeaders = other.evenAndOddHeaders;
             this.headingStyles = other.headingStyles;
             this.media = other.media;
             this.charts = other.charts;
@@ -289,6 +291,16 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                 themeColors = readThemeColors(zip);
             }
             return themeColors;
+        }
+
+        /** Whether the settings turn on different bands for even pages ({@code w:evenAndOddHeaders}); Word ignores the even bands otherwise. */
+        boolean evenAndOddHeaders() throws IOException {
+            if (evenAndOddHeaders == null) {
+                XElement settings = readXml(zip, DocxConstants.SETTINGS_PART);
+                XElement setting = settings != null ? settings.element(W.name("evenAndOddHeaders")) : null;
+                evenAndOddHeaders = setting != null && isOn(setting);
+            }
+            return evenAndOddHeaders;
         }
     }
 
@@ -942,6 +954,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         List<Section> sections = new ArrayList<>();
         BlockCollector currentBlocks = new BlockCollector();
         SectionProps pendingSectionProps = null;
+        SectionProps previousProps = null;
 
         // Only the last element before the body's sectPr can be the closing paragraph; checking every child was quadratic.
         List<XElement> elements = body.elements();
@@ -965,7 +978,8 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             if (boundarySectPr != null) {
                 // The paragraph with the section end may itself carry text.
                 parseParagraph(child, currentBlocks, numbering, resources, warnings);
-                sections.add(buildSection(currentBlocks.toList(), parseSectionProperties(boundarySectPr), numbering, resources, warnings));
+                previousProps = inherit(parseSectionProperties(boundarySectPr), previousProps);
+                sections.add(buildSection(currentBlocks.toList(), previousProps, numbering, resources, warnings));
                 currentBlocks = new BlockCollector();
                 continue;
             }
@@ -975,8 +989,26 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             }
         }
 
-        sections.add(buildSection(currentBlocks.toList(), pendingSectionProps, numbering, resources, warnings));
+        sections.add(buildSection(currentBlocks.toList(), inherit(pendingSectionProps, previousProps), numbering, resources, warnings));
         return sections;
+    }
+
+    /**
+     * A section without a band reference of a kind shows the band of the section before it (Word); an explicit reference,
+     * even to an empty band, stays its own.
+     */
+    private static SectionProps inherit(SectionProps props, SectionProps previous) {
+        if (props == null || previous == null) {
+            return props;
+        }
+        return new SectionProps(props.pageSize(), props.margins(), props.orientation(),
+                props.headerReference() != null ? props.headerReference() : previous.headerReference(),
+                props.footerReference() != null ? props.footerReference() : previous.footerReference(),
+                props.firstHeaderReference(), props.firstFooterReference(),
+                props.evenHeaderReference() != null ? props.evenHeaderReference() : previous.evenHeaderReference(),
+                props.evenFooterReference() != null ? props.evenFooterReference() : previous.evenFooterReference(),
+                props.textColumns(), props.startType(), props.pageBorders(), props.headerDistance(), props.footerDistance(),
+                props.pageNumberStart(), props.pageNumberFormat());
     }
 
     private static Section buildSection(List<Block> blocks, SectionProps props, Map<String, NumberingDefinition> numbering, DocxResources resources,
@@ -991,8 +1023,9 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                     .withFooter(readBand(props.footerReference(), numbering, resources, warnings, false))
                     .withFirstHeader(readBand(props.firstHeaderReference(), numbering, resources, warnings, true))
                     .withFirstFooter(readBand(props.firstFooterReference(), numbering, resources, warnings, true))
-                    .withEvenHeader(readBand(props.evenHeaderReference(), numbering, resources, warnings, false))
-                    .withEvenFooter(readBand(props.evenFooterReference(), numbering, resources, warnings, false))
+                    // Without w:evenAndOddHeaders Word shows the default bands on even pages too.
+                    .withEvenHeader(resources.evenAndOddHeaders() ? readBand(props.evenHeaderReference(), numbering, resources, warnings, false) : null)
+                    .withEvenFooter(resources.evenAndOddHeaders() ? readBand(props.evenFooterReference(), numbering, resources, warnings, false) : null)
                     .withTextColumns(props.textColumns())
                     .withStartType(props.startType())
                     .withPageBorders(props.pageBorders())

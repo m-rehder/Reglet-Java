@@ -57,7 +57,9 @@ final class DocxPreservedPackageWriter {
             Cancellation.check();
             String name = entry.fullName();
             if (name.endsWith("/") || name.substring(name.lastIndexOf('/') + 1).isEmpty()
-                    || DocxPackageBuilder.startsWithIgnoreCase(name, DocxSignatureWriter.FOLDER)) {
+                    || DocxPackageBuilder.startsWithIgnoreCase(name, DocxSignatureWriter.FOLDER)
+                    // (Word's [trash] folder holds the leftovers of deleted parts, which may hold removed content.)
+                    || DocxPackageBuilder.startsWithIgnoreCase(name, "[trash]/")) {
                 continue;
             }
 

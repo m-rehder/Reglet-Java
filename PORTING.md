@@ -282,6 +282,14 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   `fo:min-height` on `draw:text-box`, `draw:auto-grow-height="true"`, style name suffix `_G`); the PDF makes block and
   floating boxes as tall as their text inside the insets (default 4 pt); tests `DrawingShapeTest.growsWithText` and
   `CorpusFindingTest.readsGrowingOdtFrames`; `reglet-compat` now has `reglet-imaging` as a test dependency
+- [x] Word documents (.NET `a7ec507`): the DOCX reader keeps even-page bands only when `settings.xml` turns on
+  `w:evenAndOddHeaders`, and a section without a default or even band reference inherits the previous section's; `[trash]/`
+  entries are left out of a written DOCX (regenerated and patched paths; an unchanged document still comes back byte for
+  byte); the ODT writer turns `draw:decorative` in kept source XML (styles, blocks) into `loext:decorative` on a copy; the
+  plain text writer writes a `PageRefField`'s result. Fixtures `compat/word-documents` (public domain, OGL, with README);
+  `LibreOfficeTemplateTest` covers both folders (DOCX/ODT output validated unless byte-identical, a changed copy of each DOCX
+  validated, the two Word PDFs rewritten and their first page extracted); `CorpusFindingTest.readsWordBandsAsWordShowsThem`
+  and the PAGEREF plain-text check; the ODT validator accepts the text-template mimetype
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

@@ -147,7 +147,8 @@ final class PackageValidators {
                 errors.add("mimetype is compressed.");
             }
             String data = new String(zip, 30 + nameLength + extraLength, compressedSize, StandardCharsets.US_ASCII);
-            if (!data.equals("application/vnd.oasis.opendocument.text")) {
+            // A text template (.ott) keeps its own type when it is read and written again.
+            if (!data.equals("application/vnd.oasis.opendocument.text") && !data.equals("application/vnd.oasis.opendocument.text-template")) {
                 errors.add("mimetype content is '" + data + "'.");
             }
         }

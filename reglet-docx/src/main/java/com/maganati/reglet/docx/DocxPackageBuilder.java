@@ -252,6 +252,12 @@ final class DocxPackageBuilder {
                 continue;
             }
 
+            // Word's [trash] folder holds the leftovers of deleted parts: no content type, nothing points to them, and
+            // they may hold removed content.
+            if (startsWithIgnoreCase(name, "[trash]/")) {
+                continue;
+            }
+
             // Headers, notes, media and charts come from the model; a source copy nothing points to any more
             // would keep removed content in the package.
             String owner = modelPartOwner(name);

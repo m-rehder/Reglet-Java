@@ -161,6 +161,20 @@ class CorpusFindingTest {
     }
 
     @Test
+    void readsWordBandsAsWordShowsThem() throws IOException {
+        // .NET a7ec507, a Word template (compat/word-documents, OGL): every section names an even header, but the settings do
+        // not turn on even pages, so Word shows the default header on all pages; the middle section names no header and shows
+        // the one before it. LibreOffice showed an empty header on every second page of what Reglet wrote, and none in it.
+        List<Section> sections = read(Internals.resource("word-documents/impact-assessment-template-2023-reforms.docx"), DocumentFormat.DOCX).document().sections();
+        assertEquals(3, sections.size());
+        assertTrue(sections.stream().allMatch(section -> section.evenHeader() == null && section.evenFooter() == null),
+                "without w:evenAndOddHeaders no section has even-page bands");
+        String header = new String(Packages.write(new PortableDocument(new DocumentMetadata(), new Section(sections.get(1).header().blocks())), DocumentFormat.TEXT),
+                StandardCharsets.UTF_8);
+        assertTrue(header.contains("final stage impact assessment"), "a section without band references shows the bands of the section before it: " + header);
+    }
+
+    @Test
     void readsLibreOfficeTemplates() throws IOException {
         // Phase 13c, LibreOffice's own templates (.NET 25e91b0, 47c68af): a template of styles only has no content.xml (it was refused) ...
         ReadResult empty = read(zip("mimetype", "application/vnd.oasis.opendocument.text-template",
@@ -180,6 +194,10 @@ class CorpusFindingTest {
         PortableDocument document = new PortableDocument(new DocumentMetadata().withVariables(Map.of("Kind", "Important!")),
                 new Section(new Paragraph(new DocVariableField("Kind"))));
         assertTrue(new String(Packages.write(document, DocumentFormat.TEXT), StandardCharsets.UTF_8).contains("Important!"), "the plain text shows the value of a document variable");
+        PortableDocument contents = new PortableDocument(new DocumentMetadata(), new Section(new Paragraph(List.<com.maganati.reglet.Inline>of(
+                new TextRun("Chapter\t"), new com.maganati.reglet.PageRefField("_Toc1").withResult("7")))));
+        assertTrue(new String(Packages.write(contents, DocumentFormat.TEXT), StandardCharsets.UTF_8).contains("Chapter\t7"),
+                "the plain text shows the page number a page reference shows (Word's contents)");
 
         // ... and older templates declare svg: and fo: with the W3C namespaces; their frames had no place and were dropped.
         String frame = "<draw:frame text:anchor-type='page' svg:x='2cm' svg:y='5cm' svg:width='10cm'><draw:text-box fo:min-height='1cm'><text:p>Important!</text:p></draw:text-box></draw:frame>";

@@ -185,7 +185,7 @@ final class OdtContentWriter {
         // AF12/AF13: append the preserved source paragraph/text styles (ids above the generated ones), so kept blocks'
         // source style references stay valid.
         for (XElement style : preserved.styles()) {
-            style.writeTo(writer);
+            asOdf13(style).writeTo(writer);
         }
 
         writer.writeEndElement();
@@ -264,7 +264,7 @@ final class OdtContentWriter {
                 // is generated from the model.
                 XElement sourceElement = preserved.blocks() != null ? preserved.blocks().get(block) : null;
                 if (sourceElement != null) {
-                    sourceElement.writeTo(writer);
+                    asOdf13(sourceElement).writeTo(writer);
                 } else {
                     writeBlock(writer, block, textStyles, paragraphStyles, images, availableWidth, xmlBehavior, state, numbering, fields);
                 }
@@ -1659,6 +1659,26 @@ final class OdtContentWriter {
 
     private static String columnStyleName(double points) {
         return "co" + centimetersText(points).replace('.', '_');
+    }
+
+    /**
+     * Kept source XML in the ODF 1.3 this writer declares: draw:decorative (ODF 1.4, Word writes it) becomes LibreOffice's
+     * loext:decorative, so the mark stays and the package stays valid. The source element is not changed.
+     */
+    private static XElement asOdf13(XElement source) {
+        com.maganati.reglet.internal.xml.XName decorative = com.maganati.reglet.internal.xml.XName.of(OdtNamespaces.DRAW, "decorative");
+        if (source.descendantsAndSelf().stream().noneMatch(element -> element.attribute(decorative) != null)) {
+            return source;
+        }
+        XElement copy = new XElement(source);
+        for (XElement element : copy.descendantsAndSelf()) {
+            if (element.attribute(decorative) != null) {
+                String value = element.attribute(decorative).value();
+                element.setAttributeValue(decorative, null);
+                element.setAttributeValue(com.maganati.reglet.internal.xml.XName.of(OdtComments.LIBRE_OFFICE_EXTENSION, "decorative"), value);
+            }
+        }
+        return copy;
     }
 
     private static String centimetersText(Length length) {
