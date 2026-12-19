@@ -7,7 +7,7 @@ Reglet builds documents from one format-neutral model and writes them as **DOCX*
 and reads **workbooks** for Excel (XLSX) and LibreOffice Calc (ODS), and it **validates** DOCX, XLSX, ODT, ODS and PDF
 files against their standards. It needs nothing but the JDK: no Office installation, no LibreOffice, no browser, no native libraries.
 
-This is the Java port of the .NET library Reglet: the same model, the same features and, where possible, byte for byte
+This is the Java port of Reglet for .NET: the same model, the same features and, where possible, byte for byte
 the same files (deviations are listed in [PORTING.md](PORTING.md)).
 
 *A reglet is the strip of wood a printer puts between paragraphs of metal type.*

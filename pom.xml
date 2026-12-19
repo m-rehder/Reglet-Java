@@ -8,8 +8,8 @@
   <artifactId>reglet-parent</artifactId>
   <version>0.5.0-SNAPSHOT</version>
   <packaging>pom</packaging>
-  <name>Reglet (Java)</name>
-  <description>Java port of Reglet: create, read, convert and validate DOCX, XLSX, ODS, ODT, PDF and HTML with no dependencies.</description>
+  <name>Reglet for Java</name>
+  <description>Reglet for Java: create, read, convert and validate DOCX, ODT, PDF, HTML, Markdown, RTF, XLSX and ODS, read Word 97–2003, HTML to PDF with CSS, page images, with no dependencies.</description>
   <url>https://maganati.com</url>
 
   <licenses>
