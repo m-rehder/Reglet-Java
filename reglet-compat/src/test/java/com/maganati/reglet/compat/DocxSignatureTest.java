@@ -265,6 +265,11 @@ class DocxSignatureTest {
         assertTrue(encrypted.length > 0 && decrypted.length > 0);
         DocxSignatureInfo signature = single(read(decrypted));
         assertTrue(signature.isValid(), String.join(" | ", signature.problems()));
+
+        // .NET 2198646: the reader decrypts with the password itself; without it an encrypted package is refused, not read as damaged.
+        DocxSignatureInfo withPassword = single(DocxSignatureReader.read(encrypted, new DocxSignatureReadOptions().withPassword("Secret123")));
+        assertTrue(withPassword.isValid(), "the signature of an encrypted package is read with its password: " + String.join(" | ", withPassword.problems()));
+        assertThrows(DocumentValidationException.class, () -> DocxSignatureReader.read(encrypted));
     }
 
     /**

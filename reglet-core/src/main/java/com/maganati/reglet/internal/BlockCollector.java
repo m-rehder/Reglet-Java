@@ -22,9 +22,16 @@ public final class BlockCollector {
     /** An open list: its items, its nesting position and its level in the numbering. */
     private record OpenList(NumberingDefinition definition, int level, int sourceLevel, List<List<Block>> items) {}
 
+    /**
+     * The text indent (points) of the last list item a reader added, which a further paragraph of the item shares; null
+     * after a block of its own.
+     */
+    public Double continuationLeft;
+
     public void add(Block block) {
         closeLevels(0);
         blocks.add(block);
+        continuationLeft = null;
     }
 
     /**

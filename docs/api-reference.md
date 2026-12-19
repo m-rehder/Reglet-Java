@@ -2630,8 +2630,10 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `new DocxSignatureReadOptions()` — Creates options with default values.
 - `static final DocxSignatureReadOptions DEFAULT` — Default options: the signature is verified, the certificate chain is not evaluated.
 - `boolean checkRevocation()` — Whether the chain check asks for revocation (C# `X509RevocationMode.Online`). Off by default, because the library never calls the network; a caller that turns it on accepts the network access.
+- `String password()` — The password of an encrypted DOCX (as Word writes it, Agile Encryption): its signatures are read from the decrypted package. Null for a package that is not encrypted; an encrypted one without it is refused.
 - `List<X509Certificate> trustedRoots()` — The trusted root certificates. Without them the cryptographic signature is checked, but a certificate is not judged trusted; with them the chain is built against exactly these roots.
 - `DocxSignatureReadOptions withCheckRevocation(boolean value)` — Returns a copy with `checkRevocation()` set.
+- `DocxSignatureReadOptions withPassword(String value)` — Returns a copy with `password()` set.
 - `DocxSignatureReadOptions withTrustedRoots(List<X509Certificate> value)` — Returns a copy with `trustedRoots()` set.
 
 #### DocxSignatureReader

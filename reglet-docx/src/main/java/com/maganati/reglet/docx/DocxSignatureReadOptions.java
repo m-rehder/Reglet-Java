@@ -10,6 +10,7 @@ public final class DocxSignatureReadOptions implements Cloneable {
 
     private List<X509Certificate> trustedRoots = List.of();
     private boolean checkRevocation;
+    private String password;
 
     /** Creates options with default values. */
     public DocxSignatureReadOptions() {}
@@ -41,6 +42,21 @@ public final class DocxSignatureReadOptions implements Cloneable {
     public DocxSignatureReadOptions withCheckRevocation(boolean value) {
         DocxSignatureReadOptions copy = copy();
         copy.checkRevocation = value;
+        return copy;
+    }
+
+    /**
+     * The password of an encrypted DOCX (as Word writes it, Agile Encryption): its signatures are read from the decrypted
+     * package. Null for a package that is not encrypted; an encrypted one without it is refused.
+     */
+    public String password() {
+        return password;
+    }
+
+    /** Returns a copy with {@link #password()} set. */
+    public DocxSignatureReadOptions withPassword(String value) {
+        DocxSignatureReadOptions copy = copy();
+        copy.password = value;
         return copy;
     }
 

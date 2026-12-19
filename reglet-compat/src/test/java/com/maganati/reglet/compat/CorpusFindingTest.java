@@ -161,6 +161,28 @@ class CorpusFindingTest {
     }
 
     @Test
+    void keepsFurtherParagraphsOfListItemsInDocx() throws IOException {
+        // .NET 2198646: a further paragraph of a list item has no number and the item's text indent (Word's own way, and
+        // Reglet's); it was read as a paragraph after the list, so the item lost it and the list was split.
+        PortableDocument document = lists(new ListBlock("N", List.of(new ListItem(List.of(new Paragraph(new TextRun("One")), new Paragraph(new TextRun("More")))),
+                new ListItem(new Paragraph(new TextRun("Two"))))), new Paragraph(new TextRun("After")));
+        List<Block> read = read(Packages.write(document, DocumentFormat.DOCX), DocumentFormat.DOCX).document().sections().get(0).blocks();
+        assertEquals(List.of("ListBlock", "Paragraph"), kinds(read));
+        ListBlock list = (ListBlock) read.get(0);
+        assertEquals(2, list.items().size());
+        List<Block> first = list.items().get(0).blocks();
+        assertTrue(first.size() == 2 && first.get(1) instanceof Paragraph more && text(more).equals("More") && more.style().leftIndent() == null,
+                "DOCX: a further paragraph of a list item stays in the item: " + first);
+        assertTrue(list.items().get(1).blocks().size() == 1 && list.items().get(1).blocks().get(0) instanceof Paragraph);
+
+        // A paragraph after the list with an indent of its own stays outside.
+        PortableDocument indented = lists(new ListBlock("N", List.of(new ListItem(new Paragraph(new TextRun("One"))))),
+                new Paragraph(new TextRun("Quote")).withStyle(ParagraphStyle.DEFAULT.withLeftIndent(Length.fromPoints(72))));
+        assertEquals(List.of("ListBlock", "Paragraph"), kinds(read(Packages.write(indented, DocumentFormat.DOCX), DocumentFormat.DOCX).document().sections().get(0).blocks()),
+                "DOCX: an indented paragraph after a list is not taken into it");
+    }
+
+    @Test
     void readsWordBandsAsWordShowsThem() throws IOException {
         // .NET a7ec507, a Word template (compat/word-documents, OGL): every section names an even header, but the settings do
         // not turn on even pages, so Word shows the default header on all pages; the middle section names no header and shows

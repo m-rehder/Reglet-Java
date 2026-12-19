@@ -1350,6 +1350,7 @@ public final class DocxDocumentReader implements DocumentFormatReader {
             // Word numbers an empty list paragraph too.
             blocks.addListItem(list.definition(), list.level(),
                     !inlines.isEmpty() || isEmptyParagraph(p) ? new ListItem(new Paragraph(inlines).withStyle(itemStyle)) : new ListItem(List.of()));
+            blocks.continuationLeft = ListIndents.itemLeft(list.definition().levels().get(index), index, itemStyle);
             return;
         }
 
@@ -1391,6 +1392,23 @@ public final class DocxDocumentReader implements DocumentFormatReader {
         }
 
         paragraphStyle = liftMarkFont(paragraphStyle, segments, p);
+
+        // A further paragraph of a list item, as Word and Reglet write it: no number, the item's text indent and no
+        // first-line indent of its own. It joins the item instead of following the list.
+        if (blocks.inList() && blocks.continuationLeft != null && segments.size() == 1 && (!segments.get(0).isEmpty() || isEmptyParagraph(p))) {
+            XElement inheritedFormat = styleName == null ? resources.paragraphDefaults : resources.paragraphStyleFormatsWithDefaults.get(styleName);
+            if (inheritedFormat == null) {
+                inheritedFormat = resources.paragraphDefaults;
+            }
+            Indent own = indentOf(child(pPr, "ind"));
+            Indent inheritedIndent = indentOf(child(inheritedFormat, "ind"));
+            Double left = own.left() != null ? own.left() : inheritedIndent.left();
+            double first = own.firstLine() != null ? own.firstLine() : inheritedIndent.firstLine() != null ? inheritedIndent.firstLine() : 0;
+            if (left != null && Math.abs(left - blocks.continuationLeft) < 0.01 && Math.abs(first) < 0.01) {
+                blocks.addToLastItem(new Paragraph(segments.get(0)).withStyle(paragraphStyle.withLeftIndent(null).withFirstLineIndent(null)).withSourceStyleBase(sourceBase));
+                return;
+            }
+        }
 
         // An empty paragraph is a line of its own (its mark gives it height), unless it only carries a section boundary.
         boolean keepsEmpty = segments.size() == 1 && segments.get(0).isEmpty() && child(pPr, "sectPr") == null && isEmptyParagraph(p);

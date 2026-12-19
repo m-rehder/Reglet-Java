@@ -1,5 +1,6 @@
 package com.maganati.reglet.docx;
 
+import com.maganati.reglet.DocumentValidationException;
 import com.maganati.reglet.internal.CertificateChain;
 import com.maganati.reglet.internal.ReaderGuard;
 import com.maganati.reglet.internal.XmlCanonicalizer;
@@ -67,6 +68,13 @@ public final class DocxSignatureReader {
     }
 
     private static List<DocxSignatureInfo> readPackage(byte[] pkg, DocxSignatureReadOptions options) throws IOException {
+        // An encrypted DOCX is a compound file; its signatures are in the package inside it.
+        if (DocxAgileEncryption.isEncrypted(pkg)) {
+            if (options.password() == null || options.password().isEmpty()) {
+                throw new DocumentValidationException("The DOCX is encrypted; a password is required.");
+            }
+            pkg = DocxAgileEncryption.decrypt(pkg, options.password());
+        }
         Map<String, byte[]> parts = ReaderGuard.readPackageParts(pkg, "DOCX signature");
 
         List<DocxSignatureInfo> result = new ArrayList<>();

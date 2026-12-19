@@ -304,6 +304,12 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   `CorpusFindingTest.readsGrowingOdtFrames` (nested frame in a list item)
 - [x] ODT text box default room per side (.NET `6e0d3df`): `fo:padding-left/right/top/bottom="0.14cm"` instead of the
   `fo:padding` shorthand, which LibreOffice ignores on a frame it reads as a drawing shape; `DrawingShapeTest.keepsTextInsets`
+- [x] DOCX list item continuation and encrypted signatures (.NET `2198646`): `BlockCollector.continuationLeft` (cleared by
+  `add`) is set after a list item to `ListIndents.itemLeft`; a following paragraph without numbering whose left indent (own,
+  else its style's) equals it and whose first-line indent is 0 joins the item (`addToLastItem`, its left and first-line
+  indents cleared); `DocxSignatureReadOptions.password()` decrypts an Agile-encrypted package before its signatures are
+  read, without it an encrypted package is refused ("The DOCX is encrypted; a password is required."); tests
+  `CorpusFindingTest.keepsFurtherParagraphsOfListItemsInDocx` and the encrypted case in `DocxSignatureTest`
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The
