@@ -111,7 +111,8 @@ final class OdtShapes {
                 ? "_I" + (long) NetMath.round(i.top().points() * 100) + "_" + (long) NetMath.round(i.right().points() * 100)
                     + "_" + (long) NetMath.round(i.bottom().points() * 100) + "_" + (long) NetMath.round(i.left().points() * 100)
                 : "";
-        return "PDShape_" + kind + "_" + fill + "_" + outline + "_" + dash + "_" + wrapName(shape.wrap(), FloatPlacement.of(shape)) + arrows + label + insets + (centered ? "_M" : "");
+        return "PDShape_" + kind + "_" + fill + "_" + outline + "_" + dash + "_" + wrapName(shape.wrap(), FloatPlacement.of(shape)) + arrows + label + insets
+                + (shape.kind() == ShapeKind.TEXT_BOX && shape.growsWithText() ? "_G" : "") + (centered ? "_M" : "");
     }
 
     /** The graphic style name of a floating group; it holds only the wrapping and the position. */
@@ -180,7 +181,7 @@ final class OdtShapes {
                 writer.writeAttributeString("fo", "padding-bottom", OdtNamespaces.FO, cm(down[1]));
             }
             if (shape.kind() == ShapeKind.TEXT_BOX) {
-                writer.writeAttributeString("draw", "auto-grow-height", OdtNamespaces.DRAW, "false");
+                writer.writeAttributeString("draw", "auto-grow-height", OdtNamespaces.DRAW, shape.growsWithText() ? "true" : "false");
                 PageMargins insets = shape.textInsets();
                 if (insets != null) {
                     writer.writeAttributeString("fo", "padding-left", OdtNamespaces.FO, cm(insets.left().points()));
@@ -357,7 +358,10 @@ final class OdtShapes {
         }
 
         writer.writeAttributeString("svg", "width", OdtNamespaces.SVG, cm(shape.width().points()));
-        writer.writeAttributeString("svg", "height", OdtNamespaces.SVG, cm(shape.height().points()));
+        if (shape.kind() != ShapeKind.TEXT_BOX || !shape.growsWithText()) {
+            // A box that grows with its text states its least height on its text box instead (as LibreOffice does).
+            writer.writeAttributeString("svg", "height", OdtNamespaces.SVG, cm(shape.height().points()));
+        }
         if (shape.rotation() == 0) {
             if (anchored) {
                 writer.writeAttributeString("svg", "x", OdtNamespaces.SVG, cm(x));

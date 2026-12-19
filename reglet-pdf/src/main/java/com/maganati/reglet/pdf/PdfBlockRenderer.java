@@ -532,16 +532,17 @@ final class PdfBlockRenderer {
     private void renderShape(DrawingShape shape, double indent) {
         String tag = shape.kind() == ShapeKind.TEXT_BOX ? "Div" : null;
         BoxDrawer draw = (width, height, x, y) -> drawTurnedShape(shape, width, height, x, y, 4);
+        double shapeHeight = heightOf(shape);
         if (shape.wrap() != ImageWrap.NONE) {
-            renderFloating(shape.wrap(), FloatPlacement.of(shape), shape.altText(), null, () -> null, shape.width().points(), Math.max(shape.height().points(), 1),
+            renderFloating(shape.wrap(), FloatPlacement.of(shape), shape.altText(), null, () -> null, shape.width().points(), Math.max(shapeHeight, 1),
                     draw, tag != null ? tag : "Figure");
             return;
         }
         double gap = Math.min(6, page.contentHeight() / 10);
         double scale = Math.min(1, Math.min(Math.max(1, page.contentWidth() - indent) / Math.max(1, shape.width().points()),
-                Math.max(1, page.contentHeight() - gap) / Math.max(1, shape.height().points())));
+                Math.max(1, page.contentHeight() - gap) / Math.max(1, shapeHeight)));
         double boxWidth = shape.width().points() * scale;
-        double boxHeight = shape.height().points() * scale;
+        double boxHeight = shapeHeight * scale;
         page.ensureSpace(boxHeight + gap);
         double y = page.cursorY() - boxHeight;
         page.beginStructure(tag != null ? tag : "Figure", shape.altText());
@@ -594,6 +595,33 @@ final class PdfBlockRenderer {
         drawRowSlice(rows.get(0), x, y + height, height, new int[] {0}, new int[] {cell.lines.size()}, false, true, "Div", TableCorners.NONE, 0);
         page.endClip();
         page.endContainer();
+    }
+
+    /** The height of a shape: for a text box that grows with its text, at least what its text needs inside the insets. */
+    private double heightOf(DrawingShape shape) {
+        if (shape.kind() != ShapeKind.TEXT_BOX || !shape.growsWithText() || shape.content() == null) {
+            return shape.height().points();
+        }
+        com.maganati.reglet.PageMargins insets = shape.textInsets();
+        double left = insets != null ? insets.left().points() : 4;
+        double right = insets != null ? insets.right().points() : 4;
+        double top = insets != null ? insets.top().points() : 4;
+        double bottom = insets != null ? insets.bottom().points() : 4;
+        double width = Math.max(1, shape.width().points() - left - right);
+        TableBlock table = new TableBlock(List.of(new TableRow(new TableCell(shape.content()).withPadding(Length.ZERO))))
+                .withColumnWidths(List.of(Length.fromPoints(width))).withBorder(new ParagraphBorder(BorderStyle.NONE));
+        int savedHeadingIndex = headingIndex;
+        List<RowLayout> rows = layoutTable(table, width, 0);
+        headingIndex = savedHeadingIndex;
+        double needed = 0;
+        if (!rows.isEmpty()) {
+            RowLayout row = rows.get(0);
+            for (CellLine line : row.cells.get(0).lines) {
+                needed += row.heightOf(line);
+            }
+            needed += top + bottom;
+        }
+        return Math.max(shape.height().points(), needed);
     }
 
     /** The size a label needs (width, height): its lines laid out at most as wide as the column, the longest one and the padding. */

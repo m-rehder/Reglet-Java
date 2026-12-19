@@ -321,6 +321,32 @@ class DrawingShapeTest {
         assertTrue(Packages.write(document, DocumentFormat.PDF).length > 0);
     }
 
+    @Test
+    void growsWithText() throws IOException {
+        // Phase 13c (.NET ded9306): a box that grows with its text (ODT fo:min-height, DOCX a:spAutoFit) was written with a
+        // fixed height, and LibreOffice cut off its last lines.
+        List<Block> lines = new java.util.ArrayList<>();
+        for (int n = 1; n <= 6; n++) {
+            lines.add(new Paragraph(new TextRun("Line " + n)));
+        }
+        DrawingShape tall = new DrawingShape(ShapeKind.TEXT_BOX, pt(100), pt(10), lines, null).withTextInsets(new com.maganati.reglet.PageMargins(pt(0)));
+        PortableDocument document = new PortableDocument(new DocumentMetadata(), new Section(List.of(tall.withGrowsWithText(true))));
+        for (DocumentFormat format : List.of(DocumentFormat.DOCX, DocumentFormat.ODT, DocumentFormat.RTF)) {
+            DrawingShape back = only(Packages.read(Packages.write(document, format), format));
+            assertTrue(back.growsWithText() && near(back.height(), 10), format + " keeps a growing box and its least height: " + back.growsWithText() + " " + back.height());
+        }
+
+        // The PDF draws all six lines; clipped at 10 pt it showed one (the text is in the page either way, so the picture tells).
+        byte[] grown = png(new PortableDocument(new DocumentMetadata(), new Section(List.of(tall.withGrowsWithText(true)))));
+        byte[] clipped = png(new PortableDocument(new DocumentMetadata(), new Section(List.of(tall))));
+        assertFalse(java.util.Arrays.equals(grown, clipped), "the PDF draws more of a box that grows with its text");
+    }
+
+    private static byte[] png(PortableDocument document) throws IOException {
+        return com.maganati.reglet.imaging.PdfRasterizer.renderPage(new java.io.ByteArrayInputStream(Packages.write(document, DocumentFormat.PDF)), 1,
+                new com.maganati.reglet.imaging.PdfRasterOptions().withResolution(72)).png();
+    }
+
     private static DrawingShape only(PortableDocument document) {
         List<DrawingShape> shapes = document.sections().get(0).blocks().stream().filter(DrawingShape.class::isInstance).map(DrawingShape.class::cast).toList();
         assertEquals(1, shapes.size(), shapes.toString());

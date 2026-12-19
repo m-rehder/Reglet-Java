@@ -2302,6 +2302,7 @@ final class RtfReader {
                 // The text insets in EMU; a missing one is Word's default (0.1 in left and right, 0.05 in top and bottom).
                 .withTextInsets(new PageMargins(inset(shape, "dyTextTop", 45720), inset(shape, "dxTextRight", 91440),
                         inset(shape, "dyTextBottom", 45720), inset(shape, "dxTextLeft", 91440)))
+                .withGrowsWithText(Integer.valueOf(1).equals(shapeNumber(shape, "fFitShapeToText")))
                 .withWrap(wrap)
                 .withOffsetX(Length.fromPoints(shape.left / 20.0))
                 .withOffsetY(Length.fromPoints(shape.top / 20.0))

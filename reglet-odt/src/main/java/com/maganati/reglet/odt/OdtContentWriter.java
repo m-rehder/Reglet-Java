@@ -1078,6 +1078,9 @@ final class OdtContentWriter {
         };
         if (shape.kind() == ShapeKind.TEXT_BOX) {
             writer.writeStartElement("draw", "text-box", OdtNamespaces.DRAW);
+            if (shape.growsWithText()) {
+                writer.writeAttributeString("fo", "min-height", OdtNamespaces.FO, centimetersText(shape.height().points()));
+            }
             writeContent.run();
             writer.writeEndElement();
         }

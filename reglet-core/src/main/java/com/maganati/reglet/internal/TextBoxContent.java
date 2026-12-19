@@ -76,32 +76,6 @@ public final class TextBoxContent {
         return changed;
     }
 
-    /** The height in points the content of a box needs at this width, for a box that grows with it. */
-    // shortcut: estimated (half an em a character, 1.2 em a line); measure it when text in such boxes is cut off.
-    public static double estimateHeight(List<? extends Block> content, double width, Length fontSize) {
-        double height = 0;
-        for (Block block : content) {
-            List<Inline> inlines = block instanceof Paragraph paragraph ? paragraph.inlines() : block instanceof Heading heading ? heading.inlines() : List.of();
-            ParagraphStyle style = block instanceof Paragraph paragraph ? paragraph.style() : block instanceof Heading heading ? heading.style() : ParagraphStyle.DEFAULT;
-            double size = (style.fontSize() != null ? style.fontSize() : fontSize).points();
-            double line = size;
-            double text = 0;
-            double pictures = 0;
-            for (Inline inline : inlines) {
-                if (inline instanceof TextRun run) {
-                    double points = run.fontSize() != null ? run.fontSize().points() : size;
-                    line = Math.max(line, points);
-                    text += run.text().length() * points / 2;
-                } else if (inline instanceof InlineImage picture && picture.image().height() != null) {
-                    pictures += picture.image().height().points();
-                }
-            }
-            height += Math.ceil(Math.max(1, text / Math.max(1, width))) * 1.2 * line + pictures
-                + (style.spaceBefore() != null ? style.spaceBefore().points() : 0) + (style.spaceAfter() != null ? style.spaceAfter().points() : 0);
-        }
-        return height;
-    }
-
     /** Whether the shape is a line or freeform with a label that stands elsewhere than on the middle of its box. */
     public static boolean hasLabelPlacement(DrawingShape shape) {
         return shape.kind() != ShapeKind.TEXT_BOX && shape.content() != null

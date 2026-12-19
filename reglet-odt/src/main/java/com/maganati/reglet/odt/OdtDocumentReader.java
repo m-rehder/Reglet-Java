@@ -2341,6 +2341,7 @@ public final class OdtDocumentReader implements DocumentFormatReader {
         }
 
         ShapeKind kind;
+        boolean grows = false;
         List<Block> content = null;
         List<ShapePathStep> steps = null;
         XElement geometry = element.element(DRAW.name("enhanced-geometry"));
@@ -2366,8 +2367,13 @@ public final class OdtDocumentReader implements DocumentFormatReader {
             if (shape.equals("frame") && attr(element, SVG, "width") == null) {
                 width = Length.fromPoints(Math.min(context.availableWidth, Math.max(width.points(), naturalWidth(context, content))));
             }
-            if (shape.equals("frame") && attr(element, SVG, "height") == null) {
-                height = Length.fromPoints(Math.max(height.points(), TextBoxContent.estimateHeight(content, width.points(), context.defaultFontSize)));
+            // A frame whose text box states a least height, or a shape set to grow, is as tall as its text needs.
+            grows = least(element.element(DRAW.name("text-box")), "min-height") != null && attr(element, SVG, "height") == null
+                    || "true".equals(attr(properties, DRAW, "auto-grow-height"))
+                    || shape.equals("frame") && attr(properties, FO, "min-height") != null;
+            if (grows && height.points() <= 0) {
+                // A least height of zero (fo:min-height="0cm"): the box is only as tall as its text, the model needs a size.
+                height = Length.fromPoints(1);
             }
         } else {
             OdtShapeGeometry.Route route = hasArea ? OdtShapeGeometry.connector(element) : null;
@@ -2496,7 +2502,8 @@ public final class OdtDocumentReader implements DocumentFormatReader {
                     .withHorizontalAlignment(placement.horizontalAlignment())
                     .withVerticalAlignment(placement.verticalAlignment())
                     .withAltText(title != null ? title.value() : null)
-                    .withTextInsets(kind == ShapeKind.TEXT_BOX ? textInsets(properties, shape.equals("frame")) : null);
+                    .withTextInsets(kind == ShapeKind.TEXT_BOX ? textInsets(properties, shape.equals("frame")) : null)
+                    .withGrowsWithText(kind == ShapeKind.TEXT_BOX && grows);
         } catch (IllegalArgumentException exception) {
             warn(warnings, "ODT: a shape with an invalid size or path is not mapped when reading.");
             return null;

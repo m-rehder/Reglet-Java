@@ -1513,6 +1513,11 @@ final class DocxPackageBuilder {
                 writer.writeAttributeString(names[i], Long.toString((long) NetMath.roundAwayFromZero(emus[i] * insetScale)));
             }
         }
+        if (shape.kind() == ShapeKind.TEXT_BOX && shape.growsWithText()) {
+            // The box grows with its text; its extent is the least height.
+            writer.writeStartElement("a", "spAutoFit", A);
+            writer.writeEndElement();
+        }
         writer.writeEndElement();
         writer.writeEndElement();
     }

@@ -2575,7 +2575,8 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                         .withHorizontalAlignment(placement.horizontalAlignment())
                         .withVerticalAlignment(placement.verticalAlignment())
                         .withAltText(docPr != null ? docPr.attributeValue(XName.of("descr")) : null)
-                        .withTextInsets(kind == ShapeKind.TEXT_BOX ? bodyInsets(wsp.element(WPS.name("bodyPr"))) : null));
+                        .withTextInsets(kind == ShapeKind.TEXT_BOX ? bodyInsets(wsp.element(WPS.name("bodyPr"))) : null)
+                        .withGrowsWithText(kind == ShapeKind.TEXT_BOX && wsp.element(WPS.name("bodyPr")) != null && wsp.element(WPS.name("bodyPr")).element(A.name("spAutoFit")) != null));
             } catch (IllegalArgumentException exception) {
                 warn(warnings, "DOCX: a shape with an invalid size or path is not mapped when reading.");
             }
@@ -2841,6 +2842,9 @@ public final class DocxDocumentReader implements DocumentFormatReader {
                         .withOutline(outline.color())
                         .withOutlineWidth(Length.fromPoints(weight != null && weight > 0 ? weight : 0.75))
                         .withTextInsets(vmlInsets(attr(shape.element(VML.name("textbox")), "inset")))
+                        // mso-fit-shape-to-text sits in the style of v:textbox.
+                        .withGrowsWithText(Arrays.stream(Objects.toString(attr(shape.element(VML.name("textbox")), "style"), "").replace(" ", "").split(";"))
+                                .anyMatch(part -> part.equals("mso-fit-shape-to-text:t") || part.equals("mso-fit-shape-to-text:true")))
                         .withWrap(inGroup ? ImageWrap.NONE : vmlWrap(shape, style))
                         .withOffsetX(placement.offsetX())
                         .withOffsetY(placement.offsetY())

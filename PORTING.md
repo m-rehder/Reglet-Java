@@ -275,6 +275,13 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   `dxTextLeft`/`dyTextTop`/`dxTextRight`/`dyTextBottom` (missing: Word's defaults); written to DOCX (scaled with a shrunk
   diagram), ODT (`fo:padding-*`, style name suffix `_I…`) and RTF; the PDF lays the text out inside them; unset changes no
   output; test `DrawingShapeTest.keepsTextInsets`
+- [x] `DrawingShape.growsWithText()` (.NET `ded9306`): the height is then the least height. Read from ODT (`fo:min-height`
+  on the text box of a frame without `svg:height`, `draw:auto-grow-height="true"`, or `fo:min-height` in a frame's graphic
+  style; a zero least height becomes 1 pt; the old height estimate `TextBoxContent.estimateHeight` is gone), DOCX
+  `a:spAutoFit` and VML `mso-fit-shape-to-text:t`, RTF `fFitShapeToText`; written to all three (ODT: no `svg:height`,
+  `fo:min-height` on `draw:text-box`, `draw:auto-grow-height="true"`, style name suffix `_G`); the PDF makes block and
+  floating boxes as tall as their text inside the insets (default 4 pt); tests `DrawingShapeTest.growsWithText` and
+  `CorpusFindingTest.readsGrowingOdtFrames`; `reglet-compat` now has `reglet-imaging` as a test dependency
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

@@ -30,6 +30,7 @@ public final class DrawingShape extends Block implements Cloneable {
     private Length offsetY;
     private String altText;
     private PageMargins textInsets;
+    private boolean growsWithText;
 
     private final ShapeKind kind;
     private final Length width;
@@ -434,6 +435,21 @@ public final class DrawingShape extends Block implements Cloneable {
     public DrawingShape withTextInsets(PageMargins value) {
         DrawingShape copy = copy();
         copy.textInsets = value;
+        return copy;
+    }
+
+    /**
+     * Whether a {@link ShapeKind#TEXT_BOX} grows with its text: {@link #height()} is then the least height and the box is as
+     * tall as its text needs (ODT fo:min-height, DOCX a:spAutoFit). Without it the text is cut off at the height.
+     */
+    public boolean growsWithText() {
+        return growsWithText;
+    }
+
+    /** Returns a copy with {@link #growsWithText()} set. */
+    public DrawingShape withGrowsWithText(boolean value) {
+        DrawingShape copy = copy();
+        copy.growsWithText = value;
         return copy;
     }
 

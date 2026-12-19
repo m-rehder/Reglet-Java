@@ -590,9 +590,15 @@ class CorpusFindingTest {
         DrawingShape grown = (DrawingShape) blocks(read.document()).get(1);
         DrawingShape narrow = (DrawingShape) blocks(read.document()).get(3);
         assertEquals(100, grown.width().points(), 0.1);
-        assertTrue(grown.height().points() > 100 && grown.height().points() < 200 && text(grown.content().get(1)).equals("cell"), grown.height().toString());
-        assertTrue(narrow.width().points() > 25 && narrow.width().points() < 60, narrow.width().toString());
+        // The least height stays the height; the box grows with its text (it was an estimate of the grown height).
+        assertTrue(grown.growsWithText() && text(grown.content().get(1)).equals("cell"));
+        assertEquals(20, grown.height().points(), 0.1);
+        assertTrue(narrow.growsWithText() && narrow.width().points() > 25 && narrow.width().points() < 60, narrow.width().toString());
         assertEquals(90, narrow.height().points(), 0.1);
+        ReadResult zero = odt("<text:p>x<draw:frame svg:width=\"100pt\"><draw:text-box fo:min-height=\"0cm\"><text:p>grows from nothing</text:p></draw:text-box></draw:frame></text:p>");
+        List<DrawingShape> zeroShapes = blocks(zero.document()).stream().filter(DrawingShape.class::isInstance).map(DrawingShape.class::cast).toList();
+        assertTrue(zeroShapes.size() == 1 && zeroShapes.get(0).growsWithText() && zeroShapes.get(0).height().points() > 0,
+                "a frame with a least height of zero is read: " + zero.warnings());
         assertTrue(read.warnings().stream().anyMatch(warning -> warning.message().contains("give their paragraphs")));
 
         // The border and the background of a frame; the colours of a shape among the defaults.

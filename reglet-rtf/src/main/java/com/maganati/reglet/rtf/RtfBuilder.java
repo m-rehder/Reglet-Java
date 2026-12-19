@@ -1016,6 +1016,9 @@ final class RtfBuilder {
             shapeProperty("dxTextRight", Math.round(shape.textInsets().right().points() * 12700));
             shapeProperty("dyTextBottom", Math.round(shape.textInsets().bottom().points() * 12700));
         }
+        if (shape.growsWithText()) {
+            shapeProperty("fFitShapeToText", 1);
+        }
         out.append("{\\shptxt ");
 
         // The box's paragraphs are not in the table or list around its anchor.

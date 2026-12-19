@@ -631,6 +631,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `ShapeArrowSize endArrowLength()` — The length of the end mark along the line.
 - `ShapeArrowSize endArrowWidth()` — The width of the end mark across the line.
 - `Color fill()` — The fill color; null means no fill.
+- `boolean growsWithText()` — Whether a `ShapeKind.TEXT_BOX` grows with its text: `height()` is then the least height and the box is as tall as its text needs (ODT fo:min-height, DOCX a:spAutoFit). Without it the text is cut off at the height.
 - `Length height()` — The height of the bounding box.
 - `HorizontalFloatAlignment horizontalAlignment()` — Aligns a floating object within `horizontalRelativeTo()`; when set, `offsetX()` is ignored.
 - `HorizontalAnchor horizontalRelativeTo()` — What `offsetX()` or `horizontalAlignment()` of a floating object counts from; the column by default.
@@ -658,6 +659,7 @@ Examples: docs/examples.md; guide: docs/guide.md.
 - `DrawingShape withEndArrowLength(ShapeArrowSize value)` — Returns a copy with `endArrowLength()` set.
 - `DrawingShape withEndArrowWidth(ShapeArrowSize value)` — Returns a copy with `endArrowWidth()` set.
 - `DrawingShape withFill(Color value)` — Returns a copy with `fill()` set.
+- `DrawingShape withGrowsWithText(boolean value)` — Returns a copy with `growsWithText()` set.
 - `DrawingShape withHorizontalAlignment(HorizontalFloatAlignment value)` — Returns a copy with `horizontalAlignment()` set.
 - `DrawingShape withHorizontalRelativeTo(HorizontalAnchor value)` — Returns a copy with `horizontalRelativeTo()` set.
 - `DrawingShape withLabelHorizontalAlignment(HorizontalFloatAlignment value)` — Returns a copy with `labelHorizontalAlignment()` set.
