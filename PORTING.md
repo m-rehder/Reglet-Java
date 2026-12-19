@@ -290,6 +290,9 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   `LibreOfficeTemplateTest` covers both folders (DOCX/ODT output validated unless byte-identical, a changed copy of each DOCX
   validated, the two Word PDFs rewritten and their first page extracted); `CorpusFindingTest.readsWordBandsAsWordShowsThem`
   and the PAGEREF plain-text check; the ODT validator accepts the text-template mimetype
+- [x] Kept `numbering.xml` (.NET `e8bcfa4`): generated `w:num` go after the last existing `w:num`, else before
+  `w:numIdMacAtCleanup`, else at the end (CT_Numbering order); the DOCX test validator reports a `w:num` after
+  `w:numIdMacAtCleanup` (the changed copy of `impact-assessment-template-2023-reforms.docx` tripped it before the fix)
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The

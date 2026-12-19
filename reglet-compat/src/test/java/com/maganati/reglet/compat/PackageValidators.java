@@ -101,6 +101,18 @@ final class PackageValidators {
                 }
             }
         }
+        // CT_Numbering: w:numIdMacAtCleanup comes after every w:num.
+        XDocument numbering = documents.get("word/numbering.xml");
+        if (numbering != null && numbering.root() != null) {
+            boolean cleanup = false;
+            for (XElement element : numbering.root().elements()) {
+                if (cleanup && element.name().localName().equals("num")) {
+                    errors.add("word/numbering.xml: a w:num after w:numIdMacAtCleanup.");
+                    break;
+                }
+                cleanup |= element.name().localName().equals("numIdMacAtCleanup");
+            }
+        }
         return errors;
     }
 

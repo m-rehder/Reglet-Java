@@ -3450,9 +3450,21 @@ final class DocxPackageBuilder {
             anchor = abstractNum;
         }
 
+        // CT_Numbering ends with w:numIdMacAtCleanup (Word writes it): the new w:num go after the last one, before it.
+        List<XElement> nums = merged.elements(w("num"));
+        XElement lastNum = nums.isEmpty() ? null : nums.get(nums.size() - 1);
         for (XElement num : new ArrayList<>(generated.elements(w("num")))) {
             num.remove();
-            merged.add(num);
+            XElement cleanup = merged.element(w("numIdMacAtCleanup"));
+            if (lastNum != null) {
+                lastNum.addAfterSelf(num);
+            } else if (cleanup != null) {
+                cleanup.addBeforeSelf(num);
+            } else {
+                merged.add(num);
+                continue;
+            }
+            lastNum = num;
         }
 
         opc.writeXmlPart(DocxConstants.NUMBERING_PART, merged::writeTo);
