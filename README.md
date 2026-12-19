@@ -157,6 +157,10 @@ from the .NET version (`reglet-compat`) and the whole example gallery. Tests wit
 veraPDF, pyHanko, msoffcrypto-tool, an XML signature check) run when their environment variables are set; see
 [reglet-compat/README.md](reglet-compat/README.md). Publishing is described in [RELEASING.md](RELEASING.md).
 
+## Support
+
+Reglet is free and stays free. If it saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/mrehder).
+
 ## License
 
 Reglet is licensed under the [MIT License](LICENSE). It contains data from the Unicode Character Database, Adobe's
