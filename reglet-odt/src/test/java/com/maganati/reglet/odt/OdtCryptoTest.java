@@ -139,6 +139,12 @@ class OdtCryptoTest {
         ByteArrayOutputStream signed = new ByteArrayOutputStream();
         new OdtDocumentWriter().write(sample(), signed, OdtWriteOptions.DEFAULT.withSignature(new OdtSignatureOptions(certificate, key)));
         List<OdtSignatureInfo> own = OdtSignatureReader.read(signed.toByteArray());
+        // LibreOffice verifies the signature element rebuilt without the declarations of the root: a prefix declared there
+        // (dsig:version) changed the canonical SignedInfo, and LibreOffice reported the signature as invalid (.NET fca217b).
+        String signatureFile = new String(java.util.Base64.getDecoder().decode(parts(signed.toByteArray()).get("META-INF/documentsignatures.xml")), StandardCharsets.UTF_8);
+        java.util.regex.Matcher root = java.util.regex.Pattern.compile("<(?![?!])[^>]*>").matcher(signatureFile);
+        assertTrue(root.find());
+        assertTrue(root.group().matches("<document-signatures xmlns=\"[^\"]*\">"), "the signature file declares nothing but its namespace on the root: " + root.group());
         assertEquals(1, own.size());
         assertTrue(own.get(0).isValid(), own.get(0).problems().toString());
         assertEquals(OdtSignatureReader.read(OdtReaderTest.resource("signed-net.odt")).get(0).signedParts(), own.get(0).signedParts());

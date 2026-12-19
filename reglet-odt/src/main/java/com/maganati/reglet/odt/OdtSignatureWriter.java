@@ -65,7 +65,9 @@ final class OdtSignatureWriter {
         PackageEntry existingSignature = entries.stream().filter(entry -> entry.name().equals(SIGNATURE_PART_NAME)).findFirst().orElse(null);
         XElement signatures;
         if (existingSignature == null) {
-            signatures = new XElement(DSIG.name("document-signatures"), new XAttribute(DSIG.name("version"), "1.2"));
+            // No dsig:version, as LibreOffice writes it: its prefix would be in scope of the signature, and LibreOffice
+            // verifies the signature element rebuilt without the declarations of the root, so it found the signature invalid.
+            signatures = new XElement(DSIG.name("document-signatures"));
         } else {
             signatures = XmlParser.parse(new String(existingSignature.data(), StandardCharsets.UTF_8), false, true).root();
             if (signatures == null) {

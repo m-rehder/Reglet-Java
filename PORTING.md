@@ -257,6 +257,10 @@ The existing modules first, then the new packages Markdown, RTF, DOC, Imaging an
   `DateField`; the RTF writer writes the value of a text or choice form field as a paragraph; tests
   `CorpusFindingTest.writesOdtContentsEntries`, `keepsShownDocumentDates`, `RtfTest.writesTextBoxes`; the .NET references
   `read-lo-sample`, `read-sample`, `read-sample2` (`.odt.net.txt`) and `enc-net.odt` regenerated with .NET `75c87c9`
+- [x] ODT signatures without `dsig:version` (.NET `fca217b`): a new `document-signatures` root has no attributes, as
+  LibreOffice writes it; LibreOffice verifies the signature element without the root's declarations, so the prefixed version
+  made it report the signature invalid; test in `OdtCryptoTest.signaturesVerifyAcrossDotNet`. `signed-net.odt` and
+  `signed-enc-net.odt` are still those of .NET 1.13.0 (with `dsig:version`; they only have to open and verify)
 - [x] RTF text boxes (`\shp` with `\shptxt`) read as floating `DrawingShape`s before their paragraph (.NET `f6154d6`),
   test `RtfTest.readsTextBoxes`
 - [x] A justified line with a tab widens only the gaps after its last tab, from the stop to the margin (.NET `ac7584c`). The
