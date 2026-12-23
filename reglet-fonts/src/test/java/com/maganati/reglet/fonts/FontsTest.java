@@ -286,6 +286,44 @@ class FontsTest {
         assertEquals(0, four.glyphId('B'));
     }
 
+    @Test
+    void readsEverySegmentOfCmapFormat4() {
+        // '0'–'9' → 10–19 by the delta, 'A'–'C' → 3, 0, 5 by the glyph array, U+0410–U+0412 → 20–22, then the 0xFFFF segment.
+        int[] words = {
+            0, 1, 3, 1, 0, 12, // one subtable at offset 12
+            4, 54, 0, 8, 0, 0, 0,
+            0x39, 0x43, 0x412, 0xFFFF, 0,
+            0x30, 0x41, 0x410, 0xFFFF,
+            10 - 0x30, 0, 20 - 0x410, 1,
+            0, 6, 0, 0,
+            3, 0, 5
+        };
+        ByteBuffer cmap = ByteBuffer.allocate(words.length * 2);
+        for (int word : words) {
+            cmap.putShort((short) word);
+        }
+
+        TrueTypeFont font = TrueTypeFont.load(sfnt(0x00010000, baseTables("P", "Regular", cmap.array())));
+        TreeMap<Integer, Integer> expected = new TreeMap<>();
+        for (int digit = 0; digit < 10; digit++) {
+            expected.put('0' + digit, 10 + digit);
+        }
+
+        expected.put((int) 'A', 3);
+        expected.put((int) 'C', 5);
+        expected.put(0x410, 20);
+        expected.put(0x411, 21);
+        expected.put(0x412, 22);
+
+        List<String> mappings = new ArrayList<>();
+        font.forEachMapping((codePoint, glyph) -> mappings.add(codePoint + "=" + glyph));
+        assertEquals(expected.entrySet().stream().map(Object::toString).toList(), mappings);
+        // A single lookup gives the same for every code point, in the gaps and outside the plane too.
+        for (int codePoint = -1; codePoint <= 0x10001; codePoint++) {
+            assertEquals(expected.getOrDefault(codePoint, 0), font.glyphId(codePoint));
+        }
+    }
+
     // ---- Synthetic fonts ------------------------------------------------------------------------
 
     private static byte[] font(String family) {

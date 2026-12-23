@@ -260,7 +260,11 @@ public final class TrueTypeFont {
 
     /** Maps a Unicode code point to a glyph ID via the cmap. */
     public int glyphId(int codePoint) {
-        return cmapFormat == 12 ? lookupFormat12(codePoint) : lookupFormat4(codePoint);
+        if (cmapFormat == 12) {
+            return lookupFormat12(codePoint);
+        }
+
+        return glyphInSegment(codePoint, firstSegment(codePoint));
     }
 
     /** Enumerates all (code point, glyph) pairs of the cmap until the visitor returns {@code false}. */
@@ -282,8 +286,14 @@ public final class TrueTypeFont {
             return;
         }
 
+        int segCount = readU16(data, cmapOffset + 6) / 2;
+        int segment = 0; // the segment of a code point never lies before that of the previous one
         for (int codePoint = 0; codePoint <= 0xFFFF; codePoint++) {
-            int glyph = lookupFormat4(codePoint);
+            while (segment < segCount && readU16(data, cmapOffset + 14 + segment * 2) < codePoint) {
+                segment++;
+            }
+
+            int glyph = glyphInSegment(codePoint, segment);
             if (glyph != 0 && !visitor.visit(codePoint, glyph)) {
                 return;
             }
@@ -610,45 +620,53 @@ public final class TrueTypeFont {
         throw new UnsupportedFeatureException("No cmap subtable in format 4 or 12 found.");
     }
 
-    private int lookupFormat4(int codePoint) {
-        if (codePoint < 0 || codePoint > 0xFFFF) {
-            return 0;
+    /** The first segment that does not end before the code point; the segments are sorted by their end. */
+    private int firstSegment(int codePoint) {
+        int low = 0;
+        int high = readU16(data, cmapOffset + 6) / 2;
+        while (low < high) {
+            int middle = (low + high) / 2;
+            if (readU16(data, cmapOffset + 14 + middle * 2) < codePoint) {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
         }
 
+        return low;
+    }
+
+    /** The glyph of the code point in the format 4 segment {@code i}, the first that does not end before it. */
+    private int glyphInSegment(int codePoint, int i) {
         int segCount = readU16(data, cmapOffset + 6) / 2;
         int endBase = cmapOffset + 14;
         int startBase = endBase + segCount * 2 + 2;
         int deltaBase = startBase + segCount * 2;
         int rangeBase = deltaBase + segCount * 2;
 
-        for (int i = 0; i < segCount; i++) {
-            int end = readU16(data, endBase + i * 2);
-            if (codePoint > end) {
-                continue;
-            }
-
-            int start = readU16(data, startBase + i * 2);
-            if (codePoint < start) {
-                return 0;
-            }
-
-            int delta = readI16(data, deltaBase + i * 2);
-            int rangeOffset = readU16(data, rangeBase + i * 2);
-            if (rangeOffset == 0) {
-                return (codePoint + delta) & 0xFFFF;
-            }
-
-            // idRangeOffset is relative to its own field (not to the start of glyphIdArray).
-            int glyphAddress = rangeBase + i * 2 + rangeOffset + (codePoint - start) * 2;
-            if (glyphAddress + 2 > cmapEnd) {
-                return 0;
-            }
-
-            int glyph = readU16(data, glyphAddress);
-            return glyph == 0 ? 0 : (glyph + delta) & 0xFFFF;
+        if (codePoint < 0 || i >= segCount) {
+            return 0;
         }
 
-        return 0;
+        int start = readU16(data, startBase + i * 2);
+        if (codePoint < start) {
+            return 0;
+        }
+
+        int delta = readI16(data, deltaBase + i * 2);
+        int rangeOffset = readU16(data, rangeBase + i * 2);
+        if (rangeOffset == 0) {
+            return (codePoint + delta) & 0xFFFF;
+        }
+
+        // idRangeOffset is relative to its own field (not to the start of glyphIdArray).
+        int glyphAddress = rangeBase + i * 2 + rangeOffset + (codePoint - start) * 2;
+        if (glyphAddress + 2 > cmapEnd) {
+            return 0;
+        }
+
+        int glyph = readU16(data, glyphAddress);
+        return glyph == 0 ? 0 : (glyph + delta) & 0xFFFF;
     }
 
     private int lookupFormat12(int codePoint) {
